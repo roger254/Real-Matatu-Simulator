@@ -19,5 +19,12 @@ s=s.replace('<head>','<head>\n<title>Matatu test drive</title>\n<meta name="clau
 import re
 i=s.find('</title>')+8
 s=s[:i]+re.sub(r'<title>.*?</title>','',s[i:],count=1)
+# Some hosts refuse the unknown .pck file type, so the game data travels in a script and fetch() hands it over.
+import base64, os
+data=base64.b64encode(open('build/web/index.pck','rb').read()).decode()
+open('build/web/pack.js','w').write('const PACK="'+data+'";\n(() => { const real = window.fetch; window.fetch = (r, o) => String(r && r.url || r).endsWith("index.pck")'
+ ' ? Promise.resolve(new Response(Uint8Array.from(atob(PACK), c => c.charCodeAt(0)))) : real.call(window, r, o); })();\n')
+os.remove('build/web/index.pck')
+s=s.replace('<script src="index.js"></script>','<script src="pack.js"></script>\n\t\t<script src="index.js"></script>',1)
 open(p,'w').write(s)
 P
