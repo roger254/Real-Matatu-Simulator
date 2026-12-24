@@ -43,8 +43,10 @@ func _ready() -> void:
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.shadow_enabled = true
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	sun.directional_shadow_max_distance = 75.0
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.28
+	sun.directional_shadow_blend_splits = true
+	sun.directional_shadow_max_distance = 95.0
 	sun.shadow_opacity = 0.92
 	add_child(sun)
 	cam = Camera3D.new()

@@ -1,0 +1,46 @@
+shader_type spatial;
+// Street surfaces: photographed texture, painted wear, and light baked in Blender for everything except direct sun.
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform sampler2D light_tex : filter_linear, repeat_disable;
+uniform sampler2D grunge_tex : filter_linear_mipmap, repeat_enable;
+uniform float normal_depth = 1.0;
+uniform float grime = 0.5;
+uniform float rough = 0.0;      // 0 = from the texture
+uniform float metal = 0.0;
+uniform float glass = 0.0;      // tilts each pane a little so reflections break up
+uniform float glow = 0.0;
+uniform float gain = 1.0;
+uniform float light_gain = 1.75;
+varying vec3 wpos;
+varying vec3 pane;
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	pane = fract(COLOR.rgb * vec3(911.0, 1733.0, 2711.0)) - 0.5;
+}
+
+void fragment() {
+	vec3 a = texture(albedo_tex, UV).rgb * COLOR.rgb * gain;
+	vec3 g = texture(grunge_tex, UV * 0.31).rgb;
+	float streak = texture(grunge_tex, vec2((wpos.x + wpos.z) * 0.11, wpos.y * 0.035)).g;
+	a *= mix(1.0, mix(0.55, 1.18, g.r) * mix(0.62, 1.12, streak), grime);
+	a = mix(a, a * vec3(1.0, 0.93, 0.84), grime * (1.0 - g.b));
+	vec3 l = texture(light_tex, UV2).rgb;
+	l = l * l * 2.0;
+	// Lift the shade a little, as an eye or a camera would; the deepest corners stay dark.
+	l = pow(l, vec3(0.78)) * light_gain;
+	ALBEDO = a;
+	EMISSION = a * glow;
+	ROUGHNESS = rough > 0.0 ? rough : clamp(texture(orm_tex, UV).g * mix(1.0, 0.8 + 0.4 * g.b, grime), 0.05, 1.0);
+	METALLIC = metal;
+	SPECULAR = 0.5 * clamp(dot(l, vec3(0.6, 1.2, 0.6)), 0.08, 1.0);
+	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP_DEPTH = normal_depth;
+	if (glass > 0.0) {
+		NORMAL = normalize(NORMAL + (pane + (g - 0.5) * 0.35) * glass);
+		SPECULAR = 0.75;
+	}
+	IRRADIANCE = vec4(l, 1.0);
+}

@@ -55,6 +55,22 @@ def sheet(out,base,c1,c2,name,sacco,plate,dest):
     d.rectangle((512,pz(1.055),1024,pz(.97)),fill=(240,184,12))
     f=font(46); d.text((768-d.textlength(name,font=f)/2,pz(1.235)),name,font=f,fill=(248,248,244),stroke_width=3,stroke_fill=(15,15,17))
     d.line((768-175,pz(1.95),768-175,pz(.6)),fill=(10,10,11),width=3); d.line((768+175,pz(1.95),768+175,pz(.6)),fill=(10,10,11),width=3); d.line((593,pz(.6),943,pz(.6)),fill=(10,10,11),width=3)
+    # rear window (seats and heads seen through dark glass, sticker across the top) and two side windows
+    def pane(x,y,w,h,rows,text=None,seed=1):
+        r=random.Random(seed); K=2; g=Image.new('RGB',(w*K,h*K)); q=ImageDraw.Draw(g)
+        for j in range(h*K): t=j/(h*K); c=int(30-18*t); q.line((0,j,w*K,j),fill=(c,c+3,c+5))
+        q.rectangle((w*K*.08,h*K*.10,w*K*.92,h*K*.42),fill=(66,74,80)) if text else q.rectangle((0,h*K*.12,w*K,h*K*.5),fill=(52,58,62))
+        for i in range(rows):
+            cx=(i+.5)/rows*w*K; sw=w*K/rows*.40
+            if r.random()<.75:
+                sk=r.choice([(38,24,18),(30,19,14),(46,30,22)]); hr=sw*.42; q.ellipse((cx-hr,h*K*.30,cx+hr,h*K*.30+hr*2.5),fill=sk); q.ellipse((cx-hr*1.05,h*K*.28,cx+hr*1.05,h*K*.28+hr*1.4),fill=(10,9,9))
+            q.rounded_rectangle((cx-sw,h*K*.56,cx+sw,h*K*1.2),int(sw*.3),fill=(58,24,22)); q.rounded_rectangle((cx-sw*.5,h*K*.44,cx+sw*.5,h*K*.60),int(sw*.2),fill=(50,20,19)); q.line((cx-sw*.8,h*K*.62,cx+sw*.8,h*K*.62),fill=(96,44,38),width=3)
+        g=g.filter(ImageFilter.GaussianBlur(2.2)); q=ImageDraw.Draw(g)
+        if text:
+            q.rectangle((0,0,w*K,h*K*.34),fill=c1); q.rectangle((0,h*K*.34,w*K,h*K*.365),fill=c2); f=font(int(h*K*.17)); q.text((w*K/2-q.textlength(text,font=f)/2,h*K*.125),text,font=f,fill=(250,214,60),stroke_width=2,stroke_fill=(10,10,10))
+        for k in range(1,16) if text else []: q.line((0,h*K*(.38+k*.038),w*K,h*K*(.38+k*.038)),fill=(34,30,28),width=1)
+        A.paste(g.resize((w,h),Image.LANCZOS),(x,y))
+    pane(1540,604,500,232,4,'MUNGU MBELE' if name=='BOSS WA STAGE' else 'GOD IS ABLE'); pane(1540,840,246,74,2,None,3); pane(1794,840,246,74,2,None,7)
     # plate
     x0,y0=int(.76*2048),int(1024-.10*1024); d.rectangle((x0-12,y0-8,x0+int(.2*2048)+12,1024),fill=(238,196,42)); f=font(66,('DejaVuSans-Bold',)); d.text((x0+.1*2048-d.textlength(plate,font=f)/2,y0+4),plate,font=f,fill=(14,14,14))
     A.save(out,quality=93)

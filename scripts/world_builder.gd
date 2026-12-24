@@ -24,6 +24,9 @@ func build(r: Route) -> void:
 	route = r
 	rng.seed = 254
 	var s := -40.0
+	if not route.reversed_trip and not "--old-street" in OS.get_cmdline_user_args():
+		_detailed_street()
+		s = StreetSet.END
 	while s < Route.LENGTH + 160.0:
 		_chunk(s, minf(s + CHUNK, Route.LENGTH + 160.0))
 		s += CHUNK
@@ -32,6 +35,23 @@ func build(r: Route) -> void:
 	for b in Route.BRIDGES:
 		_footbridge(b)
 	_police()
+
+
+func _detailed_street() -> void:
+	var set_piece := StreetSet.new()
+	add_child(set_piece)
+	set_piece.build(route)
+	set_piece.dress(self, route, rng)
+	var g := Kit.new()
+	_road_lines(g, StreetSet.START, StreetSet.END)
+	StreetSet.decals(g, route, rng)
+	add_child(g.node(false))
+	var k := Kit.new()
+	var s := 0.0
+	while s < StreetSet.END:
+		_street_light(k, s)
+		s += 40.0
+	add_child(k.node())
 
 
 static func _grey(v: float) -> Color:
@@ -77,15 +97,8 @@ func _chunk(s0: float, s1: float) -> void:
 		for i in bands.size() - 1:
 			var cb := _grey(bands[i + 1][1]) if i < bands.size() - 2 else Color(0.8, 0.66, 0.55)
 			_strip(g, tar, s0, s1, side * bands[i][0], side * bands[i + 1][0], 0.0, 0.42, 10.0, _grey(bands[i][1]), cb)
+	_road_lines(g, s0, s1)
 	var line := Mats.overlay("paint")
-	for d: float in [-7.75, -1.15, 1.15, 7.75]:
-		var c := Color("f0c24a") if absf(d) < 2.0 else Color.WHITE
-		_strip(g, line, s0, s1, d - 0.07, d + 0.07, 0.018, 0.45, 10.0, c, c)
-	var s := s0
-	while s < s1:
-		for d: float in [-4.55, 4.55]:
-			_strip(g, line, s, s + 3.0, d - 0.07, d + 0.07, 0.018, 0.45, 3.0)
-		s += 9.0
 	for b: float in Route.BUMPS:
 		if b >= s0 and b < s1:
 			_ramp(g, tar, b)
@@ -95,7 +108,7 @@ func _chunk(s0: float, s1: float) -> void:
 
 	var k := Kit.new()
 	_barrier(k, s0, s1)
-	s = ceilf(s0 / 40.0) * 40.0
+	var s := ceilf(s0 / 40.0) * 40.0
 	while s < s1:
 		_street_light(k, s)
 		s += 40.0
@@ -107,6 +120,18 @@ func _chunk(s0: float, s1: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		_roadside(k, s0, s1, side)
 	add_child(k.node())
+
+
+func _road_lines(g: Kit, s0: float, s1: float) -> void:
+	var line := Mats.overlay("paint")
+	for d: float in [-7.75, -1.15, 1.15, 7.75]:
+		var c := Color("f0c24a") if absf(d) < 2.0 else Color.WHITE
+		_strip(g, line, s0, s1, d - 0.07, d + 0.07, 0.018, 0.45, 10.0, c, c)
+	var s := s0
+	while s < s1:
+		for d: float in [-4.55, 4.55]:
+			_strip(g, line, s, s + 3.0, d - 0.07, d + 0.07, 0.018, 0.45, 3.0)
+		s += 9.0
 
 
 func _ramp(k: Kit, m: Material, b: float, d0 := -8.2, d1 := -0.6, lift := 0.0, col := Color(0.8, 0.8, 0.8)) -> void:
@@ -349,9 +374,11 @@ func _stage(i: int) -> void:
 	var k := Kit.new()
 	var h := Route.BAY_HALF_LEN
 	var con := Mats.surface("concrete")
-	_strip(k, Mats.surface("asphalt", 0.55), s - h, s + h, -12.4, -8.0, 0.008, 0.42, 5.0, _grey(0.78), _grey(0.95))
-	_strip(k, Mats.surface("pavers"), s - h, s + h, -17.6, -12.4, 0.13, 0.42, 5.0, PAVE, PAVE)
-	_strip(k, con, s - h, s + h, -12.4, -12.399, 0.0, 0.5, 5.0, Color.WHITE, Color.WHITE, 0.13)
+	var fine := i == 0 and not route.reversed_trip
+	if not fine:
+		_strip(k, Mats.surface("asphalt", 0.55), s - h, s + h, -12.4, -8.0, 0.008, 0.42, 5.0, _grey(0.78), _grey(0.95))
+		_strip(k, Mats.surface("pavers"), s - h, s + h, -17.6, -12.4, 0.13, 0.42, 5.0, PAVE, PAVE)
+		_strip(k, con, s - h, s + h, -12.4, -12.399, 0.0, 0.5, 5.0, Color.WHITE, Color.WHITE, 0.13)
 	var line := Mats.overlay("paint")
 	var yel := Color("f4c437")
 	for e: float in [s - h, s + h - 0.3]:

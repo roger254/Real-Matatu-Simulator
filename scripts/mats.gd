@@ -107,7 +107,7 @@ static func paint(n: String, tint := Color.WHITE) -> StandardMaterial3D:
 	var m := _base(key)
 	m.vertex_color_use_as_albedo = false
 	m.albedo_texture = tex(n)
-	m.albedo_color = tint
+	m.albedo_color = tint * Color(0.82, 0.8, 0.78)
 	m.metallic = 0.12
 	m.roughness = 0.3
 	m.clearcoat_enabled = true
@@ -123,4 +123,45 @@ static func people() -> StandardMaterial3D:
 	m.vertex_color_is_srgb = false
 	m.roughness = 0.8
 	m.metallic_specular = 0.25
+	return m
+
+
+## Leaf clumps: shaded on both sides, with light showing through from behind.
+static func leaves() -> StandardMaterial3D:
+	if _cache.has("leaves"):
+		return _cache["leaves"]
+	var m := _base("leaves")
+	m.albedo_texture = tex("leaves")
+	m.albedo_color = Color(1.3, 1.2, 1.05)
+	m.vertex_color_is_srgb = false
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+	m.alpha_scissor_threshold = 0.35
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.backlight_enabled = true
+	m.backlight = Color(0.20, 0.26, 0.08)
+	m.roughness = 0.8
+	m.metallic_specular = 0.2
+	return m
+
+
+static func bark() -> StandardMaterial3D:
+	if _cache.has("bark"):
+		return _cache["bark"]
+	var m := _base("bark")
+	m.vertex_color_use_as_albedo = false
+	m.albedo_texture = tex("bark")
+	m.normal_enabled = true
+	m.normal_texture = tex("bark_n")
+	m.roughness = 0.95
+	return m
+
+
+static func stall() -> StandardMaterial3D:
+	if _cache.has("stall"):
+		return _cache["stall"]
+	var m := _base("stall")
+	m.albedo_color = Color(0.62, 0.6, 0.56)
+	m.vertex_color_is_srgb = false
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.65
 	return m

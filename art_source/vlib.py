@@ -78,7 +78,7 @@ class Veh:
     def window(s,outline,frame,rubber=.022,depth=.022,cell='glass'):
         boolean(s.body,prism(outline,frame,-depth,.12))
         o,A,B,N=frame; g=ring(outline,frame,rubber,-.004); s.add(g,'black')
-        inner=prism(outline,frame,-depth-.004,-.011); s.add(inner,cell)
+        inner=prism(outline,frame,-depth-.004,-.011) if cell!='@W' else prism(outline,frame,-depth-.004,-.011); s.add(inner,cell)
     def sides(s,outline,**k):
         for sg in (-1,1): s.window(outline,side(s.w,sg),**k)
     def plate(s,outline,frame,d0,d1,cell,bev=0):

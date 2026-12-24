@@ -1,0 +1,47 @@
+"""Packs the lightmap, bakes sky light and sun bounce with Cycles, and exports street.glb + light.png (sqrt-encoded, range 0..4)."""
+import bpy,pickle,numpy as np,math,sys,time
+from PIL import Image
+S=2048; SMP=int(sys.argv[1]) if len(sys.argv)>1 else 48; T=time.time()
+Q,R=pickle.load(open('street/quads.pkl','rb')); R=np.array(R)
+def pack(d):
+    w=np.maximum(2,np.ceil(np.minimum(R[:,0]*d,S-4))+1).astype(int); h=np.maximum(2,np.ceil(np.minimum(R[:,1]*d,S-4))+1).astype(int); rot=h>w; W=np.where(rot,h,w); H=np.where(rot,w,h)
+    x=y=1; row=0; X=np.zeros(len(R),int); Y=np.zeros(len(R),int)
+    for i in np.lexsort((-W,-H)):
+        if x+W[i]+1>S: x=1; y+=row+1; row=0
+        if y+H[i]+1>S: return None
+        X[i],Y[i]=x,y; x+=W[i]+1; row=max(row,H[i])
+    return X,Y,W,H,rot
+d=12.0
+while (P:=pack(d)) is None: d*=.96
+X,Y,W,H,rot=P; print('density px/m',round(d,2))
+n=len(Q); co=np.concatenate([q[1] for q in Q]); uv=np.concatenate([q[2] for q in Q]); col=np.concatenate([q[3] for q in Q]); r=np.repeat([q[4] for q in Q],4); lf=np.concatenate([np.array(q[5],float) for q in Q])
+a=np.where(rot[r],lf[:,1],lf[:,0]); b=np.where(rot[r],lf[:,0],lf[:,1]); luv=np.stack([(X[r]+.5+a*(W[r]-1))/S,1-(Y[r]+.5+b*(H[r]-1))/S],1)
+names=sorted({q[0] for q in Q}); mi=np.array([names.index(q[0]) for q in Q])
+bpy.ops.wm.read_factory_settings(use_empty=True); sc=bpy.context.scene
+me=bpy.data.meshes.new('street'); me.vertices.add(4*n); me.vertices.foreach_set('co',co.ravel()); me.loops.add(4*n); me.loops.foreach_set('vertex_index',np.arange(4*n)); me.polygons.add(n); me.polygons.foreach_set('loop_start',np.arange(0,4*n,4)); me.polygons.foreach_set('material_index',mi); me.update(calc_edges=True)
+for nm,data in(('UVMap',uv),('Light',luv)): l=me.uv_layers.new(name=nm); l.data.foreach_set('uv',data.ravel())
+ca=me.color_attributes.new('Col','FLOAT_COLOR','CORNER'); ca.data.foreach_set('color',np.c_[col,np.ones(4*n)].ravel()); me.color_attributes.active_color=ca
+ob=bpy.data.objects.new('street',me); sc.collection.objects.link(ob); bpy.context.view_layer.objects.active=ob; ob.select_set(True)
+base=dict(wall=(.62,.58,.52),conc=(.42,.40,.37),asph=(.12,.115,.11),pave=(.33,.29,.26),metal=(1,)*3,shut=(.7,)*3,glass=(1,)*3,sign=(.45,.3,.25),shop=(.15,)*3,prop=(.4,)*3,lamp=(1,)*3,cloth=(1,)*3,pane=(.05,)*3)
+img=bpy.data.images.new('lm',S,S,float_buffer=True,alpha=False)
+for nm in names:
+    m=bpy.data.materials.new(nm); m.use_nodes=True; nt=m.node_tree; bs=nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value=1; bs.inputs['Specular IOR Level'].default_value=0
+    at=nt.nodes.new('ShaderNodeVertexColor'); at.layer_name='Col'; mx=nt.nodes.new('ShaderNodeVectorMath'); mx.operation='MULTIPLY'; mx.inputs[1].default_value=base[nm]; nt.links.new(at.outputs[0],mx.inputs[0]); nt.links.new(mx.outputs[0],bs.inputs['Base Color'])
+    t=nt.nodes.new('ShaderNodeTexImage'); t.image=img; nt.nodes.active=t; me.materials.append(m)
+# export before baking (cheap), so the geometry file always matches the packing
+bpy.ops.export_scene.gltf(filepath='street/street.glb',export_format='GLB',use_selection=True,export_vertex_color='ACTIVE',export_image_format='NONE',export_tangents=False)
+import json,struct
+def bake(world,sun,flt):
+    w=bpy.data.worlds.get('w') or bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; nt=w.node_tree; nt.nodes.clear(); bg=nt.nodes.new('ShaderNodeBackground'); o=nt.nodes.new('ShaderNodeOutputWorld'); nt.links.new(bg.outputs[0],o.inputs[0])
+    if world:
+        e=nt.nodes.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load('/home/user/art/ph/kloofendal_48d_partly_cloudy_puresky/1k.hdr',check_existing=True); mn=nt.nodes.new('ShaderNodeVectorMath'); mn.operation='MINIMUM'; mn.inputs[1].default_value=(3,3,3); nt.links.new(e.outputs[0],mn.inputs[0]); nt.links.new(mn.outputs[0],bg.inputs[0])
+    else: bg.inputs[0].default_value=(0,0,0,1)
+    for x in [x for x in bpy.data.objects if x.type=='LIGHT']: bpy.data.objects.remove(x)
+    if sun:
+        L=bpy.data.lights.new('s','SUN'); L.energy=sun; L.color=(1,.93,.82); L.angle=.02; lo=bpy.data.objects.new('s',L); sc.collection.objects.link(lo)
+        from mathutils import Vector; az=2*math.pi*.592; el=math.radians(50); lo.rotation_euler=Vector((math.sin(az)*math.cos(el),math.cos(az)*math.cos(el),math.sin(el))).to_track_quat('Z','Y').to_euler()
+    sc.render.engine='CYCLES'; sc.cycles.samples=SMP; sc.cycles.max_bounces=4; sc.cycles.diffuse_bounces=3; sc.render.bake.margin=2; sc.render.bake.use_clear=True; me.uv_layers.active=me.uv_layers['Light']
+    bpy.ops.object.bake(type='DIFFUSE',pass_filter=flt); px=np.empty(S*S*4,np.float32); img.pixels.foreach_get(px); return px.reshape(S,S,4)[::-1,:,:3].copy()
+sky=bake(True,0,{'DIRECT','INDIRECT'}); print('sky',time.time()-T); sunb=bake(False,3.2,{'INDIRECT'}); print('sun',time.time()-T)
+np.savez_compressed('street/light.npz',sky=sky.astype(np.float16),sun=sunb.astype(np.float16)); np.savez('street/rects.npz',X=X,Y=Y,W=W,H=H)
+print('means',sky.mean((0,1)),sunb.mean((0,1)),np.percentile(sky,99),np.percentile(sunb,99))
