@@ -204,10 +204,12 @@ func _dress() -> void:
 		plate.modulate = Color("ffe9a8")
 		plate.position = Vector3(0, 1.52, info.length * 0.5 - 0.02)
 		body.add_child(plate)
-	plate.text = car.name
+	plate.text = car.name if info.kind == "psv" else ""
 
 
 func _paint(info: Dictionary, colour: String) -> Material:
+	if info.model != "matatu":
+		return Vehicles.body_paint(info.paint, info.tint if colour == "original" else Career.PAINTS[colour][1])
 	if colour == "original":
 		return Mats.paint(info.paint, info.tint)
 	if info.paint != "livery_player":

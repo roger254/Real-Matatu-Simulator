@@ -120,7 +120,8 @@ static func people() -> StandardMaterial3D:
 	if _cache.has("people"):
 		return _cache["people"]
 	var m := _base("people")
-	m.vertex_color_is_srgb = false
+	m.vertex_color_use_as_albedo = false
+	m.albedo_texture = tex("people")
 	m.roughness = 0.8
 	m.metallic_specular = 0.25
 	return m

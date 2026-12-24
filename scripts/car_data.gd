@@ -15,6 +15,13 @@ const CARS := {
 		"model": "matatu", "paint": "livery_player", "tint": Color.WHITE,
 		"about": "Loud, red and always hungry for passengers.",
 	},
+	"nyota": {
+		"name": "Nyota", "kind": "psv", "hidden": false, "price": 68000, "seats": 29,
+		"top_speed": 25.5, "accel": 3.1, "brake": 7.4, "grip": 0.85, "comfort": 1.2, "fuel": 1.8,
+		"length": 7.1, "width": 2.2, "axles": [-2.10, 1.86, 0.90, 0.42],
+		"model": "nyota", "paint": "pan_nyota", "tint": Color(1.08, 1.08, 1.06),
+		"about": "A 29-seat minibus. Twice the fares, if you can keep it full.",
+	},
 	"sungura": {
 		"name": "Sungura", "kind": "private", "hidden": true, "price": 28000, "seats": 3,
 		"top_speed": 23.5, "accel": 3.4, "brake": 7.5, "grip": 1.25, "comfort": 0.9, "fuel": 0.5,

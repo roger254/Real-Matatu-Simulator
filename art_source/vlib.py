@@ -63,7 +63,7 @@ class Veh:
     def add(s,o,cell):
         s.parts.append((o,cell)); return o
     def arch(s,y,r,z,depth=.3):
-        pts=[(y+math.cos(a)*r,z+math.sin(a)*r) for a in [i*math.tau/24 for i in range(24)]]
+        pts=[(y+math.cos(a)*r,z+math.sin(a)*r) for a in [i*math.tau/20 for i in range(20)]]
         for sg in (-1,1):
             boolean(s.body,prism(pts,side(s.w,sg),-depth,.2))
             # dark liner
@@ -84,7 +84,7 @@ class Veh:
     def plate(s,outline,frame,d0,d1,cell,bev=0):
         o=prism(outline,frame,d0,d1)
         if bev:
-            bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.bevel(bm,geom=list(bm.edges),offset=bev,segments=2,affect='EDGES',clamp_overlap=True); bm.to_mesh(o.data); bm.free()
+            bm=bmesh.new(); bm.from_mesh(o.data); bmesh.ops.bevel(bm,geom=list(bm.edges),offset=bev,segments=1,affect='EDGES',clamp_overlap=True); bm.to_mesh(o.data); bm.free()
         return s.add(o,cell)
     def cube(s,c,size,cell,bev=.01,rot=None):
         bm=bmesh.new(); bmesh.ops.create_cube(bm,size=1); 
