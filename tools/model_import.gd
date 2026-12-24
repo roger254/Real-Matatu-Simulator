@@ -50,6 +50,9 @@ func _post_import(scene: Node) -> Object:
 						data.encode_u32(at + k * 4, faces[k])
 				lods[i + 1] = data
 		m.set("_surfaces", surfaces)
+		# The importer's shadow copy keeps the old list of simplified versions. The renderer picks the same number
+		# from both lists, so a shorter one is read past its end. Cast shadows from the model itself instead.
+		m.shadow_mesh = null
 	return scene
 
 

@@ -87,5 +87,24 @@ func _initialize() -> void:
 		print("     %s after 7 s: %d km/h, best %d" % [id, p.kmh(), CarData.CARS[id].top_speed * 3.6])
 		ok(p.kmh() > 30.0, "%s drives" % id)
 		await snap("drive_" + id)
+	for f in DirAccess.get_files_at("res://assets/models"):
+		if f.ends_with(".glb"):
+			ok(_lods_match(f), "%s has as many far versions for shadows as for drawing" % f)
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
+
+
+## The renderer uses one number for both lists, so a shorter shadow list would be read past its end.
+func _lods_match(file: String) -> bool:
+	var scene: Node = load("res://assets/models/" + file).instantiate()
+	var good := true
+	for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+		var m := mi.mesh as ArrayMesh
+		if m.shadow_mesh == null:
+			continue
+		var drawn: Array = m.get("_surfaces")
+		var cast: Array = m.shadow_mesh.get("_surfaces")
+		for n in drawn.size():
+			good = good and drawn[n].get("lods", []).size() == cast[n].get("lods", []).size()
+	scene.free()
+	return good
