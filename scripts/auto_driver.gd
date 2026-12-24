@@ -46,6 +46,10 @@ func drive() -> void:
 		lane = Route.BAY_D
 	var top := 26.5 if rude else 17.0
 	if not rude:
+		top = minf(17.0, (Route.limit_at(p.s) - 2.0) / 3.6)
+		var stop: float = main.world.signs.stop_in(p.s + Player.LENGTH * 0.5, 1, p.speed)
+		if stop < INF:
+			top = minf(top, sqrt(4.8 * maxf(0.0, stop - 1.0)))
 		for b in Route.BUMPS:
 			if b > p.s and b - p.s < 45.0:
 				top = 7.5

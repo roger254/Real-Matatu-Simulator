@@ -170,11 +170,13 @@ func dress(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
 			world._passer_by(rng.randf_range(s0, s0 + TILE), side * rng.randf_range(13.8, 17.2 if where == "city" else 15.2))
 
 
-## Keeps stages, the police check and footbridge pillars clear.
+## Keeps stages, crossings, the police check and footbridge pillars clear.
 func _free(s: float, side: float, room: float) -> bool:
 	for b in Route.BRIDGES:
 		if absf(s - b) < 3.0:
 			return false
+	if RoadSigns.near_crossing(s):
+		return false
 	return side > 0.0 or not (Route.near_stage(s, room) or (s > Route.POLICE_S - 45.0 and s < Route.POLICE_S + 12.0))
 
 

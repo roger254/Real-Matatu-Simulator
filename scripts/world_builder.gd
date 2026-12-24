@@ -11,6 +11,7 @@ const PAVE := Color(0.74, 0.72, 0.7)
 const LAWN := Color(0.72, 0.78, 0.72)
 
 var route: Route
+var signs: RoadSigns
 var rng := RandomNumberGenerator.new()
 var steel := Mats.plain("steel", 0.42, 0.75)
 var painted := Mats.plain("painted", 0.55)
@@ -28,6 +29,9 @@ func build(r: Route) -> void:
 		street.dress(self, rng, s0)
 		for half in 2:
 			_chunk(s0 + half * StreetSet.TILE * 0.5, s0 + (half + 1) * StreetSet.TILE * 0.5)
+	signs = RoadSigns.new()
+	add_child(signs)
+	signs.build(route)
 	for i in Route.STAGE_S.size():
 		_stage(i)
 	for b in Route.BRIDGES:

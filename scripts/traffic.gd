@@ -8,6 +8,7 @@ const AHEAD := 230.0
 const BEHIND := 90.0
 
 var route: Route
+var signs: RoadSigns
 var rng := RandomNumberGenerator.new()
 var cars: Array[Dictionary] = []
 var _cooldown := 0.0
@@ -70,6 +71,10 @@ func step(dt: float, p: Player) -> void:
 			if g2 > -1.0 and g2 < gap:
 				gap = g2
 				lead = maxf(p.speed, 0.0)
+		var stop: float = signs.stop_in(c.s + c.length * 0.5 * c.dir, c.dir, c.v) if signs else INF
+		if stop + 2.0 < gap:
+			gap = stop + 2.0
+			lead = 0.0
 		var safe := lead + (gap - 3.0 - lead * 0.6) * 0.7
 		var goal: float = clampf(minf(c.want, safe), 0.0, c.want)
 		c.v = move_toward(c.v, goal, (6.5 if goal < c.v else 2.0) * dt)

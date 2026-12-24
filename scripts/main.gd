@@ -111,6 +111,7 @@ func _new_trip() -> void:
 	trip.finished.connect(_on_finished)
 	player.setup(route, route.stage_name(4))
 	traffic.setup(route, player.s)
+	traffic.signs = world.signs
 	_cam_yaw = player.yaw
 	_light(route.reversed_trip)
 	_camera(1.0)

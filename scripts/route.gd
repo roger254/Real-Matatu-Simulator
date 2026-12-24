@@ -13,6 +13,10 @@ const BAY_HALF_LEN := 17.0
 const STAGE_S: Array[float] = [60.0, 560.0, 1090.0, 1640.0, 2210.0]
 const STAGE_NAMES: Array[String] = ["City Centre", "Pangani", "Allsops", "Roysambu", "Kasarani"]
 const BUMPS: Array[float] = [480.0, 1010.0, 1560.0, 2110.0]
+## Stop lines of the pedestrian crossings with traffic lights.
+const LIGHTS: Array[float] = [200.0, 800.0, 2060.0]
+## Where the 80 km/h highway stretch begins and ends; it is 50 on either side.
+const HIGHWAY: Array[float] = [880.0, 1960.0]
 const POLICE_S := 1330.0
 const BRIDGES: Array[float] = [300.0, 1240.0, 1860.0]
 
@@ -78,3 +82,8 @@ static func near_stage(s: float, margin := 0.0) -> bool:
 		if absf(s - x) < BAY_HALF_LEN + margin:
 			return true
 	return false
+
+
+## Speed limit in km/h.
+static func limit_at(s: float) -> float:
+	return 80.0 if s >= HIGHWAY[0] and s < HIGHWAY[1] else 50.0
