@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/.."
 : "${KEYSTORE:?path to the test keystore}"
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
-mkdir -p build/web; touch build/.gdignore
+rm -rf build/web; mkdir -p build/web; touch build/.gdignore
 # Computers and phones read different texture formats, so the page downloads only the set it needs.
 trap 'git checkout -q export_presets.cfg' EXIT
 sed -i 's/for_desktop=true/for_desktop=false/;s/for_mobile=false/for_mobile=true/' export_presets.cfg
@@ -27,23 +27,25 @@ i=s.find('</title>')+8
 s=s[:i]+re.sub(r'<title>.*?</title>','',s[i:],count=1)
 # Game data and engine travel gzipped inside scripts: smaller, and safe on hosts that refuse the .pck file type.
 import base64, gzip, os
-def pack(src, dst, name):
-    data=base64.b64encode(gzip.compress(open(src,'rb').read(), 9)).decode()
-    open(dst,'w').write('(window.PACKED = window.PACKED || {})["'+name+'"]="'+data+'";\n'); os.remove(src)
-pack('build/pc.pck','build/web/data-pc.js','index.pck')
-pack('build/phone.pck','build/web/data-phone.js','index.pck')
+def pack(src, dst, name, parts=1):
+    data=base64.b64encode(gzip.compress(open(src,'rb').read(), 9)).decode(); step=-(-len(data)//parts//4)*4
+    for i in range(parts):
+        open(dst%i if parts>1 else dst,'w').write('(((window.PACKED = window.PACKED || {})["'+name+'"] ||= [])['+str(i)+']="'+data[i*step:(i+1)*step]+'");\n')
+    os.remove(src)
+pack('build/pc.pck','build/web/data-pc-%d.js','index.pck',2)
+pack('build/phone.pck','build/web/data-phone-%d.js','index.pck',2)
 pack('build/web/index.wasm','build/web/engine.js','index.wasm')
 open('build/web/unpack.js','w').write("""(() => {
 	const gl = document.createElement('canvas').getContext('webgl2');
 	const pc = gl && gl.getExtension('WEBGL_compressed_texture_s3tc');
-	document.write('<script src="engine.js"><\\/script><script src="data-' + (pc ? 'pc' : 'phone') + '.js"><\\/script>');
+	document.write('<script src="engine.js"><\\/script>' + [0, 1].map(i => '<script src="data-' + (pc ? 'pc' : 'phone') + '-' + i + '.js"><\\/script>').join(''));
 	const real = window.fetch;
 	window.fetch = (r, o) => {
 		const name = String(r && r.url || r).split(/[?#]/)[0].split('/').pop();
 		if (!window.PACKED || !window.PACKED[name]) return real.call(window, r, o);
-		const bytes = Uint8Array.from(atob(window.PACKED[name]), c => c.charCodeAt(0));
+		const parts = window.PACKED[name].map(p => Uint8Array.from(atob(p), c => c.charCodeAt(0)));
 		delete window.PACKED[name];
-		const body = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+		const body = new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
 		return Promise.resolve(new Response(body, {headers: {'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'}}));
 	};
 })();
