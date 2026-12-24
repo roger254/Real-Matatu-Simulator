@@ -1,0 +1,158 @@
+extends SceneTree
+## Plays the career in the real game: godot --headless --fixed-fps 60 -s tests/play_test.gd -- [conduct|offences|own]
+
+var bad := 0
+var main: Node
+
+
+func ok(cond: bool, what: String) -> void:
+	print(("ok   " if cond else "FAIL ") + what)
+	if not cond:
+		bad += 1
+
+
+func frames(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+
+func _initialize() -> void:
+	var part: String = OS.get_cmdline_user_args()[0]
+	Career.test_path = "user://play_%s.json" % part
+	DirAccess.remove_absolute(Career.test_path)
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await frames(5)
+	await call("_" + part)
+	print("%d failed" % bad)
+	quit(1 if bad else 0)
+
+
+func _conduct() -> void:
+	ok(main.career_ui.visible, "starts on the career screen")
+	main.career_ui.work_pressed.emit("conduct")
+	ok(main.state == 4, "shift starts")
+	var g: ConductorGame = main.conductor
+	var n := 0
+	while main.state == 4 and n < 60 * 240:
+		await frames(20)
+		n += 20
+		if main.state != 4:
+			break
+		if not g.question.is_empty():
+			g.choose(g.question.answer)
+		elif not g.queue.is_empty() and n % 180 == 0:
+			g.add_note(g.queue[0].given - g.queue[0].fare)
+			g.give()
+	print("     %d of %d right, %d s, pay %d" % [g.right, g.asked, n / 60, main.career.money])
+	ok(main.state == 3 and g.asked >= 8 and g.right == g.asked, "a careful conductor gets everything right")
+	ok(main.career.money >= 280 and main.career.shifts == 1, "the shift is paid")
+	main.hud._panel_box.get_child(-1).pressed.emit()
+	ok(main.career_ui.visible and main.state == 0, "back on the career screen")
+	main.career.money = 1600
+	main.career_ui._start_quiz()
+	for i in 5:
+		main.career_ui.answer(main.career_ui._quiz[0][1][0])
+	ok(main.career.licensed and main.career.money == 0, "passing the test gives the licence")
+
+
+func put(s: float, d: float, kmh: float) -> void:
+	main.player.s = s
+	main.player.d = d
+	main.player.position = main.route.point(s, d)
+	main.player.yaw = main.route.yaw_at(s)
+	main.player.speed = kmh / 3.6
+	main.rules._last_s = s
+	for c in main.traffic.cars:
+		c.s = s - 85.0
+
+
+func ids() -> Array:
+	return main.rules.caught.map(func(o: Dictionary) -> String: return o.id)
+
+
+func _offences() -> void:
+	main.career.licensed = true
+	main.career_ui.work_pressed.emit("drive")
+	await frames(30)
+	for i in Route.STAGE_S.size() - 1:
+		main.rules._cameras[i] = true
+	main.world.signs.time = 20.0
+	put(195.0, -6.2, 40.0)
+	await frames(90)
+	ok("red" in ids(), "a red light is an offence")
+	main.world.signs.time = 1.0
+	put(2050.0, -6.2, 40.0)
+	main.world.signs.time = fposmod(-22.0, 26.0) + 1.0
+	var before := ids().size()
+	await frames(60)
+	ok(ids().size() == before, "a green light is not")
+	put(400.0, -10.6, 30.0)
+	main.player.locked = true
+	main.rules.caught.clear()
+	for i in 110:
+		put(400.0, -10.6, 30.0)
+		await frames(1)
+	ok(ids() == ["pavement"], "driving on the pavement is one offence")
+	main.rules.caught.clear()
+	put(700.0, -6.2, 0.0)
+	await frames(60 * 16)
+	ok(ids() == ["obstruct"], "parking in the lane blocks the road %s" % [ids()])
+	main.rules.caught.clear()
+	main.player.locked = false
+	for i in 20:
+		main.trip.aboard.append({"dest": 4, "late": false})
+	main.rules._police_done = false
+	put(1320.0, -6.2, 97.0)
+	await frames(30)
+	print("     ", ids(), " fines ", main.rules.fines())
+	ok("overload" in ids() and "speed_16" in ids(), "the police see speed and overloading")
+	main.trip.aboard.resize(14)
+	main.trip.waiting[2] = main.trip.waiting[3].duplicate()
+	put(1090.0, -10.1, 0.0)
+	main.player.locked = true
+	await frames(20)
+	ok(main.trip.can_squeeze(), "a full matatu can still squeeze people in")
+	main.hud.squeeze_pressed.emit()
+	ok(main.trip.aboard.size() >= 14, "and the button does it (%d)" % main.trip.aboard.size())
+	main.trip.aboard.resize(3)
+	main.trip.hailers.append({"node": Vehicles.person(main.trip.rng), "s": 900.0, "dest": 3, "wait": 0.0})
+	main.trip.add_child(main.trip.hailers[-1].node)
+	put(900.0, -9.5, 0.0)
+	var was: int = main.trip.fares
+	await frames(80)
+	ok(main.trip.fares == was + 80, "someone waving between stages pays to get in")
+
+
+func _own() -> void:
+	var c: Career = main.career
+	c.licensed = true
+	c.trust = 5
+	c.money = 60000
+	c.buy_car(CarData.FIRST, true)
+	c.upgrade(c.cars[0].uid, "engine")
+	c.upgrade(c.cars[0].uid, "sound")
+	c.paint(c.cars[0].uid, "blue")
+	c.rename(c.cars[0].uid, "Baraka")
+	for t: String in ["work", "garage", "buy", "staff", "property", "record"]:
+		main.career_ui.open(t)
+		await frames(2)
+	ok(main.career_ui._list.get_child_count() > 0, "every page opens")
+	main.career_ui.work_pressed.emit("drive")
+	await frames(2)
+	ok(main.player.accel > 4.2 and main.trip.target == 0, "your own matatu has its upgrades and no target")
+	ok(main.player._body.get_node("name").text == "Baraka", "its name is on the back")
+	var auto := AutoDriver.new()
+	auto.npc = true
+	auto.main = main
+	main.add_child(auto)
+	main._auto = auto
+	var n := 0
+	while main.state == 1 and n < 60 * 400:
+		await frames(60)
+		n += 60
+	var before: int = c.trips
+	ok(main.state == 3 and before == 1, "a whole trip in your own matatu finishes")
+	ok(c.cars[0].loan < 15000 and c.cars[0].wear > 25.0, "the loan and the wear are counted")
+	print("     fares %d, money %d, offences %s" % [main.trip.fares, c.money, ids()])
+	ok(ids().is_empty(), "a careful driver gets no fines")

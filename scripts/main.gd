@@ -2,12 +2,17 @@ extends Node3D
 ## Ties the game together: menu, trip, camera, light and saved money.
 ## Test driver: godot -- --autodrive [--shots=DIR] drives a whole trip by itself.
 
-const SAVE := "user://save.json"
+enum { MENU, DRIVING, PAUSED, RESULT, CONDUCTING }
 
-enum { MENU, DRIVING, PAUSED, RESULT }
+const SHIFT_END := 2         # the conductor's shift ends at this stage
 
 var state := MENU
-var save := {"money": 0, "trips": 0, "best_comfort": 0}
+var career: Career
+var career_ui: CareerUi
+var conductor: ConductorGame
+var rules: Violations
+var hidden: HiddenCars
+var otis: AutoDriver
 var route: Route
 var world: WorldBuilder
 var player: Player
@@ -21,12 +26,21 @@ var env: Environment
 var cam_mode := 0
 var _cam_yaw := 0.0
 var _auto: AutoDriver
+var _paused_from := MENU
+var _repaints := {}
 var _slow_time := 0.0
 var _detail := 2
 
 
 func _ready() -> void:
-	_load()
+	var args := OS.get_cmdline_user_args()
+	career = Career.new("user://autodrive.json" if "--autodrive" in args else Career.PATH)
+	if "--autodrive" in args:
+		career.licensed = true
+		career.stage = "driver"
+	else:
+		career.load_save()
+		career.catch_up(int(Time.get_unix_time_from_system()))
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -62,7 +76,8 @@ func _ready() -> void:
 	add_child(sfx)
 	hud = Hud.new()
 	add_child(hud)
-	hud.start_pressed.connect(_on_start)
+	hud.start_pressed.connect(_panel_pressed)
+	hud.squeeze_pressed.connect(func() -> void: trip.squeeze(player))
 	hud.horn_pressed.connect(_horn)
 	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 3)
 	hud.pause_pressed.connect(_pause)
@@ -72,8 +87,25 @@ func _ready() -> void:
 	traffic.crashed.connect(func(power: float) -> void:
 		sfx.play("crash")
 		trip.jolt(power * 1.6, "Ouch! Keep your distance"))
+	hidden = HiddenCars.new()
+	add_child(hidden)
+	hidden.car_found.connect(func(id: String) -> void:
+		sfx.play("win")
+		hud.say(career.car_found(id), true))
+	career_ui = CareerUi.new()
+	add_child(career_ui)
+	career_ui.setup(career)
+	career_ui.work_pressed.connect(_on_work)
+	conductor = ConductorGame.new()
+	add_child(conductor)
+	conductor.setup()
+	conductor.sound.connect(sfx.play)
+	otis = AutoDriver.new()
+	otis.npc = true
+	otis.main = self
+	add_child(otis)
+	career.changed.connect(_dress)
 	_new_trip()
-	var args := OS.get_cmdline_user_args()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
 		_auto.main = self
@@ -84,18 +116,13 @@ func _ready() -> void:
 
 func _menu() -> void:
 	state = MENU
-	var story := "Your friend Otis has found you a job. Drive the owner's matatu from %s to %s, stop at the stages, and bring home the target of KSh %d. Whatever is left is yours." % [route.stage_name(0), route.stage_name(4), Trip.TARGET]
-	var how := "Arrows steer, green drives, red brakes. Stop inside the yellow-lined bay on the left at each stage."
-	if not OS.has_feature("mobile") and not DisplayServer.is_touchscreen_available():
-		how = "Drive with the arrow keys. H is the horn, C changes the camera. Stop inside the yellow-lined bay on the left at each stage."
-	var lines: Array = [story, how]
-	if save.trips > 0:
-		lines = ["Karibu tena! The matatu is waiting at the stage.", ["Your savings", "KSh %d" % save.money], ["Trips driven", str(save.trips)], how]
-	hud.panel("REAL MATATU SIMULATOR" if save.trips > 0 else "First day on the job", lines, "Start driving")
+	hud.show_game(false)
+	hud._panel.visible = false
+	career_ui.open()
 
 
-func _new_trip() -> void:
-	route = Route.new(int(save.trips) % 2 == 1)
+func _new_trip(conducting := false) -> void:
+	route = Route.new(career.trips % 2 == 1)
 	if world:
 		world.queue_free()
 	world = WorldBuilder.new()
@@ -103,14 +130,35 @@ func _new_trip() -> void:
 	world.build(route)
 	if trip:
 		trip.queue_free()
+	if rules:
+		rules.queue_free()
+	rules = Violations.new()
+	add_child(rules)
+	rules.setup(route, world.signs)
+	rules.message.connect(hud.say)
+	rules.sound.connect(sfx.play)
 	trip = Trip.new()
 	add_child(trip)
+	trip.rules = null if conducting else rules
+	var car := {} if conducting else career.active_car()
+	if conducting:
+		trip.last_stage = SHIFT_END
+	elif not car.is_empty():
+		var info := career.info(car)
+		trip.target = 0
+		trip.seats = int(info.seats)
+		trip.more_waiting = career.level(car, "sound")
+		trip.comfort_factor = career.comfort_factor(car)
+		trip.free_drive = not career.is_psv(car)
 	trip.setup(route)
 	trip.message.connect(hud.say)
 	trip.sound.connect(sfx.play)
 	trip.finished.connect(_on_finished)
+	player.use_car(CarData.FIRST if car.is_empty() else car.id, career.mods(car))
 	player.setup(route, route.stage_name(4))
+	_dress()
 	traffic.setup(route, player.s)
+	_hide_cars()
 	traffic.signs = world.signs
 	_cam_yaw = player.yaw
 	_light(route.reversed_trip)
@@ -132,6 +180,83 @@ func _light(evening: bool) -> void:
 	env.fog_light_color = Color("c9a184") if evening else Color("b9c6d1")
 
 
+## Paint and name of the player's own car.
+func _dress() -> void:
+	if player == null or player.get_child_count() == 0:
+		return
+	var car := career.active_car()
+	if conductor.visible or car.is_empty() or car.id != player.car_id:
+		return
+	var info := career.info(car)
+	var body: Node3D = player._body
+	for mi: Node in body.get_children():
+		if mi is MeshInstance3D and mi.mesh:
+			for i in mi.mesh.get_surface_count():
+				if mi.mesh.surface_get_material(i).resource_name.begins_with("paint"):
+					mi.set_surface_override_material(i, _paint(info, car.paint))
+	var plate: Label3D = body.get_node_or_null("name")
+	if plate == null:
+		plate = Label3D.new()
+		plate.name = "name"
+		plate.font_size = 96
+		plate.outline_size = 14
+		plate.pixel_size = 0.0022
+		plate.modulate = Color("ffe9a8")
+		plate.position = Vector3(0, 1.52, info.length * 0.5 - 0.02)
+		body.add_child(plate)
+	plate.text = car.name
+
+
+func _paint(info: Dictionary, colour: String) -> Material:
+	if colour == "original":
+		return Mats.paint(info.paint, info.tint)
+	if info.paint != "livery_player":
+		return Mats.paint(info.paint, Career.PAINTS[colour][1])
+	if not _repaints.has(colour):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/career/repaint.gdshader")
+		m.set_shader_parameter("livery", Mats.tex(info.paint))
+		m.set_shader_parameter("body", Career.PAINTS[colour][1])
+		_repaints[colour] = m
+	return _repaints[colour]
+
+
+## Hidden cars only show up when their model is in the game.
+func _hide_cars() -> void:
+	var skip: Array = career.found + career.held
+	for id in CarData.hidden_ids():
+		if not ResourceLoader.exists("res://assets/models/%s.glb" % CarData.CARS[id].model) or not (ResourceLoader.exists("res://assets/tex/%s.jpg" % CarData.CARS[id].paint) or ResourceLoader.exists("res://assets/tex/%s.png" % CarData.CARS[id].paint)):
+			skip.append(id)
+	hidden.setup(route, career.trips, skip)
+
+
+func _panel_pressed() -> void:
+	if state == RESULT:
+		_new_trip()
+		_menu()
+	elif state == PAUSED:
+		state = _paused_from
+		hud.show_game(state == DRIVING)
+		conductor.visible = state == CONDUCTING
+	else:
+		_on_start()
+
+
+func _on_work(kind: String) -> void:
+	career_ui.close()
+	# The garage may hold another car than the one standing at the stage.
+	_new_trip(kind == "conduct")
+	if kind == "conduct":
+		state = CONDUCTING
+		player.locked = false
+		hud.show_game(false)
+		hud._panel.visible = false
+		conductor.start(trip)
+	else:
+		state = MENU
+		_on_start()
+
+
 func _on_start() -> void:
 	if state == RESULT:
 		_new_trip()
@@ -141,8 +266,10 @@ func _on_start() -> void:
 
 
 func _pause() -> void:
-	if state == DRIVING:
+	if state == DRIVING or state == CONDUCTING:
+		_paused_from = state
 		state = PAUSED
+		conductor.visible = false
 		sfx.engine(false)
 		hud.panel("Paused", ["Steer with the arrows on the left. The green button drives, the red one brakes, and holding red when stopped reverses.",
 			"Pull into the marked bay on the left at each stage to load passengers."], "Carry on")
@@ -159,24 +286,30 @@ func _notification(what: int) -> void:
 
 
 func _on_finished(r: Dictionary) -> void:
+	if state == CONDUCTING:
+		_end_shift()
+		return
 	state = RESULT
 	player.locked = true
 	sfx.engine(false)
 	sfx.play("win")
-	save.money += r.keep
-	save.trips += 1
-	save.best_comfort = maxi(save.best_comfort, int(r.comfort))
-	_store()
-	var lines: Array = [["Passengers carried", str(r.carried)], ["Fares collected", "KSh %d" % r.fares], ["Owner's target", "- KSh %d" % r.target], ["Tips", "+ KSh %d" % r.tips]]
-	if r.fines > 0:
-		lines.append(["Fines", "- KSh %d" % r.fines])
-	lines.append_array([["Comfort", "%d%%" % r.comfort], ["You keep", "KSh %d" % r.keep, true], ["Your savings", "KSh %d" % save.money]])
-	if r.keep == 0:
+	var done := career.finish_trip(r)
+	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
+	for b: Array in done.bill:
+		if b[1] != 0 or b[0] == "Fares collected":
+			lines.append([b[0], ("- " if b[1] < 0 else "") + "KSh " + Career.cash(absi(b[1]))])
+	lines.append(["You keep" if done.net >= 0 else "You lose", "KSh " + Career.cash(absi(done.net)), true])
+	lines.append(["Your savings", CareerUi.ksh(career.money)])
+	if career.suspended > 0:
+		lines.append("Your licence is suspended. See your record.")
+	elif r.target > 0 and r.fares < r.target:
 		lines.append("The target was not met. Fill more seats and drive gently for tips.")
-	hud.panel("Umefika! You made it", lines, "Drive back")
+	hud.panel("Umefika! You made it", lines, "Carry on")
 
 
 func _physics_process(dt: float) -> void:
+	if state == CONDUCTING:
+		_conduct(dt)
 	if state == DRIVING:
 		if _auto:
 			_auto.drive()
@@ -186,7 +319,9 @@ func _physics_process(dt: float) -> void:
 			player.in_gas = hud.gas
 			player.in_brake = hud.brake
 		player.step(dt)
+		_rules_of_the_road()
 		traffic.step(dt, player)
+		hidden.step(dt, player)
 		trip.step(dt, player)
 		if state == DRIVING:
 			sfx.engine(true, absf(player.speed), player.in_gas)
@@ -194,9 +329,44 @@ func _physics_process(dt: float) -> void:
 	_camera(dt)
 
 
+func _rules_of_the_road() -> void:
+	trip.traffic_ahead = false
+	for c in traffic.cars:
+		if c.dir == 1 and absf(c.d - player.d) < 2.0 and c.s > player.s and c.s - player.s < 16.0:
+			trip.traffic_ahead = true
+
+
+func _conduct(dt: float) -> void:
+	otis.drive()
+	player.step(dt)
+	_rules_of_the_road()
+	traffic.step(dt, player)
+	trip.step(dt, player)
+	if state == CONDUCTING:
+		sfx.engine(true, absf(player.speed), player.in_gas)
+		conductor.step(dt)
+
+
+func _end_shift() -> void:
+	state = RESULT
+	player.locked = true
+	sfx.engine(false)
+	sfx.play("win")
+	var good := conductor.accuracy()
+	var pay := career.finish_shift(good, conductor.bonus)
+	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
+	if conductor.bonus > 0:
+		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
+	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus)])
+	lines.append(["You earned", "KSh %d" % pay, true])
+	lines.append(["Your savings", CareerUi.ksh(career.money)])
+	conductor.stop()
+	hud.panel("Shift done", lines, "Carry on")
+
+
 ## Weaker phones get a slightly softer picture, then no moving shadows, instead of a jerky drive.
 func _process(dt: float) -> void:
-	if state != DRIVING or _auto or _detail == 0:
+	if not state in [DRIVING, CONDUCTING] or _auto or _detail == 0:
 		return
 	_slow_time = maxf(0.0, _slow_time + (dt if dt > 1.0 / 38.0 else -dt * 2.0))
 	if _slow_time > 3.0:
@@ -216,6 +386,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 
 func _camera(dt: float) -> void:
 	_cam_yaw = lerp_angle(_cam_yaw, player.yaw, clampf(dt * 4.5, 0.0, 1.0))
+	cam.h_offset = 0.0
+	if career_ui.visible:
+		# Your car stands to the right of the menu.
+		cam.fov = 50.0
+		var side := Route.right(player.yaw)
+		cam.position = player.position + Route.forward(player.yaw) * 8.6 + side * 6.2 + Vector3(0, 1.9, 0)
+		cam.look_at(player.position + Vector3(0, 1.0, 0))
+		cam.h_offset = -4.1
+		return
 	var f := Route.forward(_cam_yaw)
 	var fast := clampf(player.speed / Player.TOP_SPEED, 0.0, 1.0)
 	cam.fov = 62.0 + 10.0 * fast
@@ -230,18 +409,3 @@ func _camera(dt: float) -> void:
 			f = Route.forward(player.yaw)
 			cam.position = player.position + f * 2.5 + Vector3(0, 1.55, 0)
 			cam.look_at(cam.position + f * 10.0 + Vector3(0, -0.6, 0))
-
-
-func _load() -> void:
-	if FileAccess.file_exists(SAVE):
-		var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if data is Dictionary:
-			for key: String in save:
-				if data.get(key) is float:
-					save[key] = maxi(0, int(data[key]))
-
-
-func _store() -> void:
-	var f := FileAccess.open(SAVE, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(save))

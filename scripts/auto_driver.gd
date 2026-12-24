@@ -1,10 +1,11 @@
 class_name AutoDriver
 extends Node
-## Plays whole trips without a person, to test the rules. Never runs in the normal game.
+## Plays whole trips without a person, to test the rules. In the normal game it only drives during conductor shifts.
 ## --style=rude speeds, brakes late and skips one stage.
 
 var main: Node
 var rude := false
+var npc := false             # drives for the conductor job in the normal game, without the test logging
 var log_every := 0.0
 var trips := 0
 var want_trips := 2
@@ -14,6 +15,8 @@ var _shot_at: Array[float] = [2.0, 9.0, 24.0, 45.0, 80.0, 120.0, 165.0]
 
 
 func _ready() -> void:
+	if npc:
+		return
 	for a in OS.get_cmdline_user_args():
 		if a == "--style=rude":
 			rude = true
@@ -32,11 +35,11 @@ func drive() -> void:
 	var goal := t.next_stage
 	if rude and goal == 2:
 		goal = 3
-	var stop_s := Route.STAGE_S[mini(goal, 4)]
+	var stop_s := Route.STAGE_S[mini(goal, t.last_stage)]
 	var busy := false
 	if t.at_stage >= 0 and p.kmh() < 1.5:
 		var drop := t.aboard.any(func(a: Dictionary) -> bool: return a.dest <= t.at_stage)
-		busy = t.at_stage == 4 or drop or (not t.waiting[t.at_stage].is_empty() and t.aboard.size() < Trip.SEATS) or t.next_stage <= t.at_stage
+		busy = t.at_stage >= t.last_stage or drop or (not t.waiting[t.at_stage].is_empty() and t.aboard.size() < t.seats) or t.next_stage <= t.at_stage
 	var dist := stop_s - p.s
 	var lane := Route.LANE_OUTER
 	for c in main.traffic.cars:
@@ -47,7 +50,7 @@ func drive() -> void:
 	var top := 26.5 if rude else 17.0
 	if not rude:
 		top = minf(17.0, (Route.limit_at(p.s) - 2.0) / 3.6)
-		var stop: float = main.world.signs.stop_in(p.s + Player.LENGTH * 0.5, 1, p.speed)
+		var stop: float = main.world.signs.stop_in(p.s + p.length * 0.5, 1, p.speed)
 		if stop < INF:
 			top = minf(top, sqrt(4.8 * maxf(0.0, stop - 1.0)))
 		for b in Route.BUMPS:
@@ -56,7 +59,7 @@ func drive() -> void:
 	top = minf(top, sqrt(maxf(0.0, 2.0 * (6.5 if rude else 2.4) * (dist - 1.0))))
 	for c in main.traffic.cars:
 		if c.dir == 1 and absf(c.d - p.d) < 1.9:
-			var gap: float = c.s - p.s - (c.length + Player.LENGTH) * 0.5
+			var gap: float = c.s - p.s - (c.length + p.length) * 0.5
 			if gap > 0.0 and gap < (12.0 if rude else 40.0):
 				top = minf(top, maxf(0.0, c.v + (gap - 6.0) * 0.5))
 	if busy:
@@ -65,6 +68,8 @@ func drive() -> void:
 	p.in_steer = clampf(aim * 4.0, -1.0, 1.0)
 	p.in_brake = p.speed > top + 0.6 or (top == 0.0 and p.speed > 0.05)
 	p.in_gas = not p.in_brake and p.speed < top
+	if npc:
+		return
 	log_every -= main.get_physics_process_delta_time()
 	if log_every <= 0.0:
 		log_every = 20.0
@@ -81,6 +86,8 @@ func _snap(id: String) -> void:
 
 
 func _process(_dt: float) -> void:
+	if npc:
+		return
 	if shots != "" and main.state == 1 and not _shot_at.is_empty() and main.trip.time >= _shot_at[0]:
 		main.cam_mode = 1 if _shot_at.size() == 4 else (2 if _shot_at.size() == 2 else 0)
 		main._camera(0.0)
@@ -90,7 +97,7 @@ func _process(_dt: float) -> void:
 		main.cam_mode = 0
 	if main.state == 3:
 		var t: Trip = main.trip
-		print("DONE trip %d: carried=%d fares=%d tips=%d fines=%d comfort=%d time=%d crashes=%d savings=%d" % [trips + 1, t.carried, t.fares, t.tips, t.fines, t.comfort, t.time, crashes, main.save.money])
+		print("DONE trip %d: carried=%d fares=%d tips=%d fines=%d comfort=%d time=%d crashes=%d savings=%d" % [trips + 1, t.carried, t.fares, t.tips, t.fines(), t.comfort, t.time, crashes, main.career.money])
 		if shots != "":
 			_snap("result%d" % (trips + 1))
 			_shot_at = [2.0, 60.0, 100.0, 140.0]

@@ -28,13 +28,17 @@ func frames(n: int) -> void:
 
 
 func _run() -> void:
+	Career.test_path = "user://touch_test.json"
+	DirAccess.remove_absolute(Career.test_path)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await frames(5)
-	ok(main.state == 0, "opens on the menu")
+	ok(main.state == 0 and main.career_ui.visible, "opens on the career screen")
+	main.career.licensed = true
 	var p: Player = main.player
 	ok(p.kmh() == 0.0, "matatu waits at the stage")
-	main.hud._panel_box.get_child(-1).pressed.emit()
+	main.career_ui.work_pressed.emit("drive")
+	p = main.player
 	await frames(400)
 	ok(main.trip.aboard.size() == 9, "nine passengers board while parked")
 	touch(main, "gas", 0, true)

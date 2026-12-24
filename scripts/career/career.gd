@@ -1,0 +1,721 @@
+class_name Career
+extends RefCounted
+## The player's life and business: money, job, cars, staff, property and driving record.
+## Rules only, no drawing. All prices are game shillings, tuned here.
+
+signal changed
+
+const PATH := "user://save.json"
+const VERSION := 2
+
+const CONDUCTOR_PAY := 200
+const LICENCE_COST := 1600
+const TRUST_NEEDED := 5
+const DEPOSIT_SHARE := 0.4
+const LOAN_TRIPS := 50
+const MAX_LOANS := 3
+const LATE_FEE := 50
+const FUEL := 300
+const SACCO_FEE := 150
+const REPAIR_PER_POINT := 50
+const HOLD_LIMIT := 6
+const MAX_LEVEL := 3
+
+# id -> [name, first price, what one level does]
+const UPGRADES := {
+	"engine": ["Engine", 3000, "Pulls away harder and climbs to a higher top speed"],
+	"brakes": ["Brakes", 2000, "Stops in a shorter distance"],
+	"tyres": ["Tyres", 2000, "Holds the road better in bends"],
+	"suspension": ["Suspension", 2500, "Passengers feel bumps and braking less"],
+	"saver": ["Fuel saving", 2500, "Burns 10% less fuel"],
+	"seats": ["Seats and Wi-Fi", 3000, "Happy passengers tip 25% more"],
+	"sound": ["Sound and lights", 3000, "One more passenger waits for you at every stage"],
+}
+const PAINTS := {
+	"original": ["Original", Color.WHITE], "blue": ["Blue", Color("1b4fa8")], "green": ["Green", Color("0f7040")],
+	"cream": ["Cream", Color("e6e0cf")], "purple": ["Purple", Color("5a2a92")], "night": ["Night", Color("24272e")],
+}
+const PAINT_COST := 800
+
+# id -> [name, price, places for cars]
+const GARAGES := {
+	"lockup": ["Eastleigh lock-up", 8000, 2],
+	"yard": ["Ruaraka yard", 22000, 4],
+	"depot": ["Thika Road depot", 60000, 8],
+}
+# In order. [name, price, car places, tip bonus, about]
+const HOMES := [
+	["Otis's couch", 0, 0, 0.0, "Free, and you get what you pay for."],
+	["Bedsitter in Roysambu", 6000, 0, 0.1, "Your own door key. You drive rested: tips +10%."],
+	["Flat in Pangani", 28000, 1, 0.2, "Two bedrooms and a parking place. Tips +20%."],
+	["House in Kasarani", 90000, 3, 0.3, "A gate, a garden and parking for three cars. Tips +30%."],
+]
+# id -> [name, price, income per trip, about]
+const PROPERTY := {
+	"kiosk": ["Stage kiosk", 9000, 110, "Sodas, airtime and mandazi for waiting passengers."],
+	"money_shop": ["Mobile money shop", 18000, 230, "A busy counter near the stage."],
+	"car_wash": ["Car wash", 32000, 380, "Also cuts your repair bills by 20%."],
+	"flats": ["Bedsitter block", 95000, 1250, "Ten rooms, ten tenants, one caretaker."],
+}
+
+const NAMES := ["Achieng", "Barasa", "Chebet", "Dennis", "Esther", "Farah", "Grace", "Hassan", "Irungu", "Jebet", "Kamau",
+	"Leshan", "Moraa", "Njeri", "Odhiambo", "Patience", "Rotich", "Syombua", "Tito", "Wafula", "Wanjiku", "Zawadi"]
+# id -> [label, about, fare factor, wear factor, chance of a fine on each trip]
+const HABITS := {
+	"fast": ["In a hurry", "Earns more, breaks more, gets fined", 1.15, 2.0, 0.15],
+	"careful": ["Careful", "Easy on the vehicle", 0.95, 0.6, 0.01],
+	"friendly": ["Friendly", "Passengers come back", 1.08, 1.0, 0.04],
+	"early": ["Early bird", "First at the stage", 1.05, 1.0, 0.04],
+}
+
+const STAGES := ["conductor", "driver", "owner"]
+
+static var test_path := ""   # tests set this, so they never touch a real save
+
+var path := PATH
+var rng := RandomNumberGenerator.new()
+
+var money := 0
+var trips := 0
+var best_comfort := 0
+var stage := "conductor"
+var shifts := 0
+var licensed := false
+var trust := 0
+var cars: Array[Dictionary] = []    # {uid, id, up, wear, name, paint, loan, pay, missed}
+var active := -1                    # uid of the car you drive yourself, -1 for the owner's matatu
+var held: Array = []                # hidden cars found while the garages were full
+var found: Array = []
+var garages: Array = []
+var home := 0
+var property: Array = []
+var staff: Array[Dictionary] = []   # {uid, name, role, skill, habit, ask, wage, mood, car}
+var hopefuls: Array[Dictionary] = []
+var points := 0
+var clean_trips := 0
+var suspended := 0                  # conductor shifts left before the licence comes back
+var served := 0                     # highest suspension step already served
+var record: Array = []              # latest offences: [label, fine]
+var waiting_money := 0              # earned by crews and property, not yet collected
+var news: Array = []
+var next_uid := 1
+var last_seen := 0
+
+
+func _init(save_path := PATH) -> void:
+	path = save_path if test_path == "" else test_path
+	rng.randomize()
+
+
+# ---- Moving up
+
+func is_owner() -> bool:
+	return not cars.is_empty()
+
+
+func can_drive() -> bool:
+	return licensed and suspended == 0
+
+
+func finish_shift(accuracy: float, extra: int) -> int:
+	var pay := CONDUCTOR_PAY + int(round(clampf(accuracy, 0.0, 1.0) * 10.0)) * 10 + extra
+	money += pay
+	shifts += 1
+	if suspended > 0:
+		suspended -= 1
+		if suspended == 0:
+			news.append("Your licence is back. Drive safely.")
+	_round()
+	return pay
+
+
+func pay_for_licence() -> bool:
+	if licensed or not _spend(LICENCE_COST):
+		return false
+	licensed = true
+	stage = "driver"
+	_done()
+	return true
+
+
+## One trip driven by the player. Returns the lines of the bill and the final sum.
+func finish_trip(r: Dictionary) -> Dictionary:
+	trips += 1
+	best_comfort = maxi(best_comfort, int(r.comfort))
+	var bill: Array = [["Fares collected", int(r.fares)]]
+	var net := int(r.fares)
+	var tips := int(round(r.tips * tip_factor()))
+	var car := active_car()
+	if car.is_empty():
+		bill.append(["Owner's target", -int(r.target)])
+		net = maxi(0, net - int(r.target))
+		if r.fares >= r.target and r.comfort >= 70.0 and r.fines == 0:
+			trust = mini(trust + 1, 99)
+		elif r.fines > 0:
+			trust = maxi(trust - 1, 0)
+	else:
+		var fuel := fuel_cost(car)
+		bill.append(["Fuel", -fuel])
+		net -= fuel
+		if is_psv(car):
+			bill.append(["SACCO fee", -SACCO_FEE])
+			net -= SACCO_FEE
+		car.wear = minf(100.0, car.wear + 3.0 + r.get("knocks", 0) * 2.0)
+	bill.append(["Tips", tips])
+	net += tips
+	if r.fines > 0:
+		bill.append(["Fines", -int(r.fines)])
+		net -= int(r.fines)
+	if not car.is_empty() and car.loan > 0:
+		var due := _pay_loan(car, money + net)
+		bill.append(["Loan repayment", -due])
+		net -= due
+	money = maxi(0, money + net)
+	_add_points(r.get("offences", []))
+	_round()
+	return {"bill": bill, "net": net}
+
+
+func tip_factor() -> float:
+	var f: float = 1.0 + HOMES[home][3]
+	var car := active_car()
+	if not car.is_empty():
+		f += 0.25 * level(car, "seats")
+	return f
+
+
+# ---- Driving record. The 10, 14 and 20 point steps follow section 117A of Kenya's Traffic Act.
+
+const SUSPENSIONS := [[20, 10, "two years"], [14, 6, "one year"], [10, 3, "six months"]]
+
+func _add_points(offences: Array) -> void:
+	var added := 0
+	for o: Dictionary in offences:
+		added += int(o.points)
+		record.push_front([o.label, int(o.fine)])
+	record.resize(mini(record.size(), 12))
+	points += added
+	if added > 0:
+		clean_trips = 0
+	else:
+		clean_trips += 1
+		if clean_trips >= 10 and points > 0:
+			points = 0
+			served = 0
+			clean_trips = 0
+			news.append("Ten clean trips in a row. Your demerit points are wiped.")
+	for step: Array in SUSPENSIONS:
+		if points >= step[0]:
+			if served < step[0]:
+				served = step[0]
+				suspended = step[1]
+				news.append("%d demerit points. Your licence is suspended for %s, which is %d conductor shifts here." % [points, step[2], step[1]])
+			break
+	if served >= 20:
+		points = 0
+		served = 0
+
+
+# ---- Cars
+
+func info(car: Dictionary) -> Dictionary:
+	return CarData.CARS[car.id]
+
+
+func car_by(uid: int) -> Dictionary:
+	for c in cars:
+		if c.uid == uid:
+			return c
+	return {}
+
+
+func active_car() -> Dictionary:
+	return car_by(active)
+
+
+func level(car: Dictionary, what: String) -> int:
+	return int(car.up.get(what, 0))
+
+
+func places() -> int:
+	var n: int = 1 + HOMES[home][2]
+	for g: String in garages:
+		n += GARAGES[g][2]
+	return n
+
+
+func has_space() -> bool:
+	return cars.size() < places()
+
+
+func loans() -> int:
+	return cars.filter(func(c: Dictionary) -> bool: return c.loan > 0).size()
+
+
+func deposit(id: String) -> int:
+	return int(CarData.CARS[id].price * DEPOSIT_SHARE)
+
+
+## Empty when the car can be bought, otherwise the reason it can't.
+func why_not_buy(id: String, on_loan: bool) -> String:
+	if not licensed:
+		return "Get your licence first"
+	if not is_owner() and trust < TRUST_NEEDED:
+		return "The SACCO wants %d good trips first (you have %d)" % [TRUST_NEEDED, trust]
+	if not has_space():
+		return "No parking place left"
+	if on_loan and loans() >= MAX_LOANS:
+		return "The bank allows %d loans at a time" % MAX_LOANS
+	var need: int = deposit(id) if on_loan else CarData.CARS[id].price
+	if money < need:
+		return "You need KSh %s more" % cash(need - money)
+	return ""
+
+
+func buy_car(id: String, on_loan: bool) -> bool:
+	if CarData.CARS[id].hidden or why_not_buy(id, on_loan) != "":
+		return false
+	var price: int = CarData.CARS[id].price
+	var down := deposit(id) if on_loan else price
+	money -= down
+	var car := _add_car(id, 25.0)
+	car.loan = price - down
+	car.pay = ceili(car.loan / float(LOAN_TRIPS))
+	stage = "owner"
+	_done()
+	return true
+
+
+func _add_car(id: String, wear: float) -> Dictionary:
+	var car := {"uid": next_uid, "id": id, "up": {}, "wear": wear, "name": "", "paint": "original", "loan": 0, "pay": 0, "missed": 0}
+	next_uid += 1
+	cars.append(car)
+	if active_car().is_empty() and is_psv(car):
+		active = car.uid
+	return car
+
+
+func is_psv(car: Dictionary) -> bool:
+	return info(car).get("kind", "psv") == "psv"
+
+
+func value(car: Dictionary) -> int:
+	var v: float = info(car).price * 0.6
+	for u: String in car.up:
+		for i in level(car, u):
+			v += UPGRADES[u][1] * (i + 1) * 0.4
+	return int(v * (1.0 - car.wear * 0.004) / 10.0) * 10
+
+
+func sell_car(uid: int) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or value(car) + money < car.loan:
+		return false
+	money += value(car) - int(car.loan)
+	cars.erase(car)
+	for p in staff:
+		if p.car == uid:
+			p.car = -1
+	if active == uid:
+		active = -1
+		for c in cars:
+			if is_psv(c) and crew(c.uid, "driver").is_empty():
+				active = c.uid
+				break
+	_place_held()
+	_done()
+	return true
+
+
+func drive_car(uid: int) -> bool:
+	var car := car_by(uid)
+	if uid != -1 and car.is_empty():
+		return false
+	# A hired driver steps aside when you want the car yourself.
+	for p in staff:
+		if p.car == uid and uid != -1 and p.role == "driver":
+			p.car = -1
+	active = uid
+	_done()
+	return true
+
+
+func upgrade_cost(car: Dictionary, what: String) -> int:
+	return UPGRADES[what][1] * (level(car, what) + 1)
+
+
+func upgrade(uid: int, what: String) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or level(car, what) >= MAX_LEVEL or not _spend(upgrade_cost(car, what)):
+		return false
+	car.up[what] = level(car, what) + 1
+	_done()
+	return true
+
+
+func paint(uid: int, colour: String) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or car.paint == colour or not PAINTS.has(colour) or not _spend(PAINT_COST):
+		return false
+	car.paint = colour
+	_done()
+	return true
+
+
+func rename(uid: int, text: String) -> void:
+	var car := car_by(uid)
+	if not car.is_empty():
+		car.name = text.strip_edges().left(16)
+		_done()
+
+
+func title(car: Dictionary) -> String:
+	return car.name if car.name != "" else info(car).name
+
+
+## What the player's car can do now. Worn cars pull worse, up to a quarter less.
+func mods(car: Dictionary) -> Dictionary:
+	if car.is_empty():
+		return {}
+	var tired: float = 1.0 - maxf(0.0, car.wear - 50.0) * 0.005
+	return {"top_speed": (1.0 + 0.04 * level(car, "engine")) * tired, "accel": (1.0 + 0.08 * level(car, "engine")) * tired,
+		"brake": 1.0 + 0.08 * level(car, "brakes"), "grip": 1.0 + 0.07 * level(car, "tyres")}
+
+
+func comfort_factor(car: Dictionary) -> float:
+	return 1.0 if car.is_empty() else info(car).comfort * (1.0 + 0.15 * level(car, "suspension"))
+
+
+func fuel_cost(car: Dictionary) -> int:
+	return int(FUEL * info(car).fuel * (1.0 - 0.1 * level(car, "saver")) / 10.0) * 10
+
+
+func repair_cost(car: Dictionary) -> int:
+	var per := REPAIR_PER_POINT * (0.8 if "car_wash" in property else 1.0)
+	return int(ceilf(car.wear) * per)
+
+
+## Mends as much as the player can pay for.
+func repair(uid: int) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or car.wear <= 0.0 or money <= 0:
+		return false
+	var full := repair_cost(car)
+	var paid := mini(full, money)
+	car.wear = 0.0 if paid == full else car.wear * (1.0 - paid / float(full))
+	money -= paid
+	_done()
+	return true
+
+
+func broken(car: Dictionary) -> bool:
+	return not car.is_empty() and car.wear >= 95.0
+
+
+func _pay_loan(car: Dictionary, have: int) -> int:
+	var due := mini(int(car.pay), int(car.loan))
+	if have < due:
+		car.missed += 1
+		car.loan += LATE_FEE
+		news.append("Missed a loan payment on %s. KSh %d late fee added." % [title(car), LATE_FEE])
+		return 0
+	car.loan -= due
+	if car.loan <= 0:
+		news.append("%s is fully paid. It is all yours!" % title(car))
+	return due
+
+
+func clear_loan(uid: int) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or car.loan <= 0 or not _spend(int(car.loan)):
+		return false
+	car.loan = 0
+	_done()
+	return true
+
+
+## A hidden car was found on the road. Returns the message to show.
+func car_found(id: String) -> String:
+	if not CarData.CARS.has(id) or id in found:
+		return ""
+	found.append(id)
+	var label: String = CarData.CARS[id].name
+	var text := "You found %s! It is in your garage." % label
+	if has_space():
+		_add_car(id, 40.0)
+	else:
+		held.append(id)
+		text = "You found %s! Otis keeps it until you have a parking place." % label
+	_done()
+	return text
+
+
+func _place_held() -> void:
+	while not held.is_empty() and has_space():
+		var id: String = held.pop_front()
+		_add_car(id, 40.0)
+		news.append("%s has moved into your garage." % CarData.CARS[id].name)
+
+
+# ---- Garages, homes and property
+
+func buy_garage(id: String) -> bool:
+	if id in garages or not _spend(GARAGES[id][1]):
+		return false
+	garages.append(id)
+	_place_held()
+	_done()
+	return true
+
+
+func buy_home() -> bool:
+	if home + 1 >= HOMES.size() or not _spend(HOMES[home + 1][1]):
+		return false
+	home += 1
+	_place_held()
+	_done()
+	return true
+
+
+func buy_property(id: String) -> bool:
+	if id in property or not _spend(PROPERTY[id][1]):
+		return false
+	property.append(id)
+	_done()
+	return true
+
+
+# ---- Staff
+
+func crew(uid: int, role: String) -> Dictionary:
+	for p in staff:
+		if p.car == uid and p.role == role:
+			return p
+	return {}
+
+
+func new_hopefuls() -> void:
+	hopefuls.clear()
+	var used := staff.map(func(p: Dictionary) -> String: return p.name)
+	for i in 4:
+		var who: String = NAMES[rng.randi() % NAMES.size()]
+		while who in used:
+			who = NAMES[rng.randi() % NAMES.size()]
+		used.append(who)
+		var skill := rng.randi_range(1, 5)
+		var role := "driver" if i % 2 == 0 else "conductor"
+		var ask := (230 if role == "driver" else 130) + skill * 25 + rng.randi_range(-2, 2) * 10
+		hopefuls.append({"uid": next_uid, "name": who, "role": role, "skill": skill, "habit": HABITS.keys()[rng.randi() % HABITS.size()],
+			"ask": ask, "wage": ask, "mood": 70.0, "car": -1})
+		next_uid += 1
+
+
+func hire(uid: int) -> bool:
+	for p in hopefuls:
+		if p.uid == uid and is_owner() and staff.size() < cars.size() * 2:
+			hopefuls.erase(p)
+			staff.append(p)
+			for c in cars:
+				if c.uid != active and is_psv(c) and crew(c.uid, p.role).is_empty():
+					p.car = c.uid
+					break
+			_done()
+			return true
+	return false
+
+
+func person(uid: int) -> Dictionary:
+	for p in staff:
+		if p.uid == uid:
+			return p
+	return {}
+
+
+func let_go(uid: int) -> void:
+	staff.erase(person(uid))
+	_done()
+
+
+func set_wage(uid: int, wage: int) -> void:
+	var p := person(uid)
+	if not p.is_empty():
+		p.wage = clampi(wage, int(p.ask * 0.7), int(p.ask * 1.5))
+		_done()
+
+
+## Moves someone to the next car that needs them, then to no car.
+func next_post(uid: int) -> void:
+	var p := person(uid)
+	if p.is_empty():
+		return
+	var from := cars.find(car_by(p.car)) + 1
+	p.car = -1
+	for i in range(from, cars.size()):
+		var c := cars[i]
+		if c.uid != active and is_psv(c) and crew(c.uid, p.role).is_empty():
+			p.car = c.uid
+			break
+	_done()
+
+
+## One trip by every hired crew, and one round of rent.
+func _crews_work() -> int:
+	var total := 0
+	for id: String in property:
+		total += PROPERTY[id][2]
+	for car in cars:
+		var d := crew(car.uid, "driver")
+		if d.is_empty() or car.uid == active:
+			continue
+		if broken(car):
+			news.append("%s is off the road until you repair it." % title(car))
+			continue
+		var c := crew(car.uid, "conductor")
+		var habit: Array = HABITS[d.habit]
+		var fares: float = (1300.0 + d.skill * 90.0) * info(car).seats / 14.0
+		fares *= 0.75 if c.is_empty() else 0.95 + c.skill * 0.04
+		if not c.is_empty() and c.habit == "friendly":
+			fares *= 1.05
+		fares *= habit[2] * (0.8 + d.mood * 0.0025) * (1.0 + 0.04 * level(car, "sound"))
+		var net := int(fares) - fuel_cost(car) - SACCO_FEE - int(d.wage) - (0 if c.is_empty() else int(c.wage))
+		car.wear = minf(100.0, car.wear + 2.5 * habit[3])
+		if rng.randf() < habit[4]:
+			var o: Dictionary = Violations.staff_offence(rng)
+			net -= int(o.fine)
+			news.append("%s was fined KSh %d: %s." % [d.name, o.fine, o.label.to_lower()])
+		if car.loan > 0:
+			net -= _pay_loan(car, money + waiting_money + total + net)
+		total += net
+	for p: Dictionary in staff.duplicate():
+		if p.car == -1:
+			continue
+		p.mood = clampf(p.mood + (float(p.wage) / p.ask - 0.98) * 12.0, 0.0, 100.0)
+		if p.mood < 20.0:
+			staff.erase(p)
+			news.append("%s left for a rival crew. The pay was too low." % p.name)
+	return total
+
+
+func _round() -> void:
+	waiting_money += _crews_work()
+	new_hopefuls()
+	news = news.slice(-6)
+	_done()
+
+
+## Work done while the game was closed: one trip an hour, up to six, so nobody has to log in all day.
+func catch_up(now: int) -> int:
+	var hours := clampi((now - last_seen) / 3600, 0, HOLD_LIMIT) if last_seen > 0 else 0
+	var before := waiting_money
+	for i in hours:
+		waiting_money += _crews_work()
+	if hours > 0 or last_seen == 0 or now < last_seen:
+		last_seen = now
+		news = news.slice(-6)
+		store()
+	return waiting_money - before
+
+
+## Crews can lose money on a bad day, so this can also be a bill.
+func collect() -> int:
+	var got := waiting_money
+	money = maxi(0, money + got)
+	waiting_money = 0
+	_done()
+	return got
+
+
+# ---- Saving
+
+static func cash(n: int) -> String:
+	var t := str(absi(n))
+	var out := ""
+	while t.length() > 3:
+		out = "," + t.right(3) + out
+		t = t.left(-3)
+	return ("-" if n < 0 else "") + t + out
+
+
+func _spend(n: int) -> bool:
+	if money < n:
+		return false
+	money -= n
+	return true
+
+
+func _done() -> void:
+	store()
+	changed.emit()
+
+
+const NUMBERS := ["money", "trips", "best_comfort", "shifts", "trust", "home", "points", "clean_trips", "suspended", "served", "waiting_money", "next_uid", "last_seen", "active"]
+const LISTS := ["held", "found", "garages", "property", "news", "record"]
+
+func store() -> void:
+	var data := {"version": VERSION, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls}
+	for k: String in NUMBERS + LISTS:
+		data[k] = get(k)
+	# Written beside the old file first, so a phone dying mid-save can't lose the career.
+	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
+	if not f:
+		return
+	f.store_string(JSON.stringify(data))
+	f.close()
+	DirAccess.rename_absolute(path + ".new", path)
+
+
+func load_save() -> void:
+	if not FileAccess.file_exists(path):
+		new_hopefuls()
+		return
+	var json := JSON.new()
+	json.parse(FileAccess.get_file_as_string(path))
+	var data: Variant = json.data
+	if not data is Dictionary:
+		new_hopefuls()
+		return
+	for k: String in NUMBERS:
+		if data.get(k) is float:
+			set(k, int(data[k]) if k in ["waiting_money", "active"] else maxi(0, int(data[k])))
+	for k: String in LISTS:
+		if data.get(k) is Array:
+			set(k, data[k])
+	home = mini(home, HOMES.size() - 1)
+	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
+	property = property.filter(func(p: Variant) -> bool: return PROPERTY.has(p))
+	found = found.filter(func(id: Variant) -> bool: return CarData.CARS.has(id))
+	held = held.filter(func(id: Variant) -> bool: return CarData.CARS.has(id))
+	record = record.filter(func(o: Variant) -> bool: return o is Array and o.size() == 2)
+	if data.has("version"):
+		stage = data.get("stage", "conductor") if data.get("stage") in STAGES else "conductor"
+		licensed = data.get("licensed") == true
+	elif trips > 0:
+		# Saves from the first test builds: that player was already a hired driver.
+		stage = "driver"
+		licensed = true
+	cars.clear()
+	for c: Variant in data.get("cars", []):
+		if c is Dictionary and CarData.CARS.has(c.get("id")) and c.get("uid") is float:
+			var up := {}
+			for u: Variant in c.get("up", {}):
+				if UPGRADES.has(u):
+					up[u] = clampi(int(c.up[u]), 0, MAX_LEVEL)
+			cars.append({"uid": int(c.uid), "id": c.id, "up": up, "wear": clampf(c.get("wear", 0.0), 0.0, 100.0), "name": str(c.get("name", "")).left(16),
+				"paint": c.get("paint") if PAINTS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
+	staff = _people(data.get("staff", []))
+	hopefuls = _people(data.get("hopefuls", []))
+	if hopefuls.is_empty():
+		new_hopefuls()
+	if active_car().is_empty():
+		active = -1
+
+
+func _people(list: Variant) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if list is Array:
+		for p: Variant in list:
+			if p is Dictionary and p.get("uid") is float and HABITS.has(p.get("habit")) and p.get("role") in ["driver", "conductor"]:
+				var ask := maxi(50, int(p.get("ask", 200)))
+				out.append({"uid": int(p.uid), "name": str(p.get("name", "?")), "role": p.role, "skill": clampi(int(p.get("skill", 1)), 1, 5), "habit": p.habit,
+					"ask": ask, "wage": int(p.get("wage", ask)), "mood": clampf(p.get("mood", 70.0), 0.0, 100.0), "car": int(p.get("car", -1))})
+	return out

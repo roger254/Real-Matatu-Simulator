@@ -5,18 +5,30 @@ extends Node3D
 signal message(text: String, good: bool)
 signal sound(name: String)
 signal finished(result: Dictionary)
+signal boarded(dest: int, paid: int)
 
 const SEATS := 14
 const TARGET := 1200
-const FINE := 300
+const HAIL_FARE := 80
+const STANDING := 4           # how many can squeeze in beyond the seats
 
 var route: Route
+# Set by main before setup(), from the car being driven.
+var seats := SEATS
+var target := TARGET
+var last_stage := Route.STAGE_S.size() - 1
+var more_waiting := 0
+var comfort_factor := 1.0
+var rules: Violations
+var traffic_ahead := false
+var hailers: Array[Dictionary] = []
+var knocks := 0
+var free_drive := false      # a private car: no passengers
 var rng := RandomNumberGenerator.new()
 var waiting: Array = []       # one list of {node, dest} per stage
 var aboard: Array[Dictionary] = []
 var fares := 0
 var tips := 0
-var fines := 0
 var carried := 0
 var comfort := 100.0
 var time := 0.0
@@ -24,7 +36,6 @@ var next_stage := 1
 var at_stage := -1
 var done := false
 var _timer := 0.0
-var _police_done := false
 var _harsh := 0.0
 var _said_full := false
 var _greeted := -1
@@ -35,8 +46,8 @@ func setup(r: Route) -> void:
 	rng.randomize()
 	for i in Route.STAGE_S.size():
 		var list: Array[Dictionary] = []
-		if i < Route.STAGE_S.size() - 1:
-			var count := 9 if i == 0 else rng.randi_range(4, 7)
+		if i < Route.STAGE_S.size() - 1 and not free_drive:
+			var count := 9 + more_waiting if i == 0 else rng.randi_range(4, 7) + more_waiting
 			for j in count:
 				var p := Vehicles.person(rng)
 				p.position = route.point(Route.STAGE_S[i] + 3.0 - j * 1.15, -13.1 - (j % 2) * 0.75, 0.16)
@@ -44,6 +55,61 @@ func setup(r: Route) -> void:
 				add_child(p)
 				list.append({"node": p, "dest": rng.randi_range(i + 1, Route.STAGE_S.size() - 1)})
 		waiting.append(list)
+	_place_hailers()
+
+
+## People who wave between stages. Stopping for them pays, but it is an offence.
+func _place_hailers() -> void:
+	if free_drive or rules == null:
+		return
+	for i in Route.STAGE_S.size() - 1:
+		if rng.randf() < 0.3:
+			continue
+		var s := Route.STAGE_S[i] + rng.randf_range(0.3, 0.75) * (Route.STAGE_S[i + 1] - Route.STAGE_S[i])
+		if absf(s - Route.POLICE_S) < 130.0 or Route.near_stage(s, 60.0):
+			continue
+		var p := Vehicles.person(rng)
+		p.position = route.point(s, -12.6, StreetSet.ground(route, s))
+		p.rotation.y = route.yaw_at(s) - PI / 2.0
+		add_child(p)
+		hailers.append({"node": p, "s": s, "dest": i + 1, "wait": 0.0})
+
+
+func _hail(dt: float, p: Player) -> void:
+	for h in hailers:
+		if absf(h.s - p.s) < 8.0 and p.kmh() < 1.5 and p.d < -5.0 and aboard.size() < seats:
+			h.wait += dt
+			if h.wait > 0.8:
+				hailers.erase(h)
+				_board(h, HAIL_FARE, p)
+				if rules:
+					rules.picked_up_outside()
+				return
+
+
+func _board(w: Dictionary, paid: int, p: Player) -> void:
+	aboard.append({"dest": w.dest, "late": false})
+	carried += 1
+	fares += paid
+	boarded.emit(w.dest, paid)
+	sound.emit("coin")
+	message.emit("+ KSh %d fare" % paid, true)
+	var door := route.point(p.s - 0.6, p.d - 1.1, 0.1)
+	var tw := create_tween()
+	tw.tween_property(w.node, "position", door, 0.4)
+	tw.tween_callback(w.node.queue_free)
+
+
+## True while the seats are full and someone at the stage would stand.
+func can_squeeze() -> bool:
+	return at_stage >= 0 and at_stage < last_stage and aboard.size() >= seats and aboard.size() < seats + STANDING and not waiting[at_stage].is_empty()
+
+
+func squeeze(p: Player) -> void:
+	if can_squeeze() and p.kmh() < 1.5:
+		var w: Dictionary = waiting[at_stage].pop_front()
+		w.dest = maxi(w.dest, at_stage + 1)
+		_board(w, fare(w.dest - at_stage), p)
 
 
 static func fare(hops: int) -> int:
@@ -55,7 +121,9 @@ func step(dt: float, p: Player) -> void:
 		return
 	time += dt
 	_comfort(dt, p)
-	_police(p)
+	if rules:
+		rules.step(dt, p, self)
+	_hail(dt, p)
 	at_stage = -1
 	for i in Route.STAGE_S.size():
 		var off := p.s - Route.STAGE_S[i]
@@ -93,31 +161,22 @@ func _serve(dt: float, p: Player) -> void:
 			_drop(a, p)
 			_timer = 0.38
 			return
-	if at_stage == Route.STAGE_S.size() - 1:
+	if at_stage >= last_stage:
 		_finish()
 		return
 	var list: Array = waiting[at_stage]
-	if not list.is_empty() and aboard.size() < SEATS:
+	if not list.is_empty() and aboard.size() < seats:
 		var w: Dictionary = list.pop_front()
 		if w.dest <= at_stage:
 			w.dest = at_stage + 1
-		aboard.append({"dest": w.dest, "late": false})
-		carried += 1
-		var paid := fare(w.dest - at_stage)
-		fares += paid
-		sound.emit("coin")
-		message.emit("+ KSh %d fare" % paid, true)
-		var door := route.point(p.s - 0.6, p.d - 1.1, 0.1)
-		var tw := create_tween()
-		tw.tween_property(w.node, "position", door, 0.4)
-		tw.tween_callback(w.node.queue_free)
+		_board(w, fare(w.dest - at_stage), p)
 		_timer = 0.5
-	elif aboard.size() >= SEATS and not _said_full:
+	elif aboard.size() >= seats and not _said_full:
 		_said_full = true
 		message.emit("Full! Twende, let's go!", true)
 	elif list.is_empty() and _greeted != at_stage:
 		_greeted = at_stage
-		message.emit("Everyone is in. Twende!", true)
+		message.emit("Safari njema!" if free_drive else "Everyone is in. Twende!", true)
 
 
 func _drop(a: Dictionary, p: Player) -> void:
@@ -144,6 +203,7 @@ func _comfort(dt: float, p: Player) -> void:
 	if aboard.is_empty():
 		return
 	var rough := maxf(0.0, p.slowing - 6.0) * 2.4 + maxf(0.0, p.side_force - 4.3) * 5.0
+	rough *= (1.0 + 0.2 * maxi(0, aboard.size() - seats)) / comfort_factor
 	if rough > 0.0:
 		comfort = maxf(0.0, comfort - rough * dt)
 		_harsh += dt
@@ -158,25 +218,17 @@ func _comfort(dt: float, p: Player) -> void:
 func jolt(strength: float, text: String) -> void:
 	if done:
 		return
+	knocks += 1
 	if not aboard.is_empty():
-		comfort = maxf(0.0, comfort - clampf(strength * 1.6, 2.0, 16.0))
+		comfort = maxf(0.0, comfort - clampf(strength * 1.6, 2.0, 16.0) / comfort_factor)
 	message.emit(text, false)
-
-
-func _police(p: Player) -> void:
-	if _police_done or p.s < Route.POLICE_S - 8.0:
-		return
-	_police_done = true
-	if p.kmh() > 83.0:
-		fines += FINE
-		sound.emit("whistle")
-		message.emit("Speeding at %d km/h! Fine KSh %d" % [p.kmh(), FINE], false)
-	else:
-		message.emit("Speed check passed. Safi!", true)
 
 
 func _finish() -> void:
 	done = true
-	var keep := maxi(0, fares - TARGET) + tips - fines
-	finished.emit({"fares": fares, "tips": tips, "fines": fines, "carried": carried, "comfort": comfort,
-		"time": time, "target": TARGET, "keep": maxi(0, keep)})
+	finished.emit({"fares": fares, "tips": tips, "fines": fines(), "offences": rules.caught if rules else [], "knocks": knocks, "carried": carried, "comfort": comfort,
+		"time": time, "target": target})
+
+
+func fines() -> int:
+	return rules.fines() if rules else 0

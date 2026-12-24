@@ -5,11 +5,19 @@ extends Node3D
 signal bumped(strength: float, reason: String)
 
 const WHEELBASE := 2.9
-const TOP_SPEED := 27.8      # 100 km/h
-const LENGTH := 4.9
-const WIDTH := 1.9
+const TOP_SPEED := 27.8      # 100 km/h, the first matatu
 const MIN_D := -11.6
 const MAX_D := -1.5          # the median
+
+# The car being driven. use_car() fills these from CarData.
+var car_id := CarData.FIRST
+var top_speed := TOP_SPEED
+var accel := 4.2
+var brake := 8.5
+var grip := 1.0
+var length := 4.9
+var width := 1.9
+var _radius := 0.325
 
 var route: Route
 var speed := 0.0             # metres per second, negative in reverse
@@ -36,19 +44,34 @@ var _hop_v := 0.0
 var _last_s := 0.0
 
 
+## Picks the car for the next setup(). mods are upgrade multipliers: top_speed, accel, brake, grip.
+func use_car(id: String, mods := {}) -> void:
+	car_id = id if CarData.CARS.has(id) else CarData.FIRST
+	var car := CarData.of(car_id)
+	top_speed = car.top_speed * float(mods.get("top_speed", 1.0))
+	accel = car.accel * float(mods.get("accel", 1.0))
+	brake = car.brake * float(mods.get("brake", 1.0))
+	grip = car.grip * float(mods.get("grip", 1.0))
+	length = car.length
+	width = car.width
+
+
 func setup(r: Route, dest: String) -> void:
 	route = r
 	for c in get_children():
 		c.queue_free()
 	_wheels.clear()
-	_body = Vehicles.matatu(dest.to_upper())
+	_body = Vehicles.car_body(car_id)
 	add_child(_body)
-	add_child(Vehicles.ground_shadow(4.8, 1.8))
-	for z: float in [-1.47, 1.27]:
+	add_child(Vehicles.ground_shadow(length - 0.1, width - 0.1))
+	var axles: Array = CarData.of(car_id).axles
+	_radius = axles[3]
+	for z: float in [axles[0], axles[1]]:
 		for sgn: float in [-1.0, 1.0]:
 			var pivot := Node3D.new()
-			pivot.position = Vector3(sgn * 0.735, 0.325, z)
+			pivot.position = Vector3(sgn * axles[2], _radius, z)
 			var w := Vehicles.wheel()
+			w.scale = Vector3.ONE * (_radius / Vehicles.WHEEL_RADIUS)
 			w.rotation.y = 0.0 if sgn > 0.0 else PI
 			var hub := Node3D.new()
 			hub.add_child(w)
@@ -76,12 +99,12 @@ func step(dt: float) -> void:
 	slowing = 0.0
 	if brk and speed > 0.05:
 		# Braking builds up while held: short presses are gentle, long ones throw passengers forward.
-		slowing = lerpf(3.0, 8.5, clampf(brake_time / 1.3, 0.0, 1.0))
+		slowing = lerpf(3.0, brake, clampf(brake_time / 1.3, 0.0, 1.0))
 		speed = maxf(0.0, speed - slowing * dt)
 	elif brk and brake_time > 0.35:
 		speed = maxf(-3.5, speed - 2.5 * dt)
 	elif gas:
-		speed += (4.2 * (1.0 - pow(clampf(speed / TOP_SPEED, 0.0, 1.0), 1.6)) + (3.0 if speed < 0.0 else 0.0)) * dt
+		speed += (accel * (1.0 - pow(clampf(speed / top_speed, 0.0, 1.0), 1.6)) + (3.0 if speed < 0.0 else 0.0)) * dt
 	else:
 		speed = move_toward(speed, 0.0, (0.55 + 0.012 * absf(speed)) * dt)
 	if locked:
@@ -92,7 +115,7 @@ func step(dt: float) -> void:
 			_hop_v += 0.5
 
 	steer = move_toward(steer, in_steer, dt * (3.2 if in_steer != 0.0 else 5.0))
-	var limit := minf(0.55, atan(WHEELBASE * 5.2 / maxf(speed * speed, 1.0)))
+	var limit := minf(0.55, atan(WHEELBASE * 5.2 * grip / maxf(speed * speed, 1.0)))
 	var yaw_rate := -speed * tan(steer * limit) / WHEELBASE
 	var road_yaw := route.yaw_at(s)
 	if absf(in_steer) < 0.05 and speed > 1.0:
@@ -129,14 +152,14 @@ func _animate(dt: float, yaw_rate: float) -> void:
 	_hop = clampf(_hop + _hop_v * dt, -0.12, 0.3)
 	var idle := sin(Time.get_ticks_msec() * 0.03) * 0.004
 	_roll = lerpf(_roll, clampf(speed * yaw_rate * -0.011, -0.07, 0.07), clampf(dt * 6.0, 0, 1))
-	var accel := -slowing if slowing > 0.0 else (2.2 if in_gas and speed < 20.0 else 0.0)
-	_pitch = lerpf(_pitch, accel * 0.006, clampf(dt * 5.0, 0, 1))
+	var push := -slowing if slowing > 0.0 else (2.2 if in_gas and speed < 20.0 else 0.0)
+	_pitch = lerpf(_pitch, push * 0.006, clampf(dt * 5.0, 0, 1))
 	_body.position.y = _hop + idle
 	_body.rotation = Vector3(_pitch, 0, _roll)
 	for i in _wheels.size():
 		if i < 2:
 			_wheels[i].rotation.y = -steer * 0.42
-		_wheels[i].get_child(0).rotation.x -= speed * dt / 0.325
+		_wheels[i].get_child(0).rotation.x -= speed * dt / _radius
 
 
 ## Pushes the matatu to a new place on the road after touching another vehicle.

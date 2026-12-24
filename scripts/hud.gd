@@ -6,6 +6,7 @@ signal start_pressed
 signal horn_pressed
 signal camera_pressed
 signal pause_pressed
+signal squeeze_pressed
 
 const INK := Color("16181d")
 const YELLOW := Color("f2b632")
@@ -57,6 +58,9 @@ class Pad extends Control:
 			"camera":
 				draw_rect(Rect2(c - Vector2(u * 1.1, u * 0.65), Vector2(u * 2.2, u * 1.5)), w)
 				draw_circle(c + Vector2(0, u * 0.1), u * 0.5, INK)
+			"more":
+				draw_rect(Rect2(c - Vector2(u, u * 0.28), Vector2(u * 2.0, u * 0.56)), w)
+				draw_rect(Rect2(c - Vector2(u * 0.28, u), Vector2(u * 0.56, u * 2.0)), w)
 			"pause":
 				for g: float in [-1.0, 1.0]:
 					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 0.9), Vector2(u * 0.5, u * 1.8)), w)
@@ -96,6 +100,8 @@ func _ready() -> void:
 	_pad("horn", 96, Vector2(1, 1), Vector2(-132, -322))
 	_pad("camera", 76, Vector2(1, 0), Vector2(-190, 24))
 	_pad("pause", 76, Vector2(1, 0), Vector2(-100, 24))
+	_pad("more", 96, Vector2(1, 1), Vector2(-252, -322))
+	_pads["more"].visible = false
 
 	var left := _card(Vector2(0, 0), Vector2(24, 20), Vector2(292, 0))
 	_money = _label(left, 34, YELLOW)
@@ -235,6 +241,8 @@ func _input(e: InputEvent) -> void:
 				camera_pressed.emit()
 			elif hit == "pause":
 				pause_pressed.emit()
+			elif hit == "more":
+				squeeze_pressed.emit()
 		else:
 			_touch.erase(e.index)
 	elif e is InputEventScreenDrag:
@@ -243,6 +251,8 @@ func _input(e: InputEvent) -> void:
 
 func _pad_at(p: Vector2) -> String:
 	for id: String in _pads:
+		if not _pads[id].visible:
+			continue
 		var r: Rect2 = _pads[id].get_global_rect()
 		# Thumbs drift, so each button also catches touches a little outside its edge.
 		if p.distance_to(r.get_center()) < r.size.x * 0.5 + 14.0:
@@ -266,9 +276,11 @@ func read_controls() -> void:
 
 
 func refresh(dt: float, t: Trip, p: Player) -> void:
-	_money.text = "KSh %d" % (t.fares + t.tips - t.fines)
-	_target.text = "Owner's target: %d" % Trip.TARGET if t.fares < Trip.TARGET else "Target met. The rest is yours!"
-	_seats.text = "Seats: %d / %d" % [t.aboard.size(), Trip.SEATS]
+	_money.text = "KSh %d" % (t.fares + t.tips - t.fines())
+	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares < t.target else "Target met. The rest is yours!")
+	_seats.text = "Seats: %d / %d" % [t.aboard.size(), t.seats]
+	_seats.add_theme_color_override("font_color", Color("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
+	_pads["more"].visible = t.can_squeeze() and p.kmh() < 1.5
 	_comfort.value = t.comfort
 	_comfort_fill.bg_color = Color("62bd84") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Color("ef4b3f"))
 	var i := mini(t.next_stage, Route.STAGE_S.size() - 1)
@@ -281,8 +293,10 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 		_next.text = t.route.stage_name(t.at_stage) + (": stop here" if p.kmh() >= 1.5 else ": loading")
 	else:
 		_next.text = "%s  %d m" % [t.route.stage_name(i), int(off / 10.0) * 10] + ("  (%d to drop)" % alight if alight > 0 else "")
+	var limit := Route.limit_at(p.s)
 	_speed.text = str(int(p.kmh()))
-	_speed.add_theme_color_override("font_color", Color("ff6a5e") if p.kmh() > 81.0 else Color.WHITE)
+	_speed.add_theme_color_override("font_color", Color("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
+	_speed_unit.text = "km/h  (limit %d)" % limit
 	_strip.at = _frac(p.s)
 	_strip.next = t.next_stage
 	_strip.queue_redraw()

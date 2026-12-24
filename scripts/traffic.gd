@@ -66,8 +66,8 @@ func step(dt: float, p: Player) -> void:
 			if g > -1.0 and g < gap:
 				gap = g
 				lead = o.v
-		if c.dir == 1 and absf(p.d - c.d) < (Player.WIDTH + c.width) * 0.5 + 0.25:
-			var g2: float = p.s - c.s - (Player.LENGTH + c.length) * 0.5
+		if c.dir == 1 and absf(p.d - c.d) < (p.width + c.width) * 0.5 + 0.25:
+			var g2: float = p.s - c.s - (p.length + c.length) * 0.5
 			if g2 > -1.0 and g2 < gap:
 				gap = g2
 				lead = maxf(p.speed, 0.0)
@@ -103,8 +103,8 @@ func step(dt: float, p: Player) -> void:
 func _touch(c: Dictionary, p: Player) -> void:
 	var ds: float = c.s - p.s
 	var dd: float = c.d + c.push - p.d
-	var hl: float = (c.length + Player.LENGTH) * 0.5
-	var hw: float = (c.width + Player.WIDTH) * 0.5
+	var hl: float = (c.length + p.length) * 0.5
+	var hw: float = (c.width + p.width) * 0.5
 	if absf(ds) >= hl or absf(dd) >= hw:
 		return
 	var closing := p.speed - float(c.v)

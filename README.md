@@ -9,8 +9,14 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/player.gd` driving feel; `traffic.gd` other vehicles
 - `scripts/trip.gd` passengers, fares, tips, comfort, target (tune the money here)
 - `scripts/hud.gd` buttons and screens; `main.gd` ties it together
+- `scripts/career/career.gd` job, money, cars, loans, garages, crews, property, driving record and saving (tune prices here)
+- `scripts/career/career_ui.gd` the screen between trips; `conductor_game.gd` the fare and change game
+- `scripts/career/violations.gd` traffic offences. Fines are a tenth of the published Kenyan schedule; overloading, "more than 20 over" and the points per offence are our own values
 
 Tests:
+- `godot --headless --fixed-fps 60 -s tests/career_test.gd` checks the career rules and old saves
+- `godot --headless --fixed-fps 60 -s tests/play_test.gd -- conduct` (or `offences`, `own`) plays each part in the real game
+- `godot --resolution 1280x720 -s tests/shots.gd -- DIR` takes pictures of the career screens
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
 - `godot --headless --fixed-fps 60 -- --autodrive --trips=2 [--style=rude]` drives whole trips by itself
 

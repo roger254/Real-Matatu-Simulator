@@ -2,6 +2,7 @@ class_name Vehicles
 extends RefCounted
 ## Loads the vehicle and people models and dresses them in shared materials. Models face -Z.
 
+const WHEEL_RADIUS := 0.325
 const PAINTS: Array[Color] = [Color("8f918f"), Color("6f7478"), Color("24282e"), Color("5e1114"), Color("1c2f4c"), Color("6b6f72"), Color("a39e92")]
 
 static var _meshes := {}
@@ -93,3 +94,26 @@ static func person(rng: RandomNumberGenerator) -> MeshInstance3D:
 	mi.material_override = Mats.people()
 	mi.scale = Vector3.ONE * rng.randf_range(0.96, 1.04)
 	return mi
+
+
+## Any car from CarData, without wheels.
+static func car_body(id: String) -> Node3D:
+	var car := CarData.of(id)
+	var root := Node3D.new()
+	root.add_child(model(car.model, Mats.paint(car.paint, car.tint)))
+	return root
+
+
+## Any car from CarData, standing on its wheels, for garages and for finding on the road.
+static func player_car(id: String) -> Node3D:
+	var car := CarData.of(id)
+	var root := car_body(id)
+	for z: float in [car.axles[0], car.axles[1]]:
+		for sgn: float in [-1.0, 1.0]:
+			var w := wheel()
+			w.scale = Vector3.ONE * (car.axles[3] / WHEEL_RADIUS)
+			w.position = Vector3(sgn * car.axles[2], car.axles[3], z)
+			w.rotation.y = 0.0 if sgn > 0.0 else PI
+			root.add_child(w)
+	root.add_child(ground_shadow(car.length - 0.1, car.width - 0.1))
+	return root

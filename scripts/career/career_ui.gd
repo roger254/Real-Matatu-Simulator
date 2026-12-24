@@ -1,0 +1,508 @@
+class_name CareerUi
+extends CanvasLayer
+## The screen between trips: work, garage, market, staff, property and driving record.
+
+signal work_pressed(kind: String)   # "conduct" or "drive"
+
+const INK := Hud.INK
+const YELLOW := Hud.YELLOW
+const SOFT := Color("c3c7ce")
+const GOOD := Color("8fe0ae")
+const BAD := Color("ff9a8f")
+
+const QUIZ := [
+	["Which side of the road do you drive on in Kenya?", ["The left", "The right", "Whichever is empty"]],
+	["What is the usual speed limit in town?", ["50 km/h", "80 km/h", "100 km/h"]],
+	["What is the highest speed for a matatu on the highway?", ["80 km/h", "100 km/h", "110 km/h"]],
+	["The light ahead is red and the road looks empty. What do you do?", ["Stop and wait for green", "Hoot and drive through", "Slow down and go"]],
+	["A passenger waves between two stages. Where do you pick them up?", ["Only at a stage", "Right where they stand", "In the middle lane"]],
+	["Your 14 seats are full and two more want to stand. What do you do?", ["Leave them for the next matatu", "Let them stand at the door", "Charge them double"]],
+	["Traffic is stuck. May you drive on the pavement?", ["Never", "If you hoot first", "Only in the evening"]],
+	["Your phone rings while you drive. What do you do?", ["Leave it until you have stopped", "Answer quickly", "Text back at the lights"]],
+]
+
+var career: Career
+var tab := "work"
+var _root: Control
+var _title: Label
+var _money: Label
+var _goal: Label
+var _bar: ProgressBar
+var _tabs: HBoxContainer
+var _scroll: ScrollContainer
+var _list: VBoxContainer
+var _foot: HBoxContainer
+var _open_car := -1
+var _quiz: Array = []
+var _quiz_right := 0
+var _note := ""
+var _confirm := ""
+
+
+func setup(c: Career) -> void:
+	career = c
+	layer = 2
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	var panel := PanelContainer.new()
+	panel.anchor_bottom = 1.0
+	panel.offset_left = 20.0
+	panel.offset_top = 16.0
+	panel.offset_bottom = -16.0
+	panel.offset_right = 800.0
+	var st := box(Color(INK, 0.93), 10)
+	st.set_content_margin_all(22)
+	panel.add_theme_stylebox_override("panel", st)
+	_root.add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	panel.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	_title = text(top, "", 32, Color.WHITE)
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_money = text(top, "", 34, YELLOW)
+	_goal = text(v, "", 21, SOFT)
+	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_bar = ProgressBar.new()
+	_bar.show_percentage = false
+	_bar.custom_minimum_size = Vector2(0, 8)
+	_bar.max_value = 1.0
+	_bar.step = 0.001
+	_bar.add_theme_stylebox_override("fill", box(YELLOW, 4))
+	_bar.add_theme_stylebox_override("background", box(Color(1, 1, 1, 0.15), 4))
+	v.add_child(_bar)
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 6)
+	v.add_child(_tabs)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.scroll_deadzone = 12
+	v.add_child(_scroll)
+	_list = VBoxContainer.new()
+	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_theme_constant_override("separation", 10)
+	_scroll.add_child(_list)
+	_foot = HBoxContainer.new()
+	_foot.add_theme_constant_override("separation", 10)
+	v.add_child(_foot)
+	career.changed.connect(func() -> void:
+		if visible:
+			_draw_page.call_deferred())
+	visible = false
+
+
+static func box(col: Color, radius: int) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = col
+	b.set_corner_radius_all(radius)
+	return b
+
+
+static func text(parent: Node, words: String, size: int, col: Color, wrap := false) -> Label:
+	var l := Label.new()
+	l.text = words
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	if wrap:
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(l)
+	return l
+
+
+static func button(parent: Node, words: String, action: Callable, main := false, size := 23) -> Button:
+	var b := Button.new()
+	b.text = words
+	b.add_theme_font_size_override("font_size", size)
+	b.custom_minimum_size = Vector2(0, 60)
+	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
+	var base := YELLOW if main else Color("39404b")
+	for state: Array in [["normal", base], ["hover", base.lightened(0.08)], ["pressed", base.darkened(0.2)], ["disabled", Color("2a2e35")]]:
+		var s := box(state[1], 7)
+		s.content_margin_left = 16
+		s.content_margin_right = 16
+		b.add_theme_stylebox_override(state[0], s)
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, INK if main else Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color("8b919b"))
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+
+func open(which := "work") -> void:
+	visible = true
+	tab = which
+	_note = ""
+	_draw_page()
+
+
+func close() -> void:
+	visible = false
+
+
+## A block with a heading, a line of text and a row of buttons.
+func _card(head: String, about: String, tag := "", tag_col := YELLOW) -> VBoxContainer:
+	var pc := PanelContainer.new()
+	pc.mouse_filter = Control.MOUSE_FILTER_PASS
+	var st := box(Color(1, 1, 1, 0.06), 8)
+	st.set_content_margin_all(14)
+	pc.add_theme_stylebox_override("panel", st)
+	_list.add_child(pc)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_PASS
+	v.add_theme_constant_override("separation", 6)
+	pc.add_child(v)
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	text(row, head, 26, Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if tag != "":
+		text(row, tag, 24, tag_col)
+	if about != "":
+		text(v, about, 21, SOFT, true)
+	return v
+
+
+func _row(v: VBoxContainer) -> HFlowContainer:
+	var h := HFlowContainer.new()
+	h.add_theme_constant_override("h_separation", 8)
+	h.add_theme_constant_override("v_separation", 8)
+	v.add_child(h)
+	return h
+
+
+static func ksh(n: int) -> String:
+	return "KSh\u00a0" + Career.cash(n)
+
+
+func _clear(n: Node) -> void:
+	for c in n.get_children():
+		n.remove_child(c)
+		c.queue_free()
+
+
+func _tab_list() -> Array:
+	var out := [["work", "Work"]]
+	if career.licensed:
+		out.append(["garage", "Garage"])
+		out.append(["buy", "Buy"])
+	if career.is_owner():
+		out.append(["staff", "Crew"])
+	if career.licensed:
+		out.append(["property", "Property"])
+		out.append(["record", "Record"])
+	return out
+
+
+func _draw_page() -> void:
+	var at := _scroll.scroll_vertical
+	_clear(_tabs)
+	_clear(_list)
+	_clear(_foot)
+	_money.text = ksh(career.money)
+	_heading()
+	if not _quiz.is_empty():
+		_bar.visible = false
+		_quiz_page()
+		return
+	_bar.visible = true
+	for t: Array in _tab_list():
+		button(_tabs, t[1], func() -> void:
+			tab = t[0]
+			_confirm = ""
+			_note = ""
+			_scroll.scroll_vertical = 0
+			_draw_page(), t[0] == tab, 22).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs.visible = _tabs.get_child_count() > 1
+	if _note != "":
+		text(_list, _note, 22, GOOD, true)
+	match tab:
+		"garage": _garage()
+		"buy": _buy()
+		"staff": _staff()
+		"property": _property()
+		"record": _record()
+		_: _work()
+	_footer()
+	_scroll.set_deferred("scroll_vertical", at)
+
+
+func _heading() -> void:
+	var c := career
+	if c.suspended > 0:
+		_title.text = "Suspended"
+		_goal.text = "Your licence is suspended. Work %d more shift%s as a conductor to get it back." % [c.suspended, "" if c.suspended == 1 else "s"]
+		_bar.value = 0.0
+	elif not c.licensed:
+		_title.text = "Conductor"
+		_goal.text = "Goal: save %s for driving lessons and a licence" % ksh(Career.LICENCE_COST)
+		_bar.value = c.money / float(Career.LICENCE_COST)
+	elif not c.is_owner():
+		var need := c.deposit(CarData.FIRST)
+		_title.text = "Hired driver"
+		_goal.text = "Goal: your own matatu. Save %s and earn %d good trips (you have %d)" % [ksh(need), Career.TRUST_NEEDED, mini(c.trust, Career.TRUST_NEEDED)]
+		_bar.value = minf(c.money / float(need), 1.0) * 0.5 + minf(c.trust / float(Career.TRUST_NEEDED), 1.0) * 0.5
+	else:
+		var psv := c.cars.filter(func(x: Dictionary) -> bool: return c.is_psv(x)).size()
+		_title.text = "Transport boss" if psv >= 5 else ("Fleet owner" if psv >= 2 else "Matatu owner")
+		_goal.text = "Goal: run five matatus (you have %d)" % psv if psv < 5 else "You did it: a fleet of %d. The city is yours." % psv
+		_bar.value = psv / 5.0
+
+
+func _work() -> void:
+	var c := career
+	for n: String in c.news:
+		text(_list, n, 21, Color("ffe2a0"), true)
+	if c.waiting_money != 0:
+		var v := _card("Crews and rent", "Earned while you were busy." if c.waiting_money > 0 else "Your crews spent more than they earned. Check their wages and repairs.", ksh(c.waiting_money), GOOD if c.waiting_money > 0 else BAD)
+		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
+			c.news.clear()
+			c.collect(), true)
+	if not c.licensed:
+		if c.shifts == 0:
+			_card("New in town", "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
+		var v := _card("Conductor shift", "Call out the route, collect fares and give the right change. Pay is %s, and up to %s more for accurate change." % [ksh(Career.CONDUCTOR_PAY), ksh(100)], "%d done" % c.shifts)
+		button(_row(v), "Start shift", func() -> void: work_pressed.emit("conduct"), true)
+		v = _card("Driving lessons and licence", "Learn the road rules, pass a short test, and Otis's boss will let you drive.", ksh(Career.LICENCE_COST))
+		var b := button(_row(v), "Take the test", _start_quiz, c.money >= Career.LICENCE_COST)
+		b.disabled = c.money < Career.LICENCE_COST
+		return
+	if c.suspended == 0:
+		var car := c.active_car()
+		if car.is_empty():
+			var v := _card("The owner's matatu", "Bring home the target of %s. What is left is yours, and so are the fines." % ksh(Trip.TARGET), "Good trips: %d" % c.trust)
+			button(_row(v), "Drive the route", func() -> void: work_pressed.emit("drive"), true)
+		elif not c.is_psv(car):
+			var v := _card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.fuel_cost(car)))
+			button(_row(v), "Go for a drive", func() -> void: work_pressed.emit("drive"), true)
+		else:
+			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.fuel_cost(car)), ksh(Career.SACCO_FEE), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
+			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
+			var r := _row(v)
+			button(r, "Drive the route", func() -> void: work_pressed.emit("drive"), true).disabled = c.broken(car)
+			if car.wear >= 1.0:
+				button(r, "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+		if c.is_owner():
+			for other in c.cars:
+				if other.uid != c.active:
+					var v2 := _card(c.title(other), _where(other))
+					button(_row(v2), "Drive this one", func() -> void: c.drive_car(other.uid))
+			if not car.is_empty():
+				var v3 := _card("Otis's shift", "Short of cash? Drive the owner's matatu for a day.")
+				button(_row(v3), "Take his shift", func() -> void: c.drive_car(-1))
+	var v4 := _card("Conductor shift", "Steady pay: %s and a bonus for accurate change." % ksh(Career.CONDUCTOR_PAY))
+	button(_row(v4), "Start shift", func() -> void: work_pressed.emit("conduct"), c.suspended > 0)
+
+
+func _where(car: Dictionary) -> String:
+	var d := career.crew(car.uid, "driver")
+	if not career.is_psv(car):
+		return "Parked. " + str(career.info(car).get("about", ""))
+	if car.uid == career.active:
+		return "You drive this one."
+	if career.broken(car):
+		return "Broken down. It needs repairs."
+	return "Parked. It needs a driver to earn." if d.is_empty() else "On the road with %s." % d.name
+
+
+func _garage() -> void:
+	var c := career
+	text(_list, "Parking places: %d of %d used" % [c.cars.size(), c.places()], 22, SOFT)
+	for id: String in c.held:
+		_card(CarData.CARS[id].name, "Otis is keeping it for you. Free or buy a parking place.", "Waiting")
+	if c.cars.is_empty():
+		_card("Empty for now", "Your first matatu will stand here. Look under Buy.")
+	for car in c.cars:
+		var open_now: bool = car.uid == _open_car
+		var v := _card(c.title(car), _where(car), "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
+		if car.loan > 0:
+			text(v, "Loan left: %s, %s a trip" % [ksh(car.loan), ksh(car.pay)], 21, SOFT)
+		var r := _row(v)
+		button(r, "Close" if open_now else "Upgrades and paint", func() -> void:
+			_open_car = -1 if open_now else int(car.uid)
+			_draw_page())
+		if car.wear >= 1.0:
+			button(r, "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+		if car.loan > 0:
+			button(r, "Clear loan", func() -> void: c.clear_loan(car.uid)).disabled = c.money < car.loan
+		var key := "sell%d" % car.uid
+		var gets := c.value(car) - int(car.loan)
+		button(r, "Tap again to sell" if _confirm == key else ("Sell for %s" % ksh(gets) if gets >= 0 else "Sell and pay %s" % ksh(-gets)), func() -> void:
+			if _confirm == key:
+				_confirm = ""
+				c.sell_car(car.uid)
+			else:
+				_confirm = key
+				_draw_page()).disabled = c.money + gets < 0
+		if open_now:
+			_workshop(car, v)
+
+
+func _workshop(car: Dictionary, v: VBoxContainer) -> void:
+	var c := career
+	for id: String in Career.UPGRADES:
+		var u: Array = Career.UPGRADES[id]
+		var lv := c.level(car, id)
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		v.add_child(h)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		h.add_child(words)
+		text(words, "%s  %d/%d" % [u[0], lv, Career.MAX_LEVEL], 23, Color.WHITE)
+		text(words, u[2], 19, SOFT, true)
+		if lv >= Career.MAX_LEVEL:
+			text(h, "Full", 22, GOOD)
+		else:
+			var cost := c.upgrade_cost(car, id)
+			button(h, ksh(cost), func() -> void: c.upgrade(car.uid, id), c.money >= cost).disabled = c.money < cost
+	text(v, "Paint, %s" % ksh(Career.PAINT_COST), 23, Color.WHITE)
+	var r := _row(v)
+	for p: String in Career.PAINTS:
+		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < Career.PAINT_COST
+	text(v, "Name on the back", 23, Color.WHITE)
+	var edit := LineEdit.new()
+	edit.text = car.name
+	edit.max_length = 16
+	edit.placeholder_text = "Give it a name"
+	edit.custom_minimum_size = Vector2(0, 56)
+	edit.add_theme_font_size_override("font_size", 24)
+	edit.text_submitted.connect(func(t: String) -> void: c.rename(car.uid, t))
+	edit.focus_exited.connect(func() -> void:
+		if edit.text.strip_edges() != car.name:
+			c.rename(car.uid, edit.text))
+	v.add_child(edit)
+
+
+func _buy() -> void:
+	var c := career
+	for id: String in CarData.CARS:
+		var car: Dictionary = CarData.CARS[id]
+		if car.hidden or not ResourceLoader.exists("res://assets/models/%s.glb" % car.model):
+			continue
+		var v := _card(car.name, "%s %d seats, top speed %d km/h." % [car.about, car.seats, car.top_speed * 3.6], ksh(car.price))
+		var why := c.why_not_buy(id, true)
+		var r := _row(v)
+		button(r, "Deposit %s" % ksh(c.deposit(id)), func() -> void:
+			if c.buy_car(id, true):
+				_note = "Hongera! The keys are yours. Pay %s a trip for %d trips." % [ksh(c.cars[-1].pay), Career.LOAN_TRIPS], why == "").disabled = why != ""
+		button(r, "Pay it all", func() -> void:
+			if c.buy_car(id, false):
+				_note = "Hongera! Paid in full. The keys are yours.").disabled = c.why_not_buy(id, false) != ""
+		if why != "":
+			text(v, why, 20, BAD, true)
+	text(_list, "Some cars are never for sale. Keep your eyes on the roadside.", 20, SOFT, true)
+	text(_list, "Garages", 26, YELLOW)
+	for id: String in Career.GARAGES:
+		var g: Array = Career.GARAGES[id]
+		_offer(g[0], "Room for %d more cars." % g[2], g[1], id in c.garages, func() -> void: c.buy_garage(id))
+
+
+func _offer(head: String, about: String, price: int, owned: bool, action: Callable) -> void:
+	var v := _card(head, about, "Yours" if owned else ksh(price), GOOD if owned else YELLOW)
+	if not owned:
+		button(_row(v), "Buy", action, career.money >= price).disabled = career.money < price
+
+
+func _property() -> void:
+	var c := career
+	text(_list, "Home", 26, YELLOW)
+	var now: Array = Career.HOMES[c.home]
+	_card(now[0], now[4], "You live here", GOOD)
+	if c.home + 1 < Career.HOMES.size():
+		var next: Array = Career.HOMES[c.home + 1]
+		_offer(next[0], next[4], next[1], false, func() -> void: c.buy_home())
+	text(_list, "Property that earns", 26, YELLOW)
+	for id: String in Career.PROPERTY:
+		var p: Array = Career.PROPERTY[id]
+		_offer(p[0], "%s Brings in %s a trip." % [p[3], ksh(p[2])], p[1], id in c.property, func() -> void: c.buy_property(id))
+
+
+func _staff() -> void:
+	var c := career
+	text(_list, "A hired driver earns on a matatu you are not driving. A conductor fills more seats. Pay them fairly or they leave.", 20, SOFT, true)
+	for p in c.staff:
+		var car := c.car_by(p.car)
+		var habit: Array = Career.HABITS[p.habit]
+		var mood := "Happy" if p.mood > 65.0 else ("Fine" if p.mood > 40.0 else "Unhappy")
+		var v := _card("%s, %s" % [p.name, p.role], "Skill %d of 5. %s: %s. %s" % [p.skill, habit[0], habit[1].to_lower(), "Works on %s." % c.title(car) if not car.is_empty() else "Has no vehicle."], mood, GOOD if p.mood > 40.0 else BAD)
+		var r := _row(v)
+		button(r, "-20", func() -> void: c.set_wage(p.uid, p.wage - 20))
+		text(r, "%s a trip\n(asks %s)" % [ksh(p.wage), Career.cash(p.ask)], 20, Color.WHITE)
+		button(r, "+20", func() -> void: c.set_wage(p.uid, p.wage + 20))
+		button(r, "Move", func() -> void: c.next_post(p.uid))
+		var key := "go%d" % p.uid
+		button(r, "Tap again" if _confirm == key else "Let go", func() -> void:
+			if _confirm == key:
+				_confirm = ""
+				c.let_go(p.uid)
+			else:
+				_confirm = key
+				_draw_page())
+	text(_list, "Looking for work", 26, YELLOW)
+	var full: bool = c.staff.size() >= c.cars.size() * 2
+	if full:
+		text(_list, "You have a full crew for every vehicle.", 20, SOFT)
+	for p in c.hopefuls:
+		var habit: Array = Career.HABITS[p.habit]
+		var v := _card("%s, %s" % [p.name, p.role], "Skill %d of 5. %s: %s." % [p.skill, habit[0], habit[1].to_lower()], "%s a trip" % ksh(p.ask))
+		button(_row(v), "Hire", func() -> void: c.hire(p.uid), true).disabled = full
+
+
+func _record() -> void:
+	var c := career
+	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Ten clean trips in a row wipe your points." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
+	_card("Trips driven: %d" % c.trips, "Best comfort %d%%. Hidden cars found: %d of %d." % [c.best_comfort, c.found.size(), CarData.CARS.values().filter(func(x: Dictionary) -> bool: return x.hidden).size()])
+	if c.record.is_empty():
+		_card("No offences", "Safi. Keep it that way.")
+	for o: Array in c.record:
+		_card(o[0], "", ksh(int(o[1])), BAD)
+
+
+func _footer() -> void:
+	if tab != "work" and career.can_drive() and not career.broken(career.active_car()):
+		button(_foot, "Drive", func() -> void: work_pressed.emit("drive"), true, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+
+# ---- The licence test
+
+func _start_quiz() -> void:
+	_quiz = QUIZ.duplicate()
+	_quiz.shuffle()
+	_quiz = _quiz.slice(0, 5)
+	_quiz_right = 0
+	_note = ""
+	_draw_page()
+
+
+func _quiz_page() -> void:
+	_title.text = "Licence test"
+	_goal.text = "Four right answers out of five to pass. You only pay when you pass."
+	if _note != "":
+		text(_list, _note, 22, SOFT, true)
+	var q: Array = _quiz[0]
+	text(_list, "Question %d of 5" % (6 - _quiz.size()), 22, YELLOW)
+	text(_list, q[0], 30, Color.WHITE, true)
+	var answers: Array = q[1].duplicate()
+	answers.shuffle()
+	for a: String in answers:
+		button(_list, a, func() -> void: answer(a), false, 26).custom_minimum_size = Vector2(0, 76)
+
+
+func answer(a: String) -> void:
+	var right: String = _quiz[0][1][0]
+	_quiz_right += 1 if a == right else 0
+	_note = "Correct." if a == right else "Not quite. The answer is: %s." % right
+	_quiz.pop_front()
+	if _quiz.is_empty():
+		if _quiz_right >= 4 and career.pay_for_licence():
+			_note = "You passed with %d of 5. Karibu, dereva! The owner's matatu is waiting." % _quiz_right
+		else:
+			_note = "%d of 5. Not this time. Read the answers and try again, it's free." % _quiz_right
+		tab = "work"
+	_draw_page()
