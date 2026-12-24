@@ -1,5 +1,7 @@
 shader_type spatial;
+render_mode world_vertex_coords;
 // Street surfaces: photographed texture, painted wear, and light baked in Blender for everything except direct sun.
+#include "bend.gdshaderinc"
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -12,12 +14,16 @@ uniform float metal = 0.0;
 uniform float glass = 0.0;      // tilts each pane a little so reflections break up
 uniform float glow = 0.0;
 uniform float gain = 1.0;
-uniform float light_gain = 1.75;
+uniform vec3 light_gain = vec3(1.75);
 varying vec3 wpos;
 varying vec3 pane;
 
 void vertex() {
-	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wpos = VERTEX;
+	vec3 unused = VERTEX;
+	bend(unused, TANGENT);
+	bend(VERTEX, NORMAL);
+	BINORMAL = cross(NORMAL, TANGENT);
 	pane = fract(COLOR.rgb * vec3(911.0, 1733.0, 2711.0)) - 0.5;
 }
 

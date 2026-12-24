@@ -49,6 +49,8 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 95.0
 	sun.shadow_opacity = 0.92
 	add_child(sun)
+	if OS.has_feature("mobile") or OS.has_feature("web"):
+		get_viewport().mesh_lod_threshold = 3.0
 	cam = Camera3D.new()
 	cam.far = 420.0
 	add_child(cam)
@@ -89,7 +91,7 @@ func _menu() -> void:
 	var lines: Array = [story, how]
 	if save.trips > 0:
 		lines = ["Karibu tena! The matatu is waiting at the stage.", ["Your savings", "KSh %d" % save.money], ["Trips driven", str(save.trips)], how]
-	hud.panel("MATATU" if save.trips > 0 else "First day on the job", lines, "Start driving")
+	hud.panel("REAL MATATU SIMULATOR" if save.trips > 0 else "First day on the job", lines, "Start driving")
 
 
 func _new_trip() -> void:

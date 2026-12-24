@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c0xq0lh1c8q5q"
-path="res://.godot/imported/street.glb-3fea42642b876ad8a04da8aeb12a3559.scn"
+uid="uid://defnwcd20bngf"
+path="res://.godot/imported/city_b.glb-f554de68f39a8dfab509a3cba05aa674.scn"
 
 [deps]
 
-source_file="res://assets/street/street.glb"
-dest_files=["res://.godot/imported/street.glb-3fea42642b876ad8a04da8aeb12a3559.scn"]
+source_file="res://assets/street/city_b.glb"
+dest_files=["res://.godot/imported/city_b.glb-f554de68f39a8dfab509a3cba05aa674.scn"]
 
 [params]
 

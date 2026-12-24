@@ -39,7 +39,7 @@ func setup(r: Route) -> void:
 			var count := 9 if i == 0 else rng.randi_range(4, 7)
 			for j in count:
 				var p := Vehicles.person(rng)
-				p.position = route.point(Route.STAGE_S[i] + 3.0 - j * 1.15, -13.1 - (j % 2) * 0.75, 0.12)
+				p.position = route.point(Route.STAGE_S[i] + 3.0 - j * 1.15, -13.1 - (j % 2) * 0.75, 0.16)
 				p.rotation.y = route.yaw_at(Route.STAGE_S[i]) - PI / 2.0 + rng.randf_range(-0.4, 0.4)
 				add_child(p)
 				list.append({"node": p, "dest": rng.randi_range(i + 1, Route.STAGE_S.size() - 1)})
@@ -135,7 +135,7 @@ func _drop(a: Dictionary, p: Player) -> void:
 	n.rotation.y = p.yaw + PI / 2.0
 	add_child(n)
 	var tw := create_tween()
-	tw.tween_property(n, "position", route.point(p.s - 1.0 + rng.randf_range(-4.0, 4.0), -13.6, 0.12), 1.0)
+	tw.tween_property(n, "position", route.point(p.s - 1.0 + rng.randf_range(-4.0, 4.0), -13.6, 0.16), 1.0)
 	tw.tween_interval(6.0)
 	tw.tween_callback(n.queue_free)
 

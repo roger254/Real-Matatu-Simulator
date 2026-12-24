@@ -1,7 +1,8 @@
 """Builds the City Centre street (0..LEN m) with real depth, packs a lightmap, and writes street/street.npz for baking and export.
 Local axes: x = metres right of the road centre, y = metres along the road, z = up."""
-import numpy as np, random, math, pickle
-random.seed(11); LEN=160.0
+import numpy as np, random, math, pickle, sys
+# Tile name: city_a, city_b (tall streets), town_a, town_b (low shop streets), estate_a, estate_b (dirt shoulders, walls, flats)
+NAME=sys.argv[1]; KIND=NAME[:-2]; random.seed(dict(city_a=11,city_b=23,town_a=31,town_b=47,estate_a=59,estate_b=71)[NAME]); LEN=160.0
 Q=[]      # (material, 4 corner points, 4 uvs, 4 colours, lightmap rect id, 4 lightmap corner fractions, normal jitter)
 RECT=[]   # lightmap rectangles in metres
 def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
@@ -11,7 +12,7 @@ def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
     c=np.array(col,float); c=np.tile(c,(4,1)) if c.ndim==1 else c
     Q.append((m,p,np.array(uv,float),c,lm,lf,jit))
 def ruv(u0,v0,u1,v1): return [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]
-SC=dict(wall=.35,conc=.35,pave=.42,asph=.3,metal=.5,shut=.55,glass=.2,iron=.5)
+SC=dict(wall=.35,conc=.35,pave=.42,asph=.3,metal=.5,shut=.55,glass=.2,iron=.5,block=.45,soil=.3)
 class F:
     """A facade frame: u runs left to right as seen from the road, z up, o out towards the road."""
     def __init__(s,d,y,face): s.d,s.y,s.f=d,y,face
@@ -180,8 +181,95 @@ def row(face,d,y0,y1,items):
     while y<y1-6:
         W,fl,st,t=items[i%len(items)]; W=min(W,y1-y) if y1-y-W>6 else y1-y
         building(d,y if face>0 else y+W,face,W,fl,st,t); y+=W; i+=1
-row(1,-18.4,-30,LEN,[(17.2,5,'bands',PALE),(12.9,3,'old',YEL),(20.4,6,'flats',WARM),(15,8,'fins',GREY),(18,9,'glass',GREY),(13.6,4,'flats',MINT),(17.2,6,'bands',CREAM),(12.9,2,'old',PINK),(20,7,'fins',PALE)])
-row(-1,18.4,-30,LEN,[(15,7,'fins',PALE),(20.4,5,'flats',CREAM),(12.9,2,'old',BLUE),(18.4,6,'bands',MINT),(20.4,7,'flats',PALE),(18,8,'glass',GREY),(12.9,3,'old',CREAM),(17.2,5,'bands',WARM),(17,6,'flats',YEL)])
+
+def iron_roof(f,u0,u1,z,o0,o1,rise,rust):
+    """Corrugated sheet sloping down to the front; dark underside."""
+    c=(.62,.36,.26) if rust else (.62,.64,.65)
+    f.q('iron',(u0,z,o1),(u1,z,o1),(u1,z+rise,o0),(u0,z+rise,o0),uv=ruv(u0*.5,0,u1*.5,(o1-o0)*.5),col=c); f.q('iron',(u0,z+rise-.03,o0),(u1,z+rise-.03,o0),(u1,z-.03,o1),(u0,z-.03,o1),uv=ruv(u0*.5,0,u1*.5,(o1-o0)*.5),col=tuple(x*.35 for x in c))
+    f.box('metal',u0,z-.14,u1,z,o1-.05,o1,(.35,.33,.3),'flrb')
+def low_shops(d,y,face,W,tint,D=9):
+    """Single-storey shops with a tin-roofed veranda, each unit painted its own colour."""
+    f=F(d,y,face); n=max(1,round(W/3.7)); bw=W/n; H=3.35
+    for sgn,u in((-1,0),(1,W)):
+        a,b=((u,0,-D),(u,0,0)) if sgn<0 else ((u,0,0),(u,0,-D)); f.q('wall',a,b,(b[0],H+(.0 if sgn<0 else 0),b[2]),(a[0],H,a[2]),col=tint)
+    for i in range(n):
+        c=random.choice([(.12,.42,.25),(.62,.10,.08),(.10,.28,.55),(.80,.55,.12),(.70,.66,.55),(.45,.20,.40),tint]); a,b=i*bw,(i+1)*bw; x0,x1=a+.35,b-.35
+        r=random.random()
+        if not SIGN: SIGN.extend(random.sample(range(16),16))
+        k=SIGN.pop(); u=(k%2)*.5; v=1-(k//2+1)*.125
+        if r<.42: # counter window with grille and a door
+            m=a+bw*.62; f.wall('wall',a,0,b,H,[(x0,1.0,m-.1,2.2),(m+.1,.05,x1,2.2)],.25,c); s=random.randrange(4); su=(s%2)*.5; sv=.5-(s//2)*.5
+            f.front('shop',x0,1.0,m-.1,2.2,-.24,uv=ruv(su+.01,sv+.06,su+.3,sv+.42)); f.box('conc',x0-.08,.92,m-.02,1.0,0,.28,(.7,.68,.64)); f.front('metal',m+.1,.05,x1,2.2,-.24,col=random.choice([(.1,.2,.33),(.3,.08,.06),(.12,.25,.16)]))
+            q=x0+.12
+            while q<m-.12: f.front('metal',q,1.0,q+.016,2.2,-.04,col=(.12,.12,.12)); q+=.13
+        elif r<.72: # open shop front
+            f.wall('wall',a,0,b,H,[(x0,.1,x1,2.35)],.45,c); s=random.randrange(4); su=(s%2)*.5; sv=.5-(s//2)*.5; f.front('shop',x0,.1,x1,2.35,-.44,uv=ruv(su+.004,sv+.006,su+.496,sv+.496))
+            for j in range(random.randint(1,2)):
+                x=random.uniform(x0,x1-.9); w,h,dd=random.uniform(.5,.85),random.uniform(.3,.8),random.uniform(.4,.6); f.box('prop',x,0,x+w,h,.1,.1+dd,(1,1,1),'flrt',uv=ruv(.504,.504,.836,.836))
+        else:
+            f.wall('wall',a,0,b,H,[(x0,.05,x1,2.35)],.2,c); f.front('shut',x0,.05,x1,2.35,-.19,col=random.choice([(.5,.55,.6),(.3,.42,.55),(.55,.35,.25)]))
+        f.box('metal',a+.25,2.45,b-.25,2.45+(bw-.5)*.19,0,.08,(.3,.3,.3),'lrtb'); f.front('sign',a+.25,2.45,b-.25,2.45+(bw-.5)*.19,.08,uv=ruv(u+.002,v+.002,u+.498,v+.123))
+        f.box('conc',a,0,a+.03,.9,0,.02,(.3,.28,.26),'f')
+    iron_roof(f,-.3,W+.3,3.05,0,2.0,.35,random.random()<.5); iron_roof(f,-.3,W+.3,H,-D,.25,1.3,random.random()<.6)
+    for i in range(n+1): u=min(max(i*bw-.05,0),W-.1); f.box('metal',u,0,u+.08,3.05,1.8,1.88,(.33,.22,.15),'flr')
+    f.box('conc',0,0,W,.14,0,1.9,(.66,.62,.56),'flrt')
+def stone_wall(f,u0,u1,h=2.3,gate=None,col=(.85,.83,.79)):
+    segs=[(u0,u1)] if gate is None else [(u0,gate),(gate+3.6,u1)]
+    for a,b in segs:
+        if b-a<.2: continue
+        f.box('block',a,0,b,h,-.2,0,col,'flr'); f.box('conc',a-.03,h,b+.03,h+.1,-.26,.06,(.75,.73,.69),'flrt'); u=a
+        while u<b-.3: f.box('block',u,0,min(u+.35,b),h+.12,-.2,.07,tuple(c*.94 for c in col),'flrt'); u+=3.6
+        u=a
+        while u<b: f.box('metal',u,h+.1,u+.02,h+.5,-.1,-.08,(.2,.2,.2),'flr'); u+=1.8
+        for z in(.25,.36,.47): f.box('metal',a,h+z,b,h+z+.012,-.1,-.09,(.25,.25,.25),'ft')
+    if gate is not None:
+        g=random.choice([(.05,.16,.28),(.28,.05,.05),(.06,.2,.12),(.1,.1,.11)])
+        for i in range(2):
+            a=gate+i*1.8; f.box('metal',a+.03,.08,a+1.77,h+.25,-.12,-.06,g,'flrt')
+            for j in range(1,7): f.box('metal',a+.03+j*.25,.12,a+.06+j*.25,h+.2,-.06,-.03,tuple(c*1.5 for c in g),'flr')
+        for a in(gate-.35,gate+3.6): f.box('block',a,0,a+.35,h+.6,-.25,.12,(.9,.88,.84),'flrt')
+def yard_flats(d,y,face,W,floors,tint):
+    """Apartment block standing back behind a stone wall with a gate."""
+    f=F(d,y,face); stone_wall(f,0,W,gate=random.uniform(2,W-6)); building(d+(8.5 if d>0 else -8.5),y+face*1.2,face,W-2.4,floors,'flats',tint,D=11)
+def kiosk(d,y,face):
+    f=F(d,y,face); W=random.uniform(2.3,3.1); c=random.choice([(.25,.5,.35),(.2,.36,.62),(.72,.22,.16),(.78,.62,.25),(.7,.7,.68)]); s=random.randrange(4); su=(s%2)*.5; sv=.5-(s//2)*.5
+    f.wall('iron',0,0,W,2.35,[(.25,1.0,W-.25,1.95)],.1,c); f.front('shop',.25,1.0,W-.25,1.95,-.1,uv=ruv(su+.01,sv+.1,su+.45,sv+.42)); f.box('metal',.15,.92,W-.15,.98,-.05,.4,(.35,.22,.13)); 
+    f.q('iron',(0,0,-2),(0,0,0),(0,2.35,0),(0,2.35,-2),col=c); f.q('iron',(W,0,0),(W,0,-2),(W,2.35,-2),(W,2.35,0),col=c); iron_roof(f,-.25,W+.25,2.3,-2.2,1.1,.4,random.random()<.6)
+    for u in(0,W-.05): f.box('metal',u,0,u+.05,2.3,.95,1.0,(.3,.2,.13),'flr')
+    k=random.randrange(16); u=(k%2)*.5; v=1-(k//2+1)*.125; h=(W-.3)*.17; f.front('sign',.15,2.32-h,W-.15,2.32,.03,uv=ruv(u+.002,v+.002,u+.498,v+.123))
+def low_row(face,d,items,off=-30):
+    """items: (kind,width,...) laid along the street."""
+    y=off; i=0
+    while y<LEN-3:
+        k,W,*a=items[i%len(items)]; i+=1; W=min(W,LEN-y); yy=y if face>0 else y+W; sg=1 if d>0 else -1
+        if W<7 and k!='gap': k,a='gap',[]
+        if k=='gap': stone_wall(F(d+sg*.2,yy,face),0,W,h=random.choice([1.9,2.2]),col=random.choice([(.85,.83,.79),(.7,.72,.74),(.8,.66,.5)]))
+        elif k=='open': pass
+        elif k=='shops': low_shops(d,yy,face,W,random.choice([CREAM,PALE,YEL,MINT]))
+        elif k=='yard': yard_flats(d,yy,face,W,*a)
+        elif k=='kiosks':
+            stone_wall(F(d+sg*.3,yy,face),0,W); p=y+.8
+            while p<y+W-3.3: kiosk(d-sg*1.6,p if face>0 else p+3,face); p+=random.uniform(3.8,6.5)
+        else: building(d,yy,face,W,a[0],k,a[1],D=11)
+        y+=W
+if NAME=='city_a':
+    row(1,-18.4,-30,LEN,[(17.2,5,'bands',PALE),(12.9,3,'old',YEL),(20.4,6,'flats',WARM),(15,8,'fins',GREY),(18,9,'glass',GREY),(13.6,4,'flats',MINT),(17.2,6,'bands',CREAM),(12.9,2,'old',PINK),(20,7,'fins',PALE)])
+    row(-1,18.4,-30,LEN,[(15,7,'fins',PALE),(20.4,5,'flats',CREAM),(12.9,2,'old',BLUE),(18.4,6,'bands',MINT),(20.4,7,'flats',PALE),(18,8,'glass',GREY),(12.9,3,'old',CREAM),(17.2,5,'bands',WARM),(17,6,'flats',YEL)])
+elif NAME=='city_b':
+    row(1,-18.4,-30,LEN,[(13,4,'old',CREAM),(18.4,7,'bands',BLUE),(16.5,10,'glass',GREY),(20.4,5,'flats',PALE),(12.9,3,'old',MINT),(15,6,'fins',WARM),(17,5,'flats',PINK),(13.8,8,'bands',GREY),(17,4,'flats',YEL)])
+    row(-1,18.4,-30,LEN,[(17,6,'flats',MINT),(13.8,4,'bands',PINK),(15,9,'fins',CREAM),(12.9,2,'old',YEL),(20.4,6,'flats',GREY),(18.4,7,'bands',PALE),(12.9,3,'old',WARM),(16.5,8,'glass',GREY),(17,5,'flats',BLUE)])
+elif NAME=='town_a':
+    low_row(1,-18.4,[('old',12.9,2,CREAM),('flats',17,4,WARM),('shops',14.8),('bands',13.8,3,PALE),('gap',7),('old',12.9,1,BLUE),('flats',20.4,3,MINT),('shops',11.1),('kiosks',14),('bands',18.4,4,PINK)])
+    low_row(-1,18.4,[('shops',18.5),('flats',17,5,PALE),('gap',9),('old',12.9,2,PINK),('bands',13.8,2,YEL),('yard',20,4,CREAM),('shops',14.8),('old',10.4,1,MINT),('flats',17,3,GREY)])
+elif NAME=='town_b':
+    low_row(1,-18.4,[('bands',18.4,3,MINT),('shops',14.8),('old',12.9,2,WARM),('yard',22,5,PALE),('flats',17,3,CREAM),('kiosks',13),('old',10.4,1,YEL),('shops',18.5),('flats',13.6,4,BLUE)])
+    low_row(-1,18.4,[('old',12.9,1,CREAM),('shops',11.1),('flats',20.4,4,PINK),('bands',13.8,3,PALE),('gap',8),('shops',14.8),('old',12.9,2,GREY),('yard',22,4,WARM),('kiosks',13),('flats',17,3,MINT)])
+elif NAME=='estate_a':
+    low_row(1,-18.4,[('shops',14.8),('yard',24,5,CREAM),('kiosks',18),('shops',11.1),('gap',14),('yard',22,4,PINK),('open',9),('shops',18.5),('gap',12)])
+    low_row(-1,18.4,[('gap',16),('kiosks',16),('yard',24,6,PALE),('shops',14.8),('open',10),('yard',22,4,WARM),('shops',18.5),('gap',11)])
+else:
+    low_row(1,-18.4,[('yard',22,4,MINT),('shops',18.5),('gap',12),('kiosks',20),('yard',24,6,WARM),('shops',14.8),('open',8),('gap',15)])
+    low_row(-1,18.4,[('shops',14.8),('open',9),('yard',24,5,YEL),('gap',13),('shops',18.5),('kiosks',16),('yard',22,4,CREAM),('gap',14)])
 # --- ground: one continuous lightmap sheet per strip, vertex colours carry wear
 rs=np.random.RandomState(3); N1=rs.rand(200,60); N2=rs.rand(60,16)
 def noise(x,y):
@@ -193,15 +281,23 @@ def sheet(m,x0,x1,y0,y1,z,nx,ny,colf,scale,zf=None):
         for j in range(ny):
             c=[(X[i],Y[j]),(X[i+1],Y[j]),(X[i+1],Y[j+1]),(X[i],Y[j+1])]
             quad(m,[(a,b,z if zf is None else zf(a,b)) for a,b in c],[(a*scale,b*scale) for a,b in c],[colf(a,b) for a,b in c],r,[((a-x0)/(x1-x0),(b-y0)/(y1-y0)) for a,b in c])
+DIRT=dict(city=0,town=.3,estate=.75)[KIND]
 def tar(x,y):
     a=abs(x); v=.92+.3*(noise(x,y)-.5)
     for l in(2.9,6.2): v-=.13*math.exp(-((a-l-.75)/.32)**2)+.13*math.exp(-((a-l+.75)/.32)**2)+.09*math.exp(-((a-l)/.25)**2)*noise(x+9,y*.5)
-    dust=np.clip((a-9.5)/2.9,0,1)**1.5*.75+np.clip((1.0-a)/.7,0,1)*.55+.12*max(0,noise(x*2,y+77)-.6)*2; dust=min(1,dust)
+    dust=np.clip((a-9.5)/2.9,0,1)**1.5*.75+(np.clip((a-(8.0 if KIND=='estate' else 9)+noise(x+40,y*1.7)*1.6)/1.6,0,1)*DIRT)+np.clip((1.0-a)/.7,0,1)*.55+.12*max(0,noise(x*2,y+77)-.6)*2; dust=min(1,dust)
     c=np.array([v,v,v]); return tuple(c*(1-dust)+np.array([1.18,.93,.7])*(.75+.3*noise(x,y))*dust)
 sheet('asph',-12.4,12.4,-30,LEN,0,34,190,tar,.3)
 def pav(x,y):
     a=abs(x); v=.8+.35*(noise(x*1.5,y*1.5)-.5); edge=np.clip((a-17.6)/.8,0,1)*.22+np.clip((13.2-a)/.6,0,1)*.15; v-=edge; return (v,v*.965,v*.92)
+def dirt(x,y):
+    v=.62+.5*(noise(x*1.3,y*1.3)-.5); return (v*.92,v*1.12,v*.98)
+if KIND!='city':
+    for sx in(-1,1):
+        a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('soil',a,b,-30,LEN,.02 if KIND=='town' else -.02,6,40,dirt,.3)
 for sx in(-1,1):
+    if KIND=='estate':
+        a,b=(12.4,18.45) if sx>0 else (-18.45,-12.4); sheet('soil',a,b,-30,LEN,0,7,95,dirt,.3,lambda x,y:-.02+.05*noise(x*2,y*2)*min(1,(abs(x)-12.4)*2)*min(1,(18.45-abs(x))*2)); continue
     a,b=(12.62,18.45) if sx>0 else (-18.45,-12.62); sheet('pave',a,b,-30,LEN,.16,6,95,pav,.42)
     y=-30.
     while y<LEN:
@@ -222,4 +318,4 @@ while y<LEN:
             else: pts=[pts[1],pts[0],pts[3],pts[2]]
             quad('conc',pts,ruv(y*.35,z0*.35,y*.35+1.05,z1*.35+.05),[(c0,c0*.93,c0*.84)]*2+[(c1,c1*.96,c1*.9)]*2)
     y+=3
-pickle.dump((Q,RECT),open('street/quads.pkl','wb')); print(len(Q),len(RECT),sum(a*b for a,b in RECT))
+pickle.dump((Q,RECT),open('street/'+NAME+'.pkl','wb')); print(len(Q),len(RECT),sum(a*b for a,b in RECT))

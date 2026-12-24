@@ -2,7 +2,7 @@ class_name Vehicles
 extends RefCounted
 ## Loads the vehicle and people models and dresses them in shared materials. Models face -Z.
 
-const PAINTS: Array[Color] = [Color("9a9c9a"), Color("6f7478"), Color("24282e"), Color("5e1114"), Color("1c2f4c"), Color("6b6f72"), Color("b9b3a4")]
+const PAINTS: Array[Color] = [Color("8f918f"), Color("6f7478"), Color("24282e"), Color("5e1114"), Color("1c2f4c"), Color("6b6f72"), Color("a39e92")]
 
 static var _meshes := {}
 

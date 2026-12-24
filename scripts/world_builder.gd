@@ -2,14 +2,11 @@ class_name WorldBuilder
 extends Node3D
 ## Builds the road and the street beside it, in chunks so distant parts can be skipped when drawing.
 
-const CHUNK := 100.0
 const WALL_TINTS: Array[Color] = [Color("ffffff"), Color("f2e2c4"), Color("dfe6e4"), Color("f0cfae"), Color("e3dccd"), Color("cfd8cc")]
 const SIGNS: Array[Color] = [Color("7d1a17"), Color("173f70"), Color("1c5a38"), Color("a86f12")]
-const SHOP_NAMES: Array[String] = ["MAMA NJERI SHOP", "KINYOZI", "FRESH CHAPATI", "SIMU REPAIRS", "MBOGA FRESH", "HOTELI SAFI", "FUNDI WA VIATU"]
 const ADS: Array[String] = ["Chai bora sana\nTWENDE KAZI", "SOKO POA\nBei nafuu kila siku", "FIKA SALAMA\nEndesha pole pole", "UNGA TAMU\nKaribu mezani"]
 const FLOOR := 3.1
 ## Corrections that bring the ground photographs to the same exposure.
-const SOIL := Color(0.66, 0.72, 0.78)
 const PAVE := Color(0.74, 0.72, 0.7)
 const LAWN := Color(0.72, 0.78, 0.72)
 
@@ -23,35 +20,19 @@ var plastic := Mats.plain("plastic", 0.4)
 func build(r: Route) -> void:
 	route = r
 	rng.seed = 254
-	var s := -40.0
-	if not route.reversed_trip and not "--old-street" in OS.get_cmdline_user_args():
-		_detailed_street()
-		s = StreetSet.END
-	while s < Route.LENGTH + 160.0:
-		_chunk(s, minf(s + CHUNK, Route.LENGTH + 160.0))
-		s += CHUNK
+	var street := StreetSet.new()
+	add_child(street)
+	street.build(route)
+	for i in StreetSet.LAYOUT.size():
+		var s0 := StreetSet.START + i * StreetSet.TILE
+		street.dress(self, rng, s0)
+		for half in 2:
+			_chunk(s0 + half * StreetSet.TILE * 0.5, s0 + (half + 1) * StreetSet.TILE * 0.5)
 	for i in Route.STAGE_S.size():
 		_stage(i)
 	for b in Route.BRIDGES:
 		_footbridge(b)
 	_police()
-
-
-func _detailed_street() -> void:
-	var set_piece := StreetSet.new()
-	add_child(set_piece)
-	set_piece.build(route)
-	set_piece.dress(self, route, rng)
-	var g := Kit.new()
-	_road_lines(g, StreetSet.START, StreetSet.END)
-	StreetSet.decals(g, route, rng)
-	add_child(g.node(false))
-	var k := Kit.new()
-	var s := 0.0
-	while s < StreetSet.END:
-		_street_light(k, s)
-		s += 40.0
-	add_child(k.node())
 
 
 static func _grey(v: float) -> Color:
@@ -75,29 +56,15 @@ func _strip(k: Kit, m: Material, s0: float, s1: float, d0: float, d1: float, y: 
 		s = e
 
 
+## What the ready-made stretches leave out: road paint and patches, speed bumps, lamps, poles and the land behind the buildings.
 func _chunk(s0: float, s1: float) -> void:
 	var g := Kit.new()
-	var city := route.city_amount((s0 + s1) * 0.5)
 	var grass := Mats.surface("grass")
-	var soil := Mats.surface("soil")
 	var tar := Mats.surface("asphalt", 0.55)
-	var con := Mats.surface("concrete")
 	for side: float in [-1.0, 1.0]:
-		_strip(g, grass, s0, s1, side * 12.6, side * 34.0, -0.05, 0.28, 12.5, LAWN, LAWN)
-		_strip(g, grass, s0, s1, side * 34.0, side * 150.0, -0.05, 0.12, 25.0, LAWN, LAWN)
-		_strip(g, soil, s0, s1, side * 8.0, side * 12.7, -0.015, 0.3, 10.0, SOIL.darkened(0.25), SOIL)
-		if city > 0.45:
-			_strip(g, Mats.surface("pavers"), s0, s1, side * 12.6, side * 24.0, 0.1, 0.42, 10.0, PAVE, PAVE)
-			_strip(g, con, s0, s1, side * 12.45, side * 12.62, 0.1, 0.5)
-			_strip(g, con, s0, s1, side * 12.45, side * 12.451, -0.02, 0.5, 10.0, Color.WHITE, Color.WHITE, 0.1)
-		else:
-			_strip(g, soil, s0, s1, side * 12.6, side * 15.5, -0.012, 0.3, 10.0, SOIL, SOIL)
-		# Tarmac with darker tyre tracks and dusty edges.
-		var bands := [[0.0, 0.72], [1.7, 0.84], [2.1, 0.96], [2.9, 1.04], [3.7, 0.95], [4.55, 1.08], [5.3, 0.93], [6.2, 1.02], [7.0, 0.92], [7.9, 1.0], [8.25, 0.8]]
-		for i in bands.size() - 1:
-			var cb := _grey(bands[i + 1][1]) if i < bands.size() - 2 else Color(0.8, 0.66, 0.55)
-			_strip(g, tar, s0, s1, side * bands[i][0], side * bands[i + 1][0], 0.0, 0.42, 10.0, _grey(bands[i][1]), cb)
+		_strip(g, grass, s0, s1, side * 30.0, side * 150.0, -0.08, 0.12, 25.0, LAWN, LAWN)
 	_road_lines(g, s0, s1)
+	StreetSet.decals(g, route, rng, s0, s1)
 	var line := Mats.overlay("paint")
 	for b: float in Route.BUMPS:
 		if b >= s0 and b < s1:
@@ -107,18 +74,18 @@ func _chunk(s0: float, s1: float) -> void:
 	add_child(g.node(false))
 
 	var k := Kit.new()
-	_barrier(k, s0, s1)
 	var s := ceilf(s0 / 40.0) * 40.0
 	while s < s1:
 		_street_light(k, s)
 		s += 40.0
-	if city < 0.62:
+	var kind := StreetSet.kind(route, (s0 + s1) * 0.5)
+	if kind != "city":
 		s = ceilf(s0 / 50.0) * 50.0
 		while s < s1:
-			_power_pole(k, s, 15.9)
+			_power_pole(k, s, 17.6)
 			s += 50.0
 	for side: float in [-1.0, 1.0]:
-		_roadside(k, s0, s1, side)
+		_behind(k, s0, s1, side, kind)
 	add_child(k.node())
 
 
@@ -143,31 +110,6 @@ func _ramp(k: Kit, m: Material, b: float, d0 := -8.2, d1 := -0.6, lift := 0.0, c
 		var f := route.point(b + hs[i + 1][0], d0, hs[i + 1][1] + lift)
 		var n := (c - a).cross(f - a).normalized()
 		k.quad(m, a, c, e, f, n if n.y > 0.0 else -n, Rect2(0, i * 0.12, (d1 - d0) * 0.42, 0.18), col)
-
-
-## Concrete median barrier.
-func _barrier(k: Kit, s0: float, s1: float) -> void:
-	var m := Mats.surface("concrete")
-	var prof := [[0.34, 0.0], [0.34, 0.09], [0.2, 0.34], [0.1, 0.86], [0.0, 0.88]]
-	var s := s0
-	while s < s1 - 0.01:
-		var e := minf(s + 5.0, s1)
-		var shade := rng.randf_range(0.82, 1.0)
-		for side: float in [-1.0, 1.0]:
-			var run := 0.0
-			for i in prof.size() - 1:
-				var a := route.point(s + 0.02, side * prof[i][0], prof[i][1])
-				var b := route.point(e - 0.02, side * prof[i][0], prof[i][1])
-				var c := route.point(e - 0.02, side * prof[i + 1][0], prof[i + 1][1])
-				var d := route.point(s + 0.02, side * prof[i + 1][0], prof[i + 1][1])
-				var n := (b - a).cross(d - a).normalized()
-				if n.dot(route.point(s, side * 3.0, 1.0) - a) < 0.0:
-					n = -n
-				var h := a.distance_to(d)
-				var v: float = (0.62 + 0.38 * minf(1.0, prof[i][1] * 2.2)) * shade
-				k.quad(m, a, b, c, d, n, Rect2(s * 0.4, -run * 0.4, 2.0, -h * 0.4), Color(v, v * 0.92, v * 0.84))
-				run += h
-		s = e
 
 
 func _street_light(k: Kit, s: float) -> void:
@@ -204,40 +146,22 @@ func _power_pole(k: Kit, s: float, d: float) -> void:
 			prev = q
 
 
-func _roadside(k: Kit, s0: float, s1: float, side: float) -> void:
+## Trees, bushes and a second row of buildings that fill the view behind the street.
+func _behind(k: Kit, s0: float, s1: float, side: float, kind: String) -> void:
 	var s := s0
 	while s < s1:
 		var city := route.city_amount(s)
 		var width := 12.8 if rng.randf() < 0.7 else 19.2
 		var mid := s + width * 0.5
-		var stage_here := side < 0.0 and Route.near_stage(mid, 9.0)
-		var basis := Basis(Vector3.UP, route.yaw_at(mid))
-		if rng.randf() < 0.55 + 0.45 * city:
-			var floors := 1 + int(rng.randf() * (1.7 + 9.0 * city * city))
-			if city > 0.6:
-				floors = maxi(floors, 3)
-			var gap := rng.randf_range(20.0, 23.0) if stage_here or city < 0.45 else rng.randf_range(18.4, 19.6)
-			_building(k, mid, side * gap, width - (0.0 if city > 0.7 else 1.4), floors, 12.0, -side, city)
-		else:
-			for i in 2:
-				_tree(k, route.point(s + rng.randf() * width, side * rng.randf_range(18.5, 32.0), -0.1), city)
-		if not stage_here:
-			if city < 0.75 and rng.randf() < 0.35:
-				_kiosk(k, mid, side * 15.2, basis, -side)
-			elif rng.randf() < 0.42:
-				_tree(k, route.point(mid, side * rng.randf_range(15.4, 16.6), -0.05), city)
-			if rng.randf() < 0.07:
-				_billboard(k, mid + 4.0, side * 16.0, basis)
-			for i in rng.randi_range(0, 2):
-				_passer_by(s + rng.randf() * width, side * rng.randf_range(13.0, 14.2))
-			if city > 0.35 and rng.randf() < 0.16:
-				_parked(mid, side * 14.2)
-		if city < 0.7:
-			for i in 7:
-				k.plant(Mats.cutout("shrub"), route.point(s + rng.randf() * width, side * rng.randf_range(13.2, 17.5), -0.05), rng.randf_range(0.5, 1.25), rng.randf() * PI, _grey(rng.randf_range(0.7, 1.0)))
-		# A second row further back fills the skyline.
 		if rng.randf() < 0.3 + 0.6 * city:
-			_building(k, mid, side * rng.randf_range(44.0, 60.0), width, 3 + int(rng.randf() * (2.0 + 15.0 * city)), 13.0, -side, city)
+			_building(k, mid, side * rng.randf_range(46.0, 62.0), width, 3 + int(rng.randf() * (2.0 + 15.0 * city)), 13.0, -side, city)
+		if kind != "city":
+			_tree(k, route.point(s + rng.randf() * width, side * rng.randf_range(39.0, 45.0), -0.1), city)
+		if kind == "estate":
+			for i in 5:
+				k.plant(Mats.cutout("shrub"), route.point(s + rng.randf() * width, side * rng.randf_range(16.2, 18.0), -0.05), rng.randf_range(0.4, 1.0), rng.randf() * PI, _grey(rng.randf_range(0.7, 1.0)))
+			if rng.randf() < 0.05 and not Route.near_stage(mid, 9.0):
+				_billboard(k, mid, side * 16.6, Basis(Vector3.UP, route.yaw_at(mid)))
 		s += width
 
 
@@ -314,22 +238,6 @@ func _tree(k: Kit, p: Vector3, city: float) -> void:
 		k.plant(Mats.cutout("tree_c"), p, rng.randf_range(5.0, 7.0), yaw, c, 3)
 
 
-func _kiosk(k: Kit, s: float, d: float, basis: Basis, facing: float) -> void:
-	var iron := Mats.surface("iron")
-	var c := route.point(s, d)
-	var tint: Color = [Color("8fb39a"), Color("9db4c9"), Color("cf9a86"), Color("d7d2c4")][rng.randi() % 4]
-	k.box(iron, c + Vector3(0, 1.15, 0), Vector3(2.2, 2.4, 3.6), basis, 0.5, tint)
-	var left := c + basis * Vector3(facing * 1.12, 0.0, facing * 1.55)
-	var right := c + basis * Vector3(facing * 1.12, 0.0, -facing * 1.55)
-	k.quad(Mats.facade("fac_shops"), left + Vector3(0, 0.75, 0), right + Vector3(0, 0.75, 0), right + Vector3(0, 1.95, 0), left + Vector3(0, 1.95, 0), basis * Vector3(facing, 0, 0), Rect2(rng.randi() % 3 / 3.0 + 0.045, 0.93, 0.16, -0.10))
-	k.box(iron, c + basis * Vector3(facing * 0.55, 2.42, 0), Vector3(3.7, 0.05, 4.2), basis * Basis(Vector3.BACK, -facing * 0.09), 0.5, Color("b7a598"), false)
-	k.box(painted, c + basis * Vector3(facing * 1.3, 0.78, 0), Vector3(0.5, 0.06, 3.1), basis, 0.5, Color("6b4b34"), false)
-	for z: float in [-1.7, 1.7]:
-		k.cyl(painted, c + basis * Vector3(facing * 2.2, 0, z), c + basis * Vector3(facing * 2.2, 2.3, z), 0.045, 0.045, 5, Color("5b4636"))
-	k.box(painted, c + basis * Vector3(facing * 1.14, 2.14, 0), Vector3(0.05, 0.36, 3.2), basis, 0.5, SIGNS[rng.randi() % SIGNS.size()])
-	_sign(SHOP_NAMES[rng.randi() % SHOP_NAMES.size()], c + basis * Vector3(facing * 1.18, 2.14, 0), basis * Basis(Vector3.UP, facing * PI / 2.0), 34, Color("f0ede2"))
-
-
 func _billboard(k: Kit, s: float, d: float, basis: Basis) -> void:
 	var c := route.point(s, d)
 	k.cyl(steel, c, c + Vector3(0, 6.2, 0), 0.22, 0.2, 10, Color("7d8287"))
@@ -354,19 +262,10 @@ func _sign(text: String, p: Vector3, basis: Basis, size: int, col: Color) -> voi
 
 func _passer_by(s: float, d: float) -> void:
 	var p := Vehicles.person(rng)
-	p.position = route.point(s, d, 0.1 if route.city_amount(s) > 0.45 else -0.01)
+	p.position = route.point(s, d, StreetSet.ground(route, s))
 	p.rotation.y = route.yaw_at(s) + (PI if rng.randf() < 0.5 else 0.0) + rng.randf_range(-0.5, 0.5)
 	p.visibility_range_end = 95.0
 	add_child(p)
-
-
-func _parked(s: float, d: float) -> void:
-	var v: Node3D = Vehicles.traffic("suv" if rng.randf() < 0.4 else "car", rng).node
-	v.position = route.point(s, d, 0.1 if route.city_amount(s) > 0.45 else 0.0)
-	v.rotation.y = route.yaw_at(s) + (PI if d > 0.0 else 0.0)
-	for c: MeshInstance3D in v.get_children():
-		c.visibility_range_end = 130.0
-	add_child(v)
 
 
 func _stage(i: int) -> void:
@@ -374,18 +273,17 @@ func _stage(i: int) -> void:
 	var k := Kit.new()
 	var h := Route.BAY_HALF_LEN
 	var con := Mats.surface("concrete")
-	var fine := i == 0 and not route.reversed_trip
-	if not fine:
-		_strip(k, Mats.surface("asphalt", 0.55), s - h, s + h, -12.4, -8.0, 0.008, 0.42, 5.0, _grey(0.78), _grey(0.95))
-		_strip(k, Mats.surface("pavers"), s - h, s + h, -17.6, -12.4, 0.13, 0.42, 5.0, PAVE, PAVE)
-		_strip(k, con, s - h, s + h, -12.4, -12.399, 0.0, 0.5, 5.0, Color.WHITE, Color.WHITE, 0.13)
+	# Estate stages get their own paved platform; elsewhere the pavement is already there.
+	if StreetSet.kind(route, s) == "estate":
+		_strip(k, Mats.surface("pavers"), s - h, s + h, -17.6, -12.4, 0.16, 0.42, 5.0, PAVE, PAVE)
+		_strip(k, con, s - h, s + h, -12.4, -12.399, 0.0, 0.5, 5.0, Color.WHITE, Color.WHITE, 0.16)
 	var line := Mats.overlay("paint")
 	var yel := Color("f4c437")
 	for e: float in [s - h, s + h - 0.3]:
 		_strip(k, line, e, e + 0.3, -12.3, -8.1, 0.026, 0.45, 5.0, yel, yel)
 	_strip(k, line, s - h, s + h, -8.3, -8.1, 0.026, 0.45, 5.0, yel, yel)
 	var basis := Basis(Vector3.UP, route.yaw_at(s))
-	var c := route.point(s, -15.2, 0.13)
+	var c := route.point(s, -15.2, 0.16)
 	var grey := Color("5c6166")
 	for z: float in [-4.4, -1.5, 1.5, 4.4]:
 		k.cyl(steel, c + basis * Vector3(-0.7, 0, z), c + basis * Vector3(-0.7, 2.7, z), 0.055, 0.055, 8, grey)

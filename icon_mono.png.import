@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bap2asnv7ykry"
-path="res://.godot/imported/light.png-1b6b48804c79e26bf9752bce92d0b79c.ctex"
+uid="uid://cblkqgxj1hcia"
+path="res://.godot/imported/icon_mono.png-f3ecd99c42d8a724c929846d5e998655.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/street/light.png"
-dest_files=["res://.godot/imported/light.png-1b6b48804c79e26bf9752bce92d0b79c.ctex"]
+source_file="res://icon_mono.png"
+dest_files=["res://.godot/imported/icon_mono.png-f3ecd99c42d8a724c929846d5e998655.ctex"]
 
 [params]
 
@@ -40,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

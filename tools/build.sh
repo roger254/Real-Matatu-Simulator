@@ -21,7 +21,7 @@ apksigner sign --ks "$KEYSTORE" --ks-pass pass:matatutest --out "build/matatu-$V
 rm -f build/unsigned.apk build/aligned.apk build/*.idsig
 python3 - <<'P'
 p='build/web/index.html'; s=open(p).read()
-s=s.replace('<head>','<head>\n<title>Matatu test drive</title>\n<meta name="claude:search" content="A playable 3D matatu bus driving game set on a Nairobi road. The player drives a 14-seat minibus, stops at stages to pick up and drop off passengers, collects fares and tries to beat the owner\'s target. Realistic look, on-screen buttons and keyboard controls. A bus simulator prototype.">',1)
+s=s.replace('<head>','<head>\n<title>Real Matatu Simulator</title>\n<meta name="claude:search" content="A playable 3D matatu bus driving game set on a Nairobi road. The player drives a 14-seat minibus, stops at stages to pick up and drop off passengers, collects fares and tries to beat the owner\'s target. Realistic look, on-screen buttons and keyboard controls. A bus simulator prototype.">',1)
 import re
 i=s.find('</title>')+8
 s=s[:i]+re.sub(r'<title>.*?</title>','',s[i:],count=1)
