@@ -19,8 +19,8 @@ func setup(r: Route, player_s: float) -> void:
 	for c in cars:
 		c.node.queue_free()
 	cars.clear()
-	var same := ["car", "matatu", "lorry", "boda", "car", "bus", "boda", "car", "matatu"]
-	var other := ["car", "matatu", "car", "lorry", "boda", "car", "bus"]
+	var same := ["car", "matatu", "lorry", "boda", "suv", "bus", "boda", "car", "matatu"]
+	var other := ["car", "matatu", "suv", "lorry", "boda", "car", "bus"]
 	for i in same.size():
 		_add(same[i], 1, player_s + 35.0 + i * 24.0)
 	for i in other.size():

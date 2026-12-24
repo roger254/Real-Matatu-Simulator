@@ -21,6 +21,8 @@ var env: Environment
 var cam_mode := 0
 var _cam_yaw := 0.0
 var _auto: AutoDriver
+var _slow_time := 0.0
+var _detail := 2
 
 
 func _ready() -> void:
@@ -28,10 +30,13 @@ func _ready() -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
-	env.sky.sky_material = ProceduralSkyMaterial.new()
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.sky.sky_material = PanoramaSkyMaterial.new()
+	env.sky.radiance_size = Sky.RADIANCE_SIZE_256
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.fog_enabled = true
-	env.fog_density = 0.0022
+	env.fog_density = 0.0018
 	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
@@ -40,7 +45,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 75.0
-	sun.shadow_opacity = 0.75
+	sun.shadow_opacity = 0.92
 	add_child(sun)
 	cam = Camera3D.new()
 	cam.far = 420.0
@@ -109,17 +114,17 @@ func _new_trip() -> void:
 
 ## Trips out of town run in daylight, trips back in the golden evening.
 func _light(evening: bool) -> void:
-	var sky: ProceduralSkyMaterial = env.sky.sky_material
-	sun.rotation_degrees = Vector3(-24, 118, 0) if evening else Vector3(-52, 140, 0)
-	sun.light_color = Color("ffb876") if evening else Color("fff3dc")
-	sun.light_energy = 1.0 if evening else 0.95
-	env.ambient_light_color = Color("a58fb0") if evening else Color("b9cbe0")
-	env.ambient_light_energy = 0.7 if evening else 0.55
-	sky.sky_top_color = Color("5c5c97") if evening else Color("3f8fd6")
-	sky.sky_horizon_color = Color("ffb37a") if evening else Color("cfe6f3")
-	sky.ground_horizon_color = sky.sky_horizon_color
-	sky.ground_bottom_color = Color("6d7a52")
-	env.fog_light_color = sky.sky_horizon_color
+	var sky: PanoramaSkyMaterial = env.sky.sky_material
+	sky.panorama = Mats.tex("sky_eve" if evening else "sky_day")
+	# The light comes from where the sun stands in the sky picture.
+	var around := TAU * (0.6 if evening else 0.592)
+	var up := deg_to_rad(13.0 if evening else 50.0)
+	var to_sun := Vector3(sin(around) * cos(up), sin(up), -cos(around) * cos(up))
+	sun.look_at_from_position(Vector3.ZERO, -to_sun)
+	sun.light_color = Color("ffc48a") if evening else Color("fff1dd")
+	sun.light_energy = 1.05
+	env.ambient_light_energy = 0.95
+	env.fog_light_color = Color("c9a184") if evening else Color("b9c6d1")
 
 
 func _on_start() -> void:
@@ -182,6 +187,18 @@ func _physics_process(dt: float) -> void:
 			sfx.engine(true, absf(player.speed), player.in_gas)
 			hud.refresh(dt, trip, player)
 	_camera(dt)
+
+
+## Weaker phones get a slightly softer picture, then no moving shadows, instead of a jerky drive.
+func _process(dt: float) -> void:
+	if state != DRIVING or _auto or _detail == 0:
+		return
+	_slow_time = maxf(0.0, _slow_time + (dt if dt > 1.0 / 38.0 else -dt * 2.0))
+	if _slow_time > 3.0:
+		_slow_time = 0.0
+		_detail -= 1
+		get_viewport().scaling_3d_scale = 0.75 if _detail == 1 else 0.6
+		sun.shadow_enabled = _detail > 0
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

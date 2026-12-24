@@ -41,13 +41,18 @@ func setup(r: Route, dest: String) -> void:
 	for c in get_children():
 		c.queue_free()
 	_wheels.clear()
-	_body = Vehicles.matatu(Color("e2342b"), Color("ffb703"), "BOSS WA STAGE", dest.to_upper(), false)
+	_body = Vehicles.matatu(dest.to_upper())
 	add_child(_body)
-	for z: float in [-1.5, 1.5]:
+	add_child(Vehicles.ground_shadow(4.8, 1.8))
+	for z: float in [-1.47, 1.27]:
 		for sgn: float in [-1.0, 1.0]:
 			var pivot := Node3D.new()
-			pivot.position = Vector3(sgn * 0.78, 0.34, z)
-			pivot.add_child(Vehicles.wheel())
+			pivot.position = Vector3(sgn * 0.735, 0.325, z)
+			var w := Vehicles.wheel()
+			w.rotation.y = 0.0 if sgn > 0.0 else PI
+			var hub := Node3D.new()
+			hub.add_child(w)
+			pivot.add_child(hub)
 			add_child(pivot)
 			_wheels.append(pivot)
 	s = Route.STAGE_S[0]
@@ -131,7 +136,7 @@ func _animate(dt: float, yaw_rate: float) -> void:
 	for i in _wheels.size():
 		if i < 2:
 			_wheels[i].rotation.y = -steer * 0.42
-		_wheels[i].get_child(0).rotation.x -= speed * dt / 0.34
+		_wheels[i].get_child(0).rotation.x -= speed * dt / 0.325
 
 
 ## Pushes the matatu to a new place on the road after touching another vehicle.

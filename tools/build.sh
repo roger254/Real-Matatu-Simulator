@@ -7,7 +7,13 @@ cd "$(dirname "$0")/.."
 : "${KEYSTORE:?path to the test keystore}"
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 mkdir -p build/web; touch build/.gdignore
+# Computers and phones read different texture formats, so the page downloads only the set it needs.
+trap 'git checkout -q export_presets.cfg' EXIT
+sed -i 's/for_desktop=true/for_desktop=false/;s/for_mobile=false/for_mobile=true/' export_presets.cfg
+godot --headless --export-pack Web build/phone.pck
+sed -i 's/for_desktop=false/for_desktop=true/;s/for_mobile=true/for_mobile=false/' export_presets.cfg
 godot --headless --export-release Web build/web/index.html
+mv build/web/index.pck build/pc.pck
 rm -f build/web/*.import
 godot --headless --export-release Android build/unsigned.apk
 zipalign -f -p 4 build/unsigned.apk build/aligned.apk
@@ -15,16 +21,33 @@ apksigner sign --ks "$KEYSTORE" --ks-pass pass:matatutest --out "build/matatu-$V
 rm -f build/unsigned.apk build/aligned.apk build/*.idsig
 python3 - <<'P'
 p='build/web/index.html'; s=open(p).read()
-s=s.replace('<head>','<head>\n<title>Matatu test drive</title>\n<meta name="claude:search" content="A playable 3D matatu bus driving game set on a Nairobi road. The player drives a 14-seat minibus, stops at stages to pick up and drop off passengers, collects fares and tries to beat the owner\'s target. Colourful low-poly look, on-screen buttons and keyboard controls. A bus simulator prototype.">',1)
+s=s.replace('<head>','<head>\n<title>Matatu test drive</title>\n<meta name="claude:search" content="A playable 3D matatu bus driving game set on a Nairobi road. The player drives a 14-seat minibus, stops at stages to pick up and drop off passengers, collects fares and tries to beat the owner\'s target. Realistic look, on-screen buttons and keyboard controls. A bus simulator prototype.">',1)
 import re
 i=s.find('</title>')+8
 s=s[:i]+re.sub(r'<title>.*?</title>','',s[i:],count=1)
-# Some hosts refuse the unknown .pck file type, so the game data travels in a script and fetch() hands it over.
-import base64, os
-data=base64.b64encode(open('build/web/index.pck','rb').read()).decode()
-open('build/web/pack.js','w').write('const PACK="'+data+'";\n(() => { const real = window.fetch; window.fetch = (r, o) => String(r && r.url || r).endsWith("index.pck")'
- ' ? Promise.resolve(new Response(Uint8Array.from(atob(PACK), c => c.charCodeAt(0)))) : real.call(window, r, o); })();\n')
-os.remove('build/web/index.pck')
-s=s.replace('<script src="index.js"></script>','<script src="pack.js"></script>\n\t\t<script src="index.js"></script>',1)
+# Game data and engine travel gzipped inside scripts: smaller, and safe on hosts that refuse the .pck file type.
+import base64, gzip, os
+def pack(src, dst, name):
+    data=base64.b64encode(gzip.compress(open(src,'rb').read(), 9)).decode()
+    open(dst,'w').write('(window.PACKED = window.PACKED || {})["'+name+'"]="'+data+'";\n'); os.remove(src)
+pack('build/pc.pck','build/web/data-pc.js','index.pck')
+pack('build/phone.pck','build/web/data-phone.js','index.pck')
+pack('build/web/index.wasm','build/web/engine.js','index.wasm')
+open('build/web/unpack.js','w').write("""(() => {
+	const gl = document.createElement('canvas').getContext('webgl2');
+	const pc = gl && gl.getExtension('WEBGL_compressed_texture_s3tc');
+	document.write('<script src="engine.js"><\\/script><script src="data-' + (pc ? 'pc' : 'phone') + '.js"><\\/script>');
+	const real = window.fetch;
+	window.fetch = (r, o) => {
+		const name = String(r && r.url || r).split(/[?#]/)[0].split('/').pop();
+		if (!window.PACKED || !window.PACKED[name]) return real.call(window, r, o);
+		const bytes = Uint8Array.from(atob(window.PACKED[name]), c => c.charCodeAt(0));
+		delete window.PACKED[name];
+		const body = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+		return Promise.resolve(new Response(body, {headers: {'Content-Type': name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'}}));
+	};
+})();
+""")
+s=s.replace('<script src="index.js"></script>','<script src="unpack.js"></script>\n\t\t<script src="index.js"></script>',1)
 open(p,'w').write(s)
 P

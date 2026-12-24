@@ -8,7 +8,7 @@ signal camera_pressed
 signal pause_pressed
 
 const INK := Color("16181d")
-const YELLOW := Color("ffc31f")
+const YELLOW := Color("f2b632")
 
 var steer := 0.0
 var gas := false
@@ -40,11 +40,10 @@ class Pad extends Control:
 	func _draw() -> void:
 		var r := size.x * 0.5
 		var c := size * 0.5
-		var tint := {"gas": Color("2f9e5b"), "brake": Color("d8392f")}.get(kind, INK) as Color
-		draw_circle(c, r, Color(tint, 0.85 if down else 0.55))
-		draw_arc(c, r - 2.0, 0, TAU, 48, Color(1, 1, 1, 0.75), 4.0, true)
-		var w := Color.WHITE
-		var u := r * 0.42
+		draw_circle(c, r, Color(INK, 0.75 if down else 0.42))
+		draw_arc(c, r - 1.5, 0, TAU, 64, Color(1, 1, 1, 0.9 if down else 0.38), 2.0, true)
+		var w := {"gas": Color("8fe0ae"), "brake": Color("ff8f84")}.get(kind, Color(1, 1, 1, 0.92)) as Color
+		var u := r * 0.34
 		match kind:
 			"left", "right":
 				var g := -1.0 if kind == "left" else 1.0
@@ -70,14 +69,14 @@ class RouteStrip extends Control:
 
 	func _draw() -> void:
 		var y := size.y * 0.5
-		draw_line(Vector2(0, y), Vector2(size.x, y), Color(1, 1, 1, 0.45), 6.0, true)
-		draw_line(Vector2(0, y), Vector2(size.x * at, y), YELLOW, 6.0, true)
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(1, 1, 1, 0.35), 3.0, true)
+		draw_line(Vector2(0, y), Vector2(size.x * at, y), YELLOW, 3.0, true)
 		for i in stops.size():
 			var p := Vector2(size.x * stops[i], y)
-			draw_circle(p, 9.0, Color.WHITE if i >= next else YELLOW)
-			draw_circle(p, 5.0, INK)
-		draw_circle(Vector2(size.x * at, y), 12.0, Color("e2342b"))
-		draw_arc(Vector2(size.x * at, y), 12.0, 0, TAU, 24, Color.WHITE, 3.0, true)
+			draw_circle(p, 6.0, Color.WHITE if i >= next else YELLOW)
+			draw_circle(p, 3.5, INK)
+		draw_circle(Vector2(size.x * at, y), 8.0, YELLOW)
+		draw_arc(Vector2(size.x * at, y), 8.0, 0, TAU, 24, INK, 2.0, true)
 
 
 func _ready() -> void:
@@ -108,11 +107,11 @@ func _ready() -> void:
 	_label(row, 20, Color.WHITE).text = "Comfort"
 	_comfort = ProgressBar.new()
 	_comfort.show_percentage = false
-	_comfort.custom_minimum_size = Vector2(150, 16)
+	_comfort.custom_minimum_size = Vector2(150, 6)
 	_comfort.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_comfort_fill = _style(Color("3ecf6e"), 8)
+	_comfort_fill = _style(Color("62bd84"), 3)
 	_comfort.add_theme_stylebox_override("fill", _comfort_fill)
-	_comfort.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.2), 8))
+	_comfort.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.2), 3))
 	row.add_child(_comfort)
 
 	var mid := _card(Vector2(0.5, 0), Vector2(-240, 20), Vector2(480, 0))
@@ -137,10 +136,10 @@ func _ready() -> void:
 	for l: Label in [_speed, _speed_unit, _msg]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		l.add_theme_color_override("font_outline_color", INK)
-		l.add_theme_constant_override("outline_size", 12)
+		l.add_theme_constant_override("outline_size", 6)
 
 	_panel = PanelContainer.new()
-	var st := _style(Color(INK, 0.93), 24)
+	var st := _style(Color(INK, 0.9), 8)
 	st.set_content_margin_all(34)
 	_panel.add_theme_stylebox_override("panel", st)
 	var center := CenterContainer.new()
@@ -205,7 +204,7 @@ func _pad(kind: String, sz: float, anchor: Vector2, offset: Vector2) -> void:
 
 func _card(anchor: Vector2, offset: Vector2, sz: Vector2) -> VBoxContainer:
 	var pc := PanelContainer.new()
-	var st := _style(Color(INK, 0.72), 16)
+	var st := _style(Color(INK, 0.58), 6)
 	st.set_content_margin_all(14)
 	pc.add_theme_stylebox_override("panel", st)
 	_place(pc, anchor, offset, sz)
@@ -271,7 +270,7 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	_target.text = "Owner's target: %d" % Trip.TARGET if t.fares < Trip.TARGET else "Target met. The rest is yours!"
 	_seats.text = "Seats: %d / %d" % [t.aboard.size(), Trip.SEATS]
 	_comfort.value = t.comfort
-	_comfort_fill.bg_color = Color("3ecf6e") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Color("ef4b3f"))
+	_comfort_fill.bg_color = Color("62bd84") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Color("ef4b3f"))
 	var i := mini(t.next_stage, Route.STAGE_S.size() - 1)
 	var off := maxf(0.0, Route.STAGE_S[i] - p.s)
 	var alight := 0
@@ -329,7 +328,7 @@ func panel(title: String, lines: Array, button: String) -> void:
 	b.add_theme_font_size_override("font_size", 32)
 	b.custom_minimum_size = Vector2(0, 84)
 	for state: String in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(state, _style(YELLOW if state != "pressed" else Color("d99f00"), 18))
+		b.add_theme_stylebox_override(state, _style(YELLOW if state != "pressed" else Color("c98f12"), 6))
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, INK)
 	b.pressed.connect(func() -> void: start_pressed.emit())
