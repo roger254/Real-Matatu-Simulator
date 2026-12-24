@@ -1,0 +1,141 @@
+class_name Player
+extends Node3D
+## The matatu you drive. Arcade steering that is forgiving for a 10-year-old thumb.
+
+signal bumped(strength: float, reason: String)
+
+const WHEELBASE := 2.9
+const TOP_SPEED := 27.8      # 100 km/h
+const LENGTH := 4.9
+const WIDTH := 1.9
+const MIN_D := -11.6
+const MAX_D := -1.5          # the median
+
+var route: Route
+var speed := 0.0             # metres per second, negative in reverse
+var yaw := 0.0
+var s := 0.0
+var d := Route.BAY_D
+var steer := 0.0
+var brake_time := 0.0
+var slowing := 0.0           # current braking force, m/s2
+var side_force := 0.0
+var locked := true
+
+# Controls, set each frame by the HUD, the keyboard or the test driver.
+var in_steer := 0.0
+var in_gas := false
+var in_brake := false
+
+var _body: Node3D
+var _wheels: Array[Node3D] = []
+var _roll := 0.0
+var _pitch := 0.0
+var _hop := 0.0
+var _hop_v := 0.0
+var _last_s := 0.0
+
+
+func setup(r: Route, dest: String) -> void:
+	route = r
+	for c in get_children():
+		c.queue_free()
+	_wheels.clear()
+	_body = Vehicles.matatu(Color("e2342b"), Color("ffb703"), "BOSS WA STAGE", dest.to_upper(), false)
+	add_child(_body)
+	for z: float in [-1.5, 1.5]:
+		for sgn: float in [-1.0, 1.0]:
+			var pivot := Node3D.new()
+			pivot.position = Vector3(sgn * 0.78, 0.34, z)
+			pivot.add_child(Vehicles.wheel())
+			add_child(pivot)
+			_wheels.append(pivot)
+	s = Route.STAGE_S[0]
+	_last_s = s
+	d = Route.BAY_D
+	speed = 0.0
+	steer = 0.0
+	yaw = route.yaw_at(s)
+	position = route.point(s, d)
+	rotation.y = yaw
+
+
+func kmh() -> float:
+	return absf(speed) * 3.6
+
+
+func step(dt: float) -> void:
+	var gas := in_gas and not locked
+	var brk := in_brake and not locked
+	brake_time = brake_time + dt if brk else 0.0
+	slowing = 0.0
+	if brk and speed > 0.05:
+		# Braking builds up while held: short presses are gentle, long ones throw passengers forward.
+		slowing = lerpf(3.0, 8.5, clampf(brake_time / 1.3, 0.0, 1.0))
+		speed = maxf(0.0, speed - slowing * dt)
+	elif brk and brake_time > 0.35:
+		speed = maxf(-3.5, speed - 2.5 * dt)
+	elif gas:
+		speed += (4.2 * (1.0 - pow(clampf(speed / TOP_SPEED, 0.0, 1.0), 1.6)) + (3.0 if speed < 0.0 else 0.0)) * dt
+	else:
+		speed = move_toward(speed, 0.0, (0.55 + 0.012 * absf(speed)) * dt)
+	if locked:
+		speed = move_toward(speed, 0.0, 9.0 * dt)
+	if (d < -Route.ROAD_HALF - 0.4) and not Route.near_stage(s, 14.0):
+		speed = move_toward(speed, signf(speed) * minf(absf(speed), 7.0), 7.0 * dt)
+		if absf(speed) > 4.0 and randf() < dt * 5.0:
+			_hop_v += 0.5
+
+	steer = move_toward(steer, in_steer, dt * (3.2 if in_steer != 0.0 else 5.0))
+	var limit := minf(0.55, atan(WHEELBASE * 5.2 / maxf(speed * speed, 1.0)))
+	var yaw_rate := -speed * tan(steer * limit) / WHEELBASE
+	var road_yaw := route.yaw_at(s)
+	if absf(in_steer) < 0.05 and speed > 1.0:
+		# Hands off: ease back in line with the road.
+		yaw = lerp_angle(yaw, road_yaw, clampf(dt * 1.9, 0.0, 1.0))
+	yaw += yaw_rate * dt
+	yaw = road_yaw + clampf(wrapf(yaw - road_yaw, -PI, PI), -0.75, 0.75)
+	side_force = absf(speed * yaw_rate)
+
+	position += Route.forward(yaw) * speed * dt
+	_last_s = s
+	var sd := route.locate(position, s)
+	s = clampf(sd.x, 12.0, Route.LENGTH)
+	d = sd.y
+	if d > MAX_D or d < MIN_D:
+		var hit := absf(speed) * absf(sin(wrapf(yaw - road_yaw, -PI, PI)))
+		d = clampf(d, MIN_D, MAX_D)
+		yaw = lerp_angle(yaw, road_yaw, 0.35)
+		if hit > 1.0:
+			speed *= 0.8
+			bumped.emit(hit, "Careful, the kerb!")
+	for b in Route.BUMPS:
+		if (_last_s - b) * (s - b) < 0.0:
+			_hop_v += clampf(absf(speed) * 0.22, 0.3, 3.2)
+			if kmh() > 32.0:
+				bumped.emit(kmh() / 12.0, "Slow down for bumps!")
+	position = route.point(s, d)
+	rotation.y = yaw
+	_animate(dt, yaw_rate)
+
+
+func _animate(dt: float, yaw_rate: float) -> void:
+	_hop_v -= (_hop * 120.0 + _hop_v * 7.0) * dt
+	_hop = clampf(_hop + _hop_v * dt, -0.12, 0.3)
+	var idle := sin(Time.get_ticks_msec() * 0.03) * 0.004
+	_roll = lerpf(_roll, clampf(speed * yaw_rate * -0.011, -0.07, 0.07), clampf(dt * 6.0, 0, 1))
+	var accel := -slowing if slowing > 0.0 else (2.2 if in_gas and speed < 20.0 else 0.0)
+	_pitch = lerpf(_pitch, accel * 0.006, clampf(dt * 5.0, 0, 1))
+	_body.position.y = _hop + idle
+	_body.rotation = Vector3(_pitch, 0, _roll)
+	for i in _wheels.size():
+		if i < 2:
+			_wheels[i].rotation.y = -steer * 0.42
+		_wheels[i].get_child(0).rotation.x -= speed * dt / 0.34
+
+
+## Pushes the matatu to a new place on the road after touching another vehicle.
+func shove(new_s: float, new_d: float) -> void:
+	s = clampf(new_s, 12.0, Route.LENGTH)
+	d = clampf(new_d, MIN_D, MAX_D)
+	position = route.point(s, d)

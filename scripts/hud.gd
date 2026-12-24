@@ -1,0 +1,336 @@
+class_name Hud
+extends CanvasLayer
+## On-screen controls, money and trip information, and the start and result screens.
+
+signal start_pressed
+signal horn_pressed
+signal camera_pressed
+signal pause_pressed
+
+const INK := Color("16181d")
+const YELLOW := Color("ffc31f")
+
+var steer := 0.0
+var gas := false
+var brake := false
+
+var _root: Control
+var _game: Control
+var _pads := {}
+var _touch := {}
+var _money: Label
+var _seats: Label
+var _next: Label
+var _speed: Label
+var _speed_unit: Label
+var _comfort: ProgressBar
+var _comfort_fill: StyleBoxFlat
+var _target: Label
+var _msg: Label
+var _msg_time := 0.0
+var _strip: RouteStrip
+var _panel: PanelContainer
+var _panel_box: VBoxContainer
+
+
+class Pad extends Control:
+	var kind := ""
+	var down := false
+
+	func _draw() -> void:
+		var r := size.x * 0.5
+		var c := size * 0.5
+		var tint := {"gas": Color("2f9e5b"), "brake": Color("d8392f")}.get(kind, INK) as Color
+		draw_circle(c, r, Color(tint, 0.85 if down else 0.55))
+		draw_arc(c, r - 2.0, 0, TAU, 48, Color(1, 1, 1, 0.75), 4.0, true)
+		var w := Color.WHITE
+		var u := r * 0.42
+		match kind:
+			"left", "right":
+				var g := -1.0 if kind == "left" else 1.0
+				draw_colored_polygon(PackedVector2Array([c + Vector2(g * u * 1.2, 0), c + Vector2(-g * u * 0.6, -u * 1.1), c + Vector2(-g * u * 0.6, u * 1.1)]), w)
+			"gas":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -u * 1.2), c + Vector2(u * 1.1, u * 0.6), c + Vector2(-u * 1.1, u * 0.6)]), w)
+			"brake":
+				draw_rect(Rect2(c - Vector2(u, u) * 0.85, Vector2(u, u) * 1.7), w)
+			"horn":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-u, -u * 0.35), c + Vector2(u * 0.3, -u * 0.35), c + Vector2(u * 1.1, -u), c + Vector2(u * 1.1, u), c + Vector2(u * 0.3, u * 0.35), c + Vector2(-u, u * 0.35)]), w)
+			"camera":
+				draw_rect(Rect2(c - Vector2(u * 1.1, u * 0.65), Vector2(u * 2.2, u * 1.5)), w)
+				draw_circle(c + Vector2(0, u * 0.1), u * 0.5, INK)
+			"pause":
+				for g: float in [-1.0, 1.0]:
+					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 0.9), Vector2(u * 0.5, u * 1.8)), w)
+
+
+class RouteStrip extends Control:
+	var at := 0.0
+	var next := 1
+	var stops := []
+
+	func _draw() -> void:
+		var y := size.y * 0.5
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(1, 1, 1, 0.45), 6.0, true)
+		draw_line(Vector2(0, y), Vector2(size.x * at, y), YELLOW, 6.0, true)
+		for i in stops.size():
+			var p := Vector2(size.x * stops[i], y)
+			draw_circle(p, 9.0, Color.WHITE if i >= next else YELLOW)
+			draw_circle(p, 5.0, INK)
+		draw_circle(Vector2(size.x * at, y), 12.0, Color("e2342b"))
+		draw_arc(Vector2(size.x * at, y), 12.0, 0, TAU, 24, Color.WHITE, 3.0, true)
+
+
+func _ready() -> void:
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+	_game = Control.new()
+	_game.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_game.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_game)
+
+	_pad("left", 150, Vector2(0, 1), Vector2(36, -186))
+	_pad("right", 150, Vector2(0, 1), Vector2(212, -186))
+	_pad("gas", 168, Vector2(1, 1), Vector2(-204, -204))
+	_pad("brake", 140, Vector2(1, 1), Vector2(-372, -176))
+	_pad("horn", 96, Vector2(1, 1), Vector2(-132, -322))
+	_pad("camera", 76, Vector2(1, 0), Vector2(-190, 24))
+	_pad("pause", 76, Vector2(1, 0), Vector2(-100, 24))
+
+	var left := _card(Vector2(0, 0), Vector2(24, 20), Vector2(292, 0))
+	_money = _label(left, 34, YELLOW)
+	_target = _label(left, 20, Color.WHITE)
+	_seats = _label(left, 20, Color.WHITE)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	left.add_child(row)
+	_label(row, 20, Color.WHITE).text = "Comfort"
+	_comfort = ProgressBar.new()
+	_comfort.show_percentage = false
+	_comfort.custom_minimum_size = Vector2(150, 16)
+	_comfort.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_comfort_fill = _style(Color("3ecf6e"), 8)
+	_comfort.add_theme_stylebox_override("fill", _comfort_fill)
+	_comfort.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.2), 8))
+	row.add_child(_comfort)
+
+	var mid := _card(Vector2(0.5, 0), Vector2(-240, 20), Vector2(480, 0))
+	_next = _label(mid, 26, Color.WHITE)
+	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_strip = RouteStrip.new()
+	_strip.custom_minimum_size = Vector2(440, 30)
+	for x in Route.STAGE_S:
+		_strip.stops.append(_frac(x))
+	mid.add_child(_strip)
+
+	_speed = Label.new()
+	_place(_speed, Vector2(0.5, 1), Vector2(-100, -112), Vector2(200, 66))
+	_speed.add_theme_font_size_override("font_size", 58)
+	_speed_unit = Label.new()
+	_place(_speed_unit, Vector2(0.5, 1), Vector2(-100, -46), Vector2(200, 28))
+	_speed_unit.add_theme_font_size_override("font_size", 20)
+	_speed_unit.text = "km/h"
+	_msg = Label.new()
+	_place(_msg, Vector2(0.5, 0), Vector2(-400, 136), Vector2(800, 50))
+	_msg.add_theme_font_size_override("font_size", 34)
+	for l: Label in [_speed, _speed_unit, _msg]:
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_theme_color_override("font_outline_color", INK)
+		l.add_theme_constant_override("outline_size", 12)
+
+	_panel = PanelContainer.new()
+	var st := _style(Color(INK, 0.93), 24)
+	st.set_content_margin_all(34)
+	_panel.add_theme_stylebox_override("panel", st)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(center)
+	center.add_child(_panel)
+	_panel_box = VBoxContainer.new()
+	_panel_box.custom_minimum_size = Vector2(620, 0)
+	_panel_box.add_theme_constant_override("separation", 10)
+	_panel.add_child(_panel_box)
+
+
+## Keeps buttons clear of camera notches and rounded corners.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_SIZE_CHANGED or what == NOTIFICATION_READY:
+		_fit_safe_area.call_deferred()
+
+
+func _fit_safe_area() -> void:
+	if not OS.has_feature("mobile") or _game == null:
+		return
+	var win := Vector2(DisplayServer.window_get_size())
+	var safe := Rect2(DisplayServer.get_display_safe_area())
+	if win.x <= 0.0 or safe.size.x <= 0.0:
+		return
+	var k := _root.size.x / win.x
+	_game.offset_left = maxf(0.0, safe.position.x) * k
+	_game.offset_right = -maxf(0.0, win.x - safe.end.x) * k
+
+
+func _frac(s: float) -> float:
+	return clampf((s - Route.STAGE_S[0]) / (Route.STAGE_S[-1] - Route.STAGE_S[0]), 0.0, 1.0)
+
+
+func _style(col: Color, radius: int) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = col
+	b.set_corner_radius_all(radius)
+	return b
+
+
+func _place(c: Control, anchor: Vector2, offset: Vector2, sz: Vector2) -> void:
+	c.anchor_left = anchor.x
+	c.anchor_right = anchor.x
+	c.anchor_top = anchor.y
+	c.anchor_bottom = anchor.y
+	c.offset_left = offset.x
+	c.offset_top = offset.y
+	c.offset_right = offset.x + sz.x
+	c.offset_bottom = offset.y + sz.y
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_game.add_child(c)
+
+
+func _pad(kind: String, sz: float, anchor: Vector2, offset: Vector2) -> void:
+	var p := Pad.new()
+	p.kind = kind
+	_place(p, anchor, offset, Vector2(sz, sz))
+	_pads[kind] = p
+
+
+func _card(anchor: Vector2, offset: Vector2, sz: Vector2) -> VBoxContainer:
+	var pc := PanelContainer.new()
+	var st := _style(Color(INK, 0.72), 16)
+	st.set_content_margin_all(14)
+	pc.add_theme_stylebox_override("panel", st)
+	_place(pc, anchor, offset, sz)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	pc.add_child(v)
+	return v
+
+
+func _label(parent: Node, size: int, col: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	parent.add_child(l)
+	return l
+
+
+func _input(e: InputEvent) -> void:
+	if not _game.visible:
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_touch[e.index] = e.position
+			var hit := _pad_at(e.position)
+			if hit == "horn":
+				horn_pressed.emit()
+			elif hit == "camera":
+				camera_pressed.emit()
+			elif hit == "pause":
+				pause_pressed.emit()
+		else:
+			_touch.erase(e.index)
+	elif e is InputEventScreenDrag:
+		_touch[e.index] = e.position
+
+
+func _pad_at(p: Vector2) -> String:
+	for id: String in _pads:
+		var r: Rect2 = _pads[id].get_global_rect()
+		# Thumbs drift, so each button also catches touches a little outside its edge.
+		if p.distance_to(r.get_center()) < r.size.x * 0.5 + 14.0:
+			return id
+	return ""
+
+
+func read_controls() -> void:
+	var held := {}
+	for i in _touch:
+		held[_pad_at(_touch[i])] = true
+	for id: String in _pads:
+		var now := held.has(id)
+		if _pads[id].down != now:
+			_pads[id].down = now
+			_pads[id].queue_redraw()
+	steer = (1.0 if held.has("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) else 0.0) \
+		- (1.0 if held.has("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT) else 0.0)
+	gas = held.has("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
+	brake = held.has("brake") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
+
+
+func refresh(dt: float, t: Trip, p: Player) -> void:
+	_money.text = "KSh %d" % (t.fares + t.tips - t.fines)
+	_target.text = "Owner's target: %d" % Trip.TARGET if t.fares < Trip.TARGET else "Target met. The rest is yours!"
+	_seats.text = "Seats: %d / %d" % [t.aboard.size(), Trip.SEATS]
+	_comfort.value = t.comfort
+	_comfort_fill.bg_color = Color("3ecf6e") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Color("ef4b3f"))
+	var i := mini(t.next_stage, Route.STAGE_S.size() - 1)
+	var off := maxf(0.0, Route.STAGE_S[i] - p.s)
+	var alight := 0
+	for a in t.aboard:
+		if a.dest == i:
+			alight += 1
+	if t.at_stage >= 0:
+		_next.text = t.route.stage_name(t.at_stage) + (": stop here" if p.kmh() >= 1.5 else ": loading")
+	else:
+		_next.text = "%s  %d m" % [t.route.stage_name(i), int(off / 10.0) * 10] + ("  (%d to drop)" % alight if alight > 0 else "")
+	_speed.text = str(int(p.kmh()))
+	_speed.add_theme_color_override("font_color", Color("ff6a5e") if p.kmh() > 81.0 else Color.WHITE)
+	_strip.at = _frac(p.s)
+	_strip.next = t.next_stage
+	_strip.queue_redraw()
+	_msg_time -= dt
+	_msg.modulate.a = clampf(_msg_time * 2.0, 0.0, 1.0)
+
+
+func say(text: String, good: bool) -> void:
+	_msg.text = text
+	_msg.add_theme_color_override("font_color", Color("9df5b5") if good else Color("ffb3a8"))
+	_msg_time = 2.2
+
+
+func show_game(on: bool) -> void:
+	_game.visible = on
+	_panel.visible = not on
+	_touch.clear()
+
+
+func panel(title: String, lines: Array, button: String) -> void:
+	show_game(false)
+	for c in _panel_box.get_children():
+		_panel_box.remove_child(c)
+		c.queue_free()
+	var h := _label(_panel_box, 46, YELLOW)
+	h.text = title
+	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for line: Variant in lines:
+		if line is Array:
+			var row := HBoxContainer.new()
+			_panel_box.add_child(row)
+			var big: bool = line.size() > 2
+			var a := _label(row, 32 if big else 25, YELLOW if big else Color("d9dce2"))
+			a.text = line[0]
+			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_label(row, 32 if big else 25, YELLOW if big else Color.WHITE).text = line[1]
+		else:
+			var l := _label(_panel_box, 25, Color("d9dce2"))
+			l.text = line
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var b := Button.new()
+	b.text = button
+	b.add_theme_font_size_override("font_size", 32)
+	b.custom_minimum_size = Vector2(0, 84)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		b.add_theme_stylebox_override(state, _style(YELLOW if state != "pressed" else Color("d99f00"), 18))
+	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(c, INK)
+	b.pressed.connect(func() -> void: start_pressed.emit())
+	_panel_box.add_child(b)

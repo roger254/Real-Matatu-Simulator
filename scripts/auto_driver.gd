@@ -1,0 +1,98 @@
+class_name AutoDriver
+extends Node
+## Plays whole trips without a person, to test the rules. Never runs in the normal game.
+## --style=rude speeds, brakes late and skips one stage.
+
+var main: Node
+var rude := false
+var log_every := 0.0
+var trips := 0
+var want_trips := 2
+var crashes := 0
+var shots := ""
+var _shot_at: Array[float] = [2.0, 9.0, 24.0, 45.0, 80.0, 120.0, 165.0]
+
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a == "--style=rude":
+			rude = true
+		if a.begins_with("--trips="):
+			want_trips = int(a.get_slice("=", 1))
+		if a.begins_with("--shots="):
+			shots = a.get_slice("=", 1)
+			RenderingServer.render_loop_enabled = false
+	main.traffic.crashed.connect(func(_p: float) -> void: crashes += 1)
+	main._on_start()
+
+
+func drive() -> void:
+	var p: Player = main.player
+	var t: Trip = main.trip
+	var goal := t.next_stage
+	if rude and goal == 2:
+		goal = 3
+	var stop_s := Route.STAGE_S[mini(goal, 4)]
+	var busy := false
+	if t.at_stage >= 0 and p.kmh() < 1.5:
+		var drop := t.aboard.any(func(a: Dictionary) -> bool: return a.dest <= t.at_stage)
+		busy = t.at_stage == 4 or drop or (not t.waiting[t.at_stage].is_empty() and t.aboard.size() < Trip.SEATS) or t.next_stage <= t.at_stage
+	var dist := stop_s - p.s
+	var lane := Route.LANE_OUTER
+	for c in main.traffic.cars:
+		if c.dir == 1 and c.d < -4.0 and c.s > p.s - 6.0 and c.s - p.s < 32.0 and c.v < p.speed + 3.0 and dist > 130.0:
+			lane = Route.LANE_INNER
+	if dist < 62.0:
+		lane = Route.BAY_D
+	var top := 26.5 if rude else 17.0
+	if not rude:
+		for b in Route.BUMPS:
+			if b > p.s and b - p.s < 45.0:
+				top = 7.5
+	top = minf(top, sqrt(maxf(0.0, 2.0 * (6.5 if rude else 2.4) * (dist - 1.0))))
+	for c in main.traffic.cars:
+		if c.dir == 1 and absf(c.d - p.d) < 1.9:
+			var gap: float = c.s - p.s - (c.length + Player.LENGTH) * 0.5
+			if gap > 0.0 and gap < (12.0 if rude else 40.0):
+				top = minf(top, maxf(0.0, c.v + (gap - 6.0) * 0.5))
+	if busy:
+		top = 0.0
+	var aim := clampf((lane - p.d) * 0.09, -0.3, 0.3) - wrapf(main.route.yaw_at(p.s) - p.yaw, -PI, PI)
+	p.in_steer = clampf(aim * 4.0, -1.0, 1.0)
+	p.in_brake = p.speed > top + 0.6 or (top == 0.0 and p.speed > 0.05)
+	p.in_gas = not p.in_brake and p.speed < top
+	log_every -= main.get_physics_process_delta_time()
+	if log_every <= 0.0:
+		log_every = 20.0
+		print("t=%d s=%d d=%.1f kmh=%d aboard=%d fares=%d comfort=%d next=%d" % [t.time, p.s, p.d, p.kmh(), t.aboard.size(), t.fares, t.comfort, t.next_stage])
+	if t.time > 900.0:
+		print("FAIL: trip took too long")
+		get_tree().quit(1)
+
+
+## Drawing is off between pictures, so a picture run is fast without a graphics card.
+func _snap(id: String) -> void:
+	RenderingServer.force_draw(false)
+	get_viewport().get_texture().get_image().save_jpg("%s/%s.jpg" % [shots, id], 0.9)
+
+
+func _process(_dt: float) -> void:
+	if shots != "" and main.state == 1 and not _shot_at.is_empty() and main.trip.time >= _shot_at[0]:
+		main.cam_mode = 1 if _shot_at.size() == 4 else (2 if _shot_at.size() == 2 else 0)
+		main._camera(0.0)
+		main.cam.force_update_transform()
+		main.player.force_update_transform()
+		_snap("trip%d_%03d" % [trips + 1, _shot_at.pop_front()])
+		main.cam_mode = 0
+	if main.state == 3:
+		var t: Trip = main.trip
+		print("DONE trip %d: carried=%d fares=%d tips=%d fines=%d comfort=%d time=%d crashes=%d savings=%d" % [trips + 1, t.carried, t.fares, t.tips, t.fines, t.comfort, t.time, crashes, main.save.money])
+		if shots != "":
+			_snap("result%d" % (trips + 1))
+			_shot_at = [2.0, 60.0, 100.0, 140.0]
+		trips += 1
+		crashes = 0
+		if trips >= want_trips:
+			get_tree().quit(0)
+		else:
+			main._on_start()
