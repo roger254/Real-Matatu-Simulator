@@ -1,6 +1,7 @@
 #!/bin/bash
-# Builds build/web and a test-signed build/matatu-<version>.apk.
+# Builds build/web and a test-signed build/matatu-<version>-tester.apk.
 # Needs Godot 4.8 with export templates, zipalign, apksigner, and ANDROID SDK/Java paths set in Godot's editor settings.
+# Both are for trying the game out, so they have the tester menu. tools/build_android.sh makes the public files.
 # KEYSTORE is a throwaway test key. A Google Play release needs its own private key.
 set -e
 cd "$(dirname "$0")/.."
@@ -8,7 +9,8 @@ cd "$(dirname "$0")/.."
 V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 rm -rf build/web; mkdir -p build/web; touch build/.gdignore
 # Computers and phones read different texture formats, so the page downloads only the set it needs.
-trap 'git checkout -q export_presets.cfg' EXIT
+cp export_presets.cfg build/presets.keep; trap 'mv build/presets.keep export_presets.cfg' EXIT
+sed -i 's#,scripts/tester/\*##' export_presets.cfg
 sed -i 's/for_desktop=true/for_desktop=false/;s/for_mobile=false/for_mobile=true/' export_presets.cfg
 godot --headless --export-pack Web build/phone.pck
 sed -i 's/for_desktop=false/for_desktop=true/;s/for_mobile=true/for_mobile=false/' export_presets.cfg
@@ -17,7 +19,7 @@ mv build/web/index.pck build/pc.pck
 rm -f build/web/*.import
 godot --headless --export-release Android build/unsigned.apk
 zipalign -f -p 4 build/unsigned.apk build/aligned.apk
-apksigner sign --ks "$KEYSTORE" --ks-pass pass:matatutest --out "build/matatu-$V.apk" build/aligned.apk
+apksigner sign --ks "$KEYSTORE" --ks-pass pass:matatutest --out "build/matatu-$V-tester.apk" build/aligned.apk
 rm -f build/unsigned.apk build/aligned.apk build/*.idsig
 python3 - <<'P'
 p='build/web/index.html'; s=open(p).read()
