@@ -61,6 +61,7 @@ func _shape(r: Route, what: String) -> void:
 
 
 func _play() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://route_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()

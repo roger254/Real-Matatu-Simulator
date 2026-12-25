@@ -18,6 +18,7 @@ func frames(n: int) -> void:
 
 func _initialize() -> void:
 	var part: String = OS.get_cmdline_user_args()[0]
+	PoliceStop.always = 0
 	Career.test_path = "user://play_%s.json" % part
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
@@ -118,6 +119,7 @@ func ids() -> Array:
 
 
 func _offences() -> void:
+	PoliceStop.always = -1
 	main.career.licensed = true
 	main.career_ui.work_pressed.emit("drive")
 	await frames(30)
@@ -149,6 +151,7 @@ func _offences() -> void:
 	for i in 20:
 		main.trip.aboard.append({"dest": 4, "late": false})
 	main.rules._police_done = false
+	main.police.begin(true)
 	put(1320.0, -6.2, 97.0)
 	await frames(30)
 	print("     ", ids(), " fines ", main.rules.fines())

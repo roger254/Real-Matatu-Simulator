@@ -28,6 +28,7 @@ func frames(n: int) -> void:
 
 
 func _run() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://touch_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	var main: Node = load("res://main.tscn").instantiate()

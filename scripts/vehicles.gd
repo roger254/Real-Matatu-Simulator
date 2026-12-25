@@ -8,12 +8,12 @@ const PEOPLE: Array[String] = ["p0", "p1", "p2", "p3", "p4", "p5", "p7", "p8", "
 const ACTS := {
 	"idle": [0, 32, 0.12], "phone": [33, 32, 0.11], "talk": [66, 32, 0.2], "sell": [99, 24, 0.28],
 	"hail": [124, 16, 0.75], "walk": [141, 24, 0.9], "run": [166, 16, 1.6], "ride": [183, 1, 0.0], "sit": [185, 1, 0.0],
-	"chat": [187, 32, 0.13],
+	"chat": [187, 32, 0.13], "flag": [220, 16, 0.8], "go": [237, 16, 0.9], "look": [254, 32, 0.22], "write": [287, 24, 0.35], "brace": [312, 24, 1.1], "hold": [337, 1, 0.0],
 }
 ## Where each joint is in every act. An Image and not a texture: phones and browsers cannot read a texture back exactly.
 const MOVES: Image = preload("res://assets/models/people_moves.res")
 ## Rows for one person and joints in the picture of moves, as in shaders/people.gdshader.
-const ROWS := 220
+const ROWS := 341
 const JOINTS := 20
 ## Metres each person covers in one round of walking; running takes a fifth more.
 const STRIDES := {"p0": 1.9, "p1": 1.83, "p2": 0.97, "p3": 1.69, "p4": 1.78, "p5": 1.15, "p6": 1.89, "p7": 1.08, "p8": 1.88, "p9": 1.84, "p10": 1.25}

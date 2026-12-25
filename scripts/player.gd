@@ -12,6 +12,11 @@ const MAX_D := -1.5          # the median
 const DIRT_GRIP := 0.72
 const DIRT_BRAKE := 0.75
 const DIRT_SPEED := 15.0
+# For each person too many.
+const LOAD_BRAKE := 0.055
+const LOAD_ACCEL := 0.04
+const LOAD_GRIP := 0.045
+const LOAD_SWAY := 0.007
 
 # The car being driven. use_car() fills these from CarData.
 var car_id := CarData.FIRST
@@ -51,6 +56,8 @@ var _pitch := 0.0
 var _hop := 0.0
 var _hop_v := 0.0
 var _last_s := 0.0
+var load := 0                # people too many, set by main: slower to stop, to turn and to pull away
+var _sway := 0.0
 var wet := false             # set by the weather
 var _dust: CPUParticles3D
 
@@ -110,6 +117,9 @@ func kmh() -> float:
 
 
 func step(dt: float) -> void:
+	var brake := self.brake * (1.0 - LOAD_BRAKE * load)
+	var accel := self.accel * (1.0 - LOAD_ACCEL * load)
+	var grip := self.grip * (1.0 - LOAD_GRIP * load)
 	var gas := in_gas and not locked
 	var brk := in_brake and not locked
 	brake_time = brake_time + dt if brk else 0.0
@@ -148,6 +158,10 @@ func step(dt: float) -> void:
 	if absf(in_steer) < 0.05 and speed > 1.0:
 		# Hands off: ease back in line with the road.
 		yaw = lerp_angle(yaw, road_yaw, clampf(dt * 1.9, 0.0, 1.0))
+	if load > 0:
+		# A full matatu leans and wanders, more with every person and with speed.
+		_sway += dt * 1.5
+		yaw_rate += sin(_sway) * LOAD_SWAY * load * clampf((speed - 9.0) / 10.0, 0.0, 1.3)
 	yaw += yaw_rate * dt
 	yaw = road_yaw + clampf(wrapf(yaw - road_yaw, -PI, PI), -0.75, 0.75)
 	side_force = absf(speed * yaw_rate)
@@ -236,7 +250,7 @@ func _animate(dt: float, yaw_rate: float) -> void:
 	_hop_v -= (_hop * 120.0 + _hop_v * 7.0) * dt
 	_hop = clampf(_hop + _hop_v * dt, -0.12, 0.3)
 	var idle := sin(Time.get_ticks_msec() * 0.03) * 0.004
-	_roll = lerpf(_roll, clampf(speed * yaw_rate * -0.011, -0.07, 0.07), clampf(dt * 6.0, 0, 1))
+	_roll = lerpf(_roll, clampf(speed * yaw_rate * -0.011 * (1.0 + 0.3 * load), -0.07 - 0.008 * load, 0.07 + 0.008 * load), clampf(dt * 6.0, 0, 1))
 	var push := -slowing if slowing > 0.0 else (2.2 if in_gas and speed < 20.0 else 0.0)
 	_pitch = lerpf(_pitch, push * 0.006, clampf(dt * 5.0, 0, 1))
 	_body.position.y = _hop + idle

@@ -2,7 +2,8 @@ class_name Violations
 extends Node3D
 ## Traffic offences on one trip: who breaks which rule, who sees it, and what it costs.
 ## Fines are a tenth of the published Kenyan schedule (Traffic (Minor Offences) Rules, 2016), to fit the game's prices.
-## Overloading, "over 20" and all demerit points are game values: the sources we could read give no figures for them.
+## Overloading: the Traffic Act (section 100) allows up to KSh 20,000 and 5,000 for each person too many. The game takes a flat 150 each, so that the risk can be worth it.
+## Insurance, tyres, lights, "over 20" and all demerit points are game values.
 
 signal message(text: String, good: bool)
 signal sound(name: String)
@@ -17,7 +18,13 @@ const RULES := {
 	"stage": ["Picking up away from a stage", 300, 1],
 	"pavement": ["Driving on the pavement", 500, 3],
 	"obstruct": ["Blocking the road", 1000, 1],
-	"overload": ["Carrying more than your seats", 300, 2],
+	"overload": ["Carrying more than your seats", 150, 2],
+	"insurance": ["Insurance out of date", 1000, 0],
+	"tyres": ["Worn tyres", 500, 0],
+	"lights": ["A broken light", 200, 0],
+	"belts": ["Seat belts not working", 100, 0],
+	"body": ["Not fit for the road", 1000, 0],
+	"ran": ["Not stopping for the police", 500, 3],
 }
 
 var route: Route
@@ -28,6 +35,8 @@ var _last_s := 0.0
 var _pavement := 0.0
 var _parked := 0.0
 var _police_done := false
+var guided := false          # the police have the car at the side
+var stops := false           # PoliceStop does the check by the road, so it is not done here
 var _cameras := {}
 var _last_limit := 0.0
 
@@ -51,7 +60,8 @@ func step(dt: float, p: Player, trip: Trip) -> void:
 		if _last_s < line and p.s >= line and p.speed > 1.0 and signs.lights_state(i) == "red":
 			_offence("red")
 	_speed_cameras(p, limit)
-	_police(p, trip)
+	if not stops:
+		_police(p, trip)
 	_edges(dt, p)
 	_blocking(dt, p, trip)
 	_last_s = p.s
@@ -108,7 +118,7 @@ func _police(p: Player, trip: Trip) -> void:
 
 
 func _edges(dt: float, p: Player) -> void:
-	var off := p.d < -Route.ROAD_HALF - 1.6 and not Route.on_back(p.s) and not Route.near_stage(p.s, 22.0)
+	var off := p.d < -Route.ROAD_HALF - 1.6 and not Route.on_back(p.s) and not Route.near_stage(p.s, 22.0) and not guided
 	_pavement = _pavement + dt if off and p.speed > 3.0 else 0.0
 	if _pavement > 1.5:
 		_pavement = -12.0
@@ -134,10 +144,16 @@ func picked_up_outside() -> void:
 		_offence("stage")
 
 
+## Writes an offence down without a word: the police stop shows it in its own way.
+func book(id: String, times := 1) -> int:
+	var rule: Array = RULES[id]
+	caught.append({"id": id, "label": rule[0], "fine": rule[1] * times, "points": rule[2]})
+	return rule[1] * times
+
+
 func _offence(id: String, detail := "", times := 1) -> void:
 	var rule: Array = RULES[id]
-	var fine: int = rule[1] * times
-	caught.append({"id": id, "label": rule[0], "fine": fine, "points": rule[2]})
+	var fine := book(id, times)
 	sound.emit("whistle")
 	message.emit("%s%s. Fine KSh %d" % [rule[0], " (%s)" % detail if detail != "" else "", fine], false)
 

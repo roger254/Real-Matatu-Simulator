@@ -34,6 +34,7 @@ static func put(main: Node) -> void:
 		for k: String in x.kept():
 			own[k] = x.get(k)
 		return own)
+	data["load"] = [t.standing, t.standing_fares, t.strain, t.scares]
 	if t.rules:
 		data["rules"] = [t.rules.caught.duplicate(true), t.rules._police_done, t.rules._cameras.duplicate()]
 	# In the form that FileAccess.get_var() reads: the length first.
@@ -152,6 +153,11 @@ static func restore(main: Node, data: Dictionary) -> void:
 		t.rules._police_done = data.rules[1]
 		t.rules._cameras = data.rules[2]
 		t.streak._fines = t.rules.caught.size()
+	if data.has("load"):
+		t.standing = data.load[0]
+		t.standing_fares = data.load[1]
+		t.strain = data.load[2]
+		t.scares = data.load[3]
 	main.weather.damage = data.damage
 	if data.bent:
 		main.weather.bend()

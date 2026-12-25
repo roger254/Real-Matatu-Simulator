@@ -29,6 +29,26 @@ static func all() -> Array[Dictionary]:
 		at(m, Route.STAGE_S[1] + 22.0, 6.0)
 		m._take_back_road(1, "Juja Road")}))
 	out.append(scene("Road", "Police check, too fast", "Speeding towards the police on the highway. Brake, or pay.", {"kind": "drive", "after": func(m: Node) -> void: at(m, Route.POLICE_S - 160.0, 26.0)}))
+	out.append(scene("Police", "Stopped, all in order", "Your own matatu, checked from the windscreen to the tail lamps. Nothing to pay.", {"point": "owner", "kind": "drive", "rain": 0, "after": func(m: Node) -> void: police(m, 12)}))
+	out.append(scene("Police", "Stopped, everything wrong", "Old insurance, a broken light, worn tyres, broken belts and two standing.", {"point": "owner", "kind": "drive", "rain": 0, "before": func(c: Career) -> void:
+		c.cars[0].wear = 80.0
+		c.roadworthy.seen = 3
+		c.roadworthy._cars[c.cars[0].uid] = {"cover": 0, "tyres": 92.0, "light": true, "belts": 2}, "after": func(m: Node) -> void: police(m, 16)}))
+	out.append(scene("Police", "Hired driver with six standing", "In the owner's matatu they only count heads and read your speed.", {"kind": "drive", "rain": 0, "after": func(m: Node) -> void: police(m, 20)}))
+	out.append(scene("Police", "Ready for a police check?", "The list on the Work page, with things to put right.", {"point": "owner", "before": func(c: Career) -> void:
+		c.roadworthy._cars[c.cars[0].uid] = {"cover": 2, "tyres": 85.0, "light": true, "belts": 1}, "after": func(m: Node) -> void: turn_to(m, "work", "Ready for a police check")}))
+	out.append(scene("Police", "As the conductor", "Let people stand, tell Otis to hurry, and see who pays.", {"point": "conductor", "kind": "conduct", "after": func(m: Node) -> void:
+		PoliceStop.always = 1
+		m.conductor._stand.pressed.emit()
+		m.conductor._hurry.pressed.emit()}))
+	out.append(scene("Road", "Six standing", "Slow to stop, wanders at speed. Brake hard or bend sharply for a close call.", {"kind": "drive", "rain": 0, "after": func(m: Node) -> void:
+		PoliceStop.always = 0
+		at(m, Route.STAGE_S[2] + 60.0, 12.0)
+		fill(m, 20)}))
+	out.append(scene("Road", "A close call", "The matatu sways, people hold on tight and the meter falls.", {"kind": "drive", "rain": 0, "after": func(m: Node) -> void:
+		at(m, Route.STAGE_S[1] + 120.0, 14.0)
+		fill(m, 17)
+		m.scare.happen()}))
 	out.append(scene("Road", "Light about to turn red", "A pedestrian crossing in the city centre.", {"kind": "drive", "after": func(m: Node) -> void:
 		at(m, Route.LIGHTS[0] - 70.0, 11.0)
 		m.world.signs.time = RoadSigns.GREEN - 2.0}))
@@ -270,6 +290,7 @@ static func at(m: Node, s: float, speed := 0.0, d := INF) -> void:
 	p.speed = speed
 	p.locked = false
 	t.next_stage = next
+	t.at_stage = -1
 	t.streak.moved()
 	if not t.due.is_empty():
 		var from := Route.STAGE_S[next - 1]
@@ -290,6 +311,23 @@ static func at(m: Node, s: float, speed := 0.0, d := INF) -> void:
 	m._fill_road()
 	m._cam_yaw = p.yaw
 	m._camera(1.0)
+
+
+## This many people on board; those without a seat stand.
+static func fill(m: Node, people: int) -> void:
+	var t: Trip = m.trip
+	t.aboard.clear()
+	for i in people:
+		var who := Vehicles.person(t.rng)
+		t.aboard.append({"dest": t.last_stage, "late": false, "paid": 60, "seat": i + 1, "look": who.mesh, "size": who.scale.x, "standing": i >= t.seats})
+		who.free()
+
+
+## Coming up to the police, who will want to see you.
+static func police(m: Node, people: int) -> void:
+	PoliceStop.always = 1
+	at(m, Route.POLICE_S - 150.0, 13.0)
+	fill(m, people)
 
 
 ## Parked at a stage where everyone for this route has got in.

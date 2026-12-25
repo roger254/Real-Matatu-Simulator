@@ -10,6 +10,7 @@ func ok(what: bool, words: String) -> void:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://yard_test.json"
 	_yard()
 	_parts()

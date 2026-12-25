@@ -40,6 +40,7 @@ func words(n: Node) -> String:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://start_test.json"
 	fresh()
 	Weather.force = 0

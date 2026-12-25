@@ -19,6 +19,9 @@ const FUEL := 300
 const SACCO_FEE := 150
 const REPAIR_PER_POINT := 50
 const DAMAGE_SHARE := 15
+# For each passenger too many who rides the whole way: more fuel, as a share, and more wear, in percent.
+const HEAVY_FUEL := 0.05
+const HEAVY_WEAR := 0.7
 const HOLD_LIMIT := 6
 const MAX_LEVEL := 3
 
@@ -82,6 +85,7 @@ var logbook := Logbook.new()       # the life of each car
 var nganya := NganyaBuild.new()    # what the artisans built
 var picture: OwnPicture            # the player's own picture on each car
 var yard := UsedYard.new()         # used matatus and the faults they hide
+var roadworthy := Roadworthy.new() # insurance, tyres, lights and belts
 var restoring := Restoration.new() # parts the hidden cars still miss
 var fares := FareBoard.new()
 var comments := Comments.new()
@@ -256,11 +260,11 @@ func finish_roam(r: Roam) -> Dictionary:
 	return {"km": r.metres / 1000.0, "fuel": fuel, "fines": r.fines}
 
 
-func finish_shift(accuracy: float, extra: int, right := 0) -> int:
+func finish_shift(accuracy: float, extra: int, right := 0, fined := false) -> int:
 	var pay := CONDUCTOR_PAY + int(round(clampf(accuracy, 0.0, 1.0) * 10.0)) * 10 + extra
-	money += pay
+	money = maxi(0, money + pay)
 	shifts += 1
-	last_shift = standing.after_shift(accuracy)
+	last_shift = standing.after_shift(accuracy, fined)
 	if suspended > 0:
 		suspended -= 1
 		if suspended == 0:
@@ -299,25 +303,34 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	elif route_now() != Route.FIRST:
 		far_trips[route_now()] = far_trips.get(route_now(), 0) + 1
 	best_comfort = maxi(best_comfort, int(r.comfort))
-	var bill: Array = [["Fares collected", int(r.fares)]]
-	var net := int(r.fares)
+	# What people pay to stand is not in the owner's count, so it is yours whether the target is met or not.
+	var standing_fares: int = r.get("standing_fares", 0)
+	var bill: Array = [["Fares collected", int(r.fares) - standing_fares]]
+	var net := int(r.fares) - standing_fares
 	var tips := int(round(r.tips * tip_factor()))
 	var car := active_car()
 	if car.is_empty():
 		bill.append(["Owner's target", -int(r.target)])
 		net = maxi(0, net - int(r.target))
-		if r.fares >= r.target and r.comfort >= 70.0 and r.fines == 0:
+		if r.fares - standing_fares >= r.target and r.comfort >= 70.0 and r.fines == 0:
 			trust = mini(trust + 1, 99)
 		elif r.fines > 0:
 			trust = maxi(trust - 1, 0)
 	else:
 		var fuel := trip_fuel(car)
 		bill.append(["Fuel", -fuel])
+		var more := int(fuel * HEAVY_FUEL * r.get("strain", 0.0) / 10.0) * 10
+		if more > 0:
+			bill.append(["More fuel for the heavy load", -more])
+		fuel += more
 		net -= fuel
 		if is_psv(car):
 			bill.append(["SACCO fee", -SACCO_FEE])
 			net -= SACCO_FEE
-		car.wear = minf(100.0, car.wear + (3.0 + r.get("knocks", 0) * 2.0) * empire.skills.wear())
+		car.wear = minf(100.0, car.wear + (3.0 + r.get("knocks", 0) * 2.0 + r.get("strain", 0.0) * HEAVY_WEAR) * empire.skills.wear())
+	if standing_fares > 0:
+		bill.append(["Standing passengers", standing_fares])
+		net += standing_fares
 	# Potholes hidden by rain. Your own car needs a repair; for Otis's boss you pay a share at once.
 	var harm := float(r.get("damage", 0.0))
 	if harm > 0.0 and car.is_empty():
@@ -352,6 +365,7 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	money = maxi(0, money + net)
 	fans.said = null
 	if not car.is_empty():
+		roadworthy.after_trip(car, r)
 		logbook.after_trip(car, r, route_now(), int(info(car).seats), harm)
 		if is_psv(car):
 			fans.after_trip(car.uid, workshop.fit(car), r, nganya.stars(car.uid))
@@ -501,6 +515,19 @@ func buy_used(o: Dictionary) -> bool:
 	return true
 
 
+## Puts one thing right that the police would fine.
+func put_right(uid: int, check: String) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or check == "body":
+		return false
+	for x in roadworthy.list(self, car):
+		if x.id == check and x.cost > 0 and _spend(x.cost):
+			roadworthy.mend(car, check)
+			_done()
+			return true
+	return false
+
+
 func fix_fault(uid: int) -> bool:
 	var car := car_by(uid)
 	if car.is_empty() or yard.fault(uid) == "" or not _spend(UsedYard.fix_cost(car.id, yard.fault(uid))):
@@ -573,6 +600,7 @@ func sell_car(uid: int) -> bool:
 	logbook.forget(uid)
 	nganya.forget(uid)
 	yard.forget(uid)
+	roadworthy.forget(uid)
 	restoring.forget(uid)
 	picture.forget(uid)
 	for p in staff:
@@ -675,7 +703,7 @@ func mods(car: Dictionary, set_up := {}) -> Dictionary:
 	var e := _effects(car, set_up)
 	return {"top_speed": (1.0 + 0.04 * level(car, "engine")) * tired * (1.0 + e.get("top", 0.0)),
 		"accel": (1.0 + 0.08 * level(car, "engine")) * tired * (1.0 + e.get("accel", 0.0)),
-		"brake": (1.0 + 0.08 * level(car, "brakes")) * (1.0 + e.get("brake", 0.0)), "grip": (1.0 + 0.07 * level(car, "tyres")) * (1.0 + e.get("grip", 0.0)),
+		"brake": (1.0 + 0.08 * level(car, "brakes")) * (1.0 + e.get("brake", 0.0)), "grip": (1.0 + 0.07 * level(car, "tyres")) * (1.0 + e.get("grip", 0.0)) * roadworthy.hold(car),
 		"dirt": 1.0 + e.get("dirt", 0.0), "wet": 1.0 + e.get("wet", 0.0), "holes": 1.0 + e.get("holes", 0.0)}
 
 
@@ -962,7 +990,7 @@ const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
 	var data := {"version": VERSION, "city": city, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
-	data.merge({"fans": fans.save(), "logbook": logbook.save(), "nganya": nganya.save(), "yard": yard.save(), "restoring": restoring.save(), "picture": picture.save()})
+	data.merge({"fans": fans.save(), "logbook": logbook.save(), "nganya": nganya.save(), "yard": yard.save(), "roadworthy": roadworthy.save(), "restoring": restoring.save(), "picture": picture.save()})
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -1045,6 +1073,7 @@ func load_save() -> void:
 	logbook.restore(data.get("logbook"), cars)
 	nganya.restore(data.get("nganya"), cars)
 	yard.restore(data.get("yard"), cars)
+	roadworthy.restore(data.get("roadworthy"), cars)
 	restoring.restore(data.get("restoring"), cars, held)
 	picture.restore(data.get("picture"), cars)
 	staff = _people(data.get("staff", []))

@@ -17,7 +17,8 @@ const PACE := 0.1
 const DIRT_PACE := 0.05       # added for each metre of dirt road
 const STOP_TIME := 15.0
 const ON_TIME_PAY := 25
-const STANDING := 4           # how many can squeeze in beyond the seats
+const STANDING := 6           # how many can squeeze in beyond the seats
+const NERVOUS := 40.0         # below this people hesitate to get in
 
 var route: Route
 # Set by main before setup(), from the car being driven.
@@ -48,6 +49,11 @@ var tips := 0
 var carried := 0
 var comfort := 100.0
 var time := 0.0
+var standing := 0            # people who had to stand
+var standing_fares := 0      # what they paid, part of fares
+var strain := 0.0            # people too many times metres driven
+var scares := 0              # close calls
+var let_stand := 0           # how many the conductor lets stand without asking
 var next_stage := 1
 var due: Array[float] = []   # when each stage should be reached, empty for a private drive
 var punctual := 0            # pay earned for being on time
@@ -215,7 +221,28 @@ func squeeze(p: Player) -> void:
 	if can_squeeze() and p.kmh() < 1.5:
 		var w: Dictionary = waiting[at_stage].pop_front()
 		w.dest = maxi(w.dest, at_stage + 1)
+		var before := fares
 		_board(w, fare(w.dest - at_stage), p)
+		aboard[-1]["standing"] = true
+		standing += 1
+		standing_fares += fares - before
+		if aboard.size() - seats == 1:
+			message.emit("One is standing. Heavier to stop, and the police count heads", false)
+
+
+## People on board without a seat.
+func overload() -> int:
+	return maxi(0, aboard.size() - seats)
+
+
+## Those who stand get off, because the police say so. Returns who they were.
+func let_off() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for i in range(aboard.size() - 1, -1, -1):
+		if overload() > 0:
+			out.append(aboard.pop_at(i))
+			got_off.emit(out[-1].get("seat", 0))
+	return out
 
 
 static func fare(hops: int) -> int:
@@ -226,6 +253,7 @@ func step(dt: float, p: Player) -> void:
 	if done:
 		return
 	time += dt
+	strain += overload() * maxf(0.0, p.speed) * dt
 	_comfort(dt, p)
 	if rules:
 		rules.step(dt, p, self)
@@ -298,7 +326,10 @@ func _serve(dt: float, p: Player) -> void:
 		if w.dest <= at_stage:
 			w.dest = at_stage + 1
 		_board(w, fare(w.dest - at_stage), p)
-		_timer = 0.5 * board_time
+		_timer = 0.5 * board_time * (2.5 if comfort < NERVOUS and carried > aboard.size() else 1.0)
+	elif not list.is_empty() and overload() < let_stand and can_squeeze():
+		squeeze(p)
+		_timer = 0.5
 	elif riders and riders.board_next(p):
 		_timer = 0.5 * board_time
 	elif aboard.size() >= seats and not _said_full:
@@ -358,7 +389,7 @@ func _comfort(dt: float, p: Player) -> void:
 			message.emit("Pole pole, dereva! (Gently, driver!)", false)
 	else:
 		_harsh = move_toward(_harsh, 0.0, dt)
-		comfort = minf(100.0, comfort + (0.45 if music_fits else 0.22) * dt)
+		comfort = minf(100.0, comfort + (0.45 if music_fits else 0.22) * (1.0 + 0.15 * streak.steps) * dt)
 
 
 func jolt(strength: float, text: String) -> void:
@@ -373,7 +404,8 @@ func jolt(strength: float, text: String) -> void:
 func _finish() -> void:
 	done = true
 	finished.emit({"fares": fares, "tips": tips, "fines": fines(), "offences": rules.caught if rules else [], "knocks": knocks, "carried": carried, "comfort": comfort,
-		"time": time, "target": target, "on_time": punctual, "stages_on_time": stages_on_time, "stages": last_stage, "extra": _extra()})
+		"time": time, "standing": standing, "standing_fares": standing_fares, "scares": scares,
+		"strain": strain / maxf(1.0, Route.STAGE_S[last_stage] - Route.STAGE_S[0]) if last_stage < Route.STAGE_S.size() else 0.0, "target": target, "on_time": punctual, "stages_on_time": stages_on_time, "stages": last_stage, "extra": _extra()})
 
 
 ## Lines for the bill from the side job and the smooth driving streak.
