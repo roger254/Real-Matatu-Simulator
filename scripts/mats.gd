@@ -116,11 +116,22 @@ static func paint(n: String, tint := Color.WHITE) -> StandardMaterial3D:
 	return m
 
 
-static func people() -> StandardMaterial3D:
+static func people() -> Material:
 	if _cache.has("people"):
 		return _cache["people"]
-	var m := _base("people")
-	m.vertex_color_use_as_albedo = false
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/people.gdshader")
+	m.set_shader_parameter("albedo_tex", tex("people"))
+	m.set_shader_parameter("moves", load("res://assets/models/people_moves.res"))
+	_cache["people"] = m
+	return m
+
+
+## For people from Vehicles.posed(), who keep still.
+static func people_still() -> StandardMaterial3D:
+	if _cache.has("people_still"):
+		return _cache["people_still"]
+	var m := _base("people_still")
 	m.albedo_texture = tex("people")
 	m.roughness = 0.8
 	m.metallic_specular = 0.25
