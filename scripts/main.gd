@@ -281,12 +281,16 @@ func _trip_extras() -> Array[TripExtra]:
 	var out: Array[TripExtra] = [fill, ask, fares]
 	var car := career.active_car()
 	if not car.is_empty():
-		trip.more_waiting += career.fans.waiting(car.uid)
+		trip.more_waiting += career.fans.waiting(car.uid) + career.nganya.crowd(car.uid)
 		var crowd := FanRun.new()
 		crowd.career = career
 		crowd.traffic = traffic
 		crowd.late = night_shift
 		out.append(crowd)
+		if career.nganya.party(car.uid):
+			var party := LaunchParty.new()
+			party.colour = CarLook.colour(car.paint, party.colour)
+			out.append(party)
 	if night_shift:
 		var dark := NightRun.new()
 		dark.tired = career.night.tired(career.standing.days, career.home)

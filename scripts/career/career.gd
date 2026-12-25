@@ -77,6 +77,7 @@ var story := Story.new()             # jobs from the crew, home, savings group a
 var workshop := Workshop.new()     # parts fitted to each car
 var fans := Fans.new()             # who follows each car
 var logbook := Logbook.new()       # the life of each car
+var nganya := NganyaBuild.new()    # what the artisans built
 var fares := FareBoard.new()
 var comments := Comments.new()
 var night := NightShift.new()
@@ -123,6 +124,7 @@ func _init(save_path := PATH) -> void:
 	path = save_path if test_path == "" else test_path
 	rng.randomize()
 	workshop.earned = story.chapters.has_paint
+	workshop.art = nganya.art
 
 
 # ---- Moving up
@@ -343,7 +345,8 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	if not car.is_empty():
 		logbook.after_trip(car, r, route_now(), int(info(car).seats), harm)
 		if is_psv(car):
-			fans.after_trip(car.uid, workshop.fit(car), r)
+			fans.after_trip(car.uid, workshop.fit(car), r, nganya.stars(car.uid))
+	news.append_array(nganya.after_trip(self))
 	var left := lost.after_trip(r.get("carried", 0), rng)
 	money += left.get("money", 0)
 	standing._move(left.get("rep", 0))
@@ -487,7 +490,7 @@ func value(car: Dictionary) -> int:
 	for u: String in car.up:
 		for i in level(car, u):
 			v += UPGRADES[u][1] * (i + 1) * 0.4
-	v += workshop.worth(car)
+	v += workshop.worth(car) + nganya.worth(car.uid)
 	return int(v * (1.0 - car.wear * 0.004) * logbook.share(car.uid) / 10.0) * 10
 
 
@@ -500,6 +503,7 @@ func sell_car(uid: int) -> bool:
 	workshop.forget(uid)
 	fans.forget(uid)
 	logbook.forget(uid)
+	nganya.forget(uid)
 	for p in staff:
 		if p.car == uid:
 			p.car = -1
@@ -551,11 +555,32 @@ func fit_parts(uid: int, wanted: Dictionary) -> bool:
 	if car.is_empty() or wanted.is_empty():
 		return false
 	for slot: String in wanted:
-		if not Workshop.fits(slot, wanted[slot], car.id) or (Workshop.COLOUR_SLOTS.has(slot) and not workshop.open_colour(wanted[slot])):
+		if not Workshop.fits(slot, wanted[slot], car.id) or not workshop.may_use(uid, slot, wanted[slot]):
 			return false
 	if not _spend(workshop.total(car, wanted)):
 		return false
 	workshop.put_on(car, wanted)
+	_done()
+	return true
+
+
+## Has an artisan start on a car.
+func build(uid: int, trade: String, budget: int) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or not is_psv(car) or nganya.why_not(uid, trade, budget) != "" or not _spend(NganyaBuild.cost(trade, budget)):
+		return false
+	nganya.begin(car, trade, budget)
+	_done()
+	return true
+
+
+func launch(uid: int) -> bool:
+	if not nganya.can_launch(uid) or not _spend(NganyaBuild.LAUNCH_COST):
+		return false
+	nganya.launch(uid)
+	fans.add(uid, 60 * nganya.stars(uid))
+	active = uid
+	logbook.note(uid, "great", "Launch day: the whole street came")
 	_done()
 	return true
 
@@ -859,7 +884,7 @@ const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
 	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
-	data.merge({"fans": fans.save(), "logbook": logbook.save()})
+	data.merge({"fans": fans.save(), "logbook": logbook.save(), "nganya": nganya.save()})
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -928,6 +953,7 @@ func load_save() -> void:
 	workshop.restore(data.get("workshop"), cars)
 	fans.restore(data.get("fans"), cars)
 	logbook.restore(data.get("logbook"), cars)
+	nganya.restore(data.get("nganya"), cars)
 	staff = _people(data.get("staff", []))
 	hopefuls = _people(data.get("hopefuls", []))
 	if hopefuls.is_empty():

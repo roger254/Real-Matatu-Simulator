@@ -43,6 +43,7 @@ var _list: VBoxContainer
 var _foot: HBoxContainer
 var _open_car := -1
 var _open_book := -1
+var _open_build := -1
 var _quiz: Array = []
 var _quiz_right := 0
 var _note := ""
@@ -413,6 +414,13 @@ func _garage() -> void:
 			_draw_page())
 		if reading:
 			c.logbook.show(self, v, car)
+		if c.is_psv(car):
+			var building: bool = car.uid == _open_build
+			button(r, "Close build" if building else "Launch it!" if c.nganya.can_launch(car.uid) else "Build a nganya", func() -> void:
+				_open_build = -1 if building else int(car.uid)
+				_draw_page(), c.nganya.can_launch(car.uid))
+			if building:
+				NganyaUi.show(self, v, car)
 		if open_now:
 			_workshop(car, v)
 
