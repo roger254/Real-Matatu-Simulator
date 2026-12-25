@@ -45,13 +45,13 @@ func add(uid: int, by: int) -> void:
 
 
 ## What a trip does to the crowd: a good ride in a handsome car spreads the word, a bad one empties the phone.
-func after_trip(uid: int, fit: Dictionary, r: Dictionary) -> int:
+func after_trip(uid: int, fit: Dictionary, r: Dictionary, stars := 0) -> int:
 	var before := count(uid)
 	var rode := int(r.get("carried", 0))
 	var good: float = clampf((r.comfort - 55.0) / 45.0, -1.0, 1.0)
 	var by := 0
 	if good >= 0.0:
-		by = roundi(rode * good * style(fit) * 0.8 + r.get("stages_on_time", 0) * 1.0)
+		by = roundi(rode * good * (style(fit) + stars * 0.2) * 0.8 + r.get("stages_on_time", 0) * 1.0)
 	else:
 		by = roundi(before * 0.12 * good)
 	by -= roundi(before * 0.03 * r.get("offences", []).size())

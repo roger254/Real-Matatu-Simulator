@@ -65,6 +65,6 @@ static func for_car(design: Dictionary, car: Dictionary, workshop: Workshop) -> 
 	var now := workshop.fit(car)
 	for slot: String in design:
 		var id: String = design[slot]
-		if now[slot] != id and Workshop.fits(slot, id, car.id) and (not Workshop.COLOUR_SLOTS.has(slot) or workshop.open_colour(id)):
+		if now[slot] != id and Workshop.fits(slot, id, car.id) and workshop.may_use(car.uid, slot, id):
 			out[slot] = id
 	return out

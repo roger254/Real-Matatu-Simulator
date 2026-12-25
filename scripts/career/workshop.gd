@@ -33,7 +33,8 @@ const SLOTS := {
 		"sweep": ["Wave", 1800, "Rises towards the back"], "twotone": ["Two-tone", 1500, "One colour above, another below"],
 		"flames": ["Flames", 3000, "Hot from the front wheels back"], "zebra": ["Zebra", 3000, "Straight from the park"],
 		"beads": ["Beadwork", 3500, "Rows of bright diamonds"], "checks": ["Falling checks", 2500, "Squares that scatter towards the front"],
-		"bolt": ["Lightning", 2200, "A sharp bolt along each side"], "splash": ["Paint splash", 2800, "As if a bucket flew off the roof"]}],
+		"bolt": ["Lightning", 2200, "A sharp bolt along each side"], "splash": ["Paint splash", 2800, "As if a bucket flew off the roof"],
+		"skyline": ["City at dusk", 0, "Painted for this matatu alone"], "rays": ["Rising sun", 0, "Painted for this matatu alone"], "tiger": ["Leopard run", 0, "Painted for this matatu alone"]}],
 	"slogan": ["graphics", "Words on the glass", "back", {
 		"none": ["None", 0, ""], "pole": ["Pole pole", 600, "Slowly, slowly"], "hakuna": ["Hakuna haraka", 600, "There is no hurry"], "baraka": ["Baraka tupu", 600, "Nothing but blessings"],
 		"nyumbani": ["Twende nyumbani", 600, "Let's go home"], "mama": ["Mama's pride", 600, ""], "kazi": ["Kazi ni kazi", 600, "Work is work"], "mdogo": ["Mdogo mdogo", 600, "Little by little"],
@@ -110,6 +111,7 @@ const COLOUR_SLOTS := {
 const EFFECTS := {"top": "top speed", "accel": "pull", "brake": "braking", "grip": "grip", "dirt": "grip on dirt", "wet": "grip in rain", "comfort": "comfort", "fuel": "fuel use", "holes": "pothole damage"}
 const FEWER_IS_BETTER := ["fuel", "holes"]
 
+var art := Callable()          # says whether the painter has made a design for a car
 var earned := Callable()       # says whether a chapter has given its colour
 var _cars := {}      # car uid -> {"fit": {slot: option}, "own": ["slot:option"]}
 
@@ -160,6 +162,11 @@ func owned(car: Dictionary, slot: String, id: String) -> bool:
 	if COLOUR_SLOTS.has(slot):
 		return COLOURS.has(id) and COLOURS[id].size() > 2 and open_colour(id)
 	return id == first(slot) or (_cars.has(car.uid) and "%s:%s" % [slot, id] in _cars[car.uid].own)
+
+
+## Art from the painter is only for the matatu it was made for.
+func may_use(uid: int, slot: String, id: String) -> bool:
+	return (slot != "graphic" or not NganyaBuild.ART.has(id) or (art.is_valid() and art.call(uid, id))) and (not COLOUR_SLOTS.has(slot) or open_colour(id))
 
 
 ## What it costs to put this on now. Parts already bought go back on for nothing.

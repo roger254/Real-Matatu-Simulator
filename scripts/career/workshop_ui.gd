@@ -127,6 +127,7 @@ func _show_car() -> void:
 ## What to draw on a car: what is fitted, and in the workshop also what is being tried on.
 func shown(car: Dictionary) -> Dictionary:
 	var out := career.workshop.fit(car)
+	out["build"] = career.nganya.levels(car.uid)
 	if visible and car.uid == uid:
 		out.merge(trial, true)
 	return out
@@ -309,7 +310,7 @@ func _options(car: Dictionary, slot: String) -> void:
 	var on: String = shown(car)[slot]
 	var r := _head(Workshop.SLOTS[slot][1], Workshop.describe(slot, on))
 	for id: String in Workshop.SLOTS[slot][3]:
-		if not Workshop.fits(slot, id, car.id):
+		if not Workshop.fits(slot, id, car.id) or not career.workshop.may_use(car.uid, slot, id):
 			continue
 		var words: String = Workshop.option(slot, id)[0]
 		var cost := career.workshop.cost(car, slot, id)
