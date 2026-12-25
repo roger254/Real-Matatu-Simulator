@@ -7,8 +7,8 @@ const HIGH := 400
 const PLACES := {"sides": "Both sides", "back": "The back", "all": "Sides and back"}
 ## Where the flat part of the side ends, below the windows.
 const SILL := {"matatu": 0.98, "nyota": 1.24, "sungura": 0.80, "mzee": 0.82, "shamba": 0.92, "kifaru": 1.06, "umeme": 0.74}
-## The middle and the height of the picture on the back: a window, a door, a boot or the spare wheel.
-const BACK := {"matatu": [1.56, 0.28], "nyota": [1.04, 0.38], "sungura": [0.90, 0.24], "mzee": [0.78, 0.22], "shamba": [0.84, 0.28], "kifaru": [1.10, 0.36], "umeme": [0.75, 0.17]}
+## The middle and the height of the picture on the back: a window, a door, a boot or the spare wheel. It stays above the number plate.
+const BACK := {"matatu": [1.56, 0.28], "nyota": [1.04, 0.38], "sungura": [0.90, 0.24], "mzee": [0.82, 0.15], "shamba": [0.89, 0.17], "kifaru": [1.10, 0.36], "umeme": [0.75, 0.17]}
 
 static var _seen := {}       # file -> [texture, stamp]
 
@@ -132,12 +132,15 @@ static func draw(root: Node3D, info: Dictionary, f: Dictionary, edge: Color) -> 
 		var wide := high * WIDE / HIGH
 		var y: float = BACK[id][0]
 		# Flat, and leaning the way the back does. Lamps and handles stay under it.
-		var z := [0.0, 0.0, 0.0]
-		for i in 3:
-			z[i] = [-0.5, -0.4, -0.3, -0.2, 0.0, 0.2, 0.3, 0.4, 0.5].map(func(x: float) -> float: return CarLook.tail(id, x * wide, y + (0.5 - i * 0.5) * high)).max()
-		var bulge := maxf(0.0, z[1] - (z[0] + z[2]) * 0.5)
+		const ROWS := 7
+		var z := []
+		for i in ROWS:
+			z.append( [-0.5, -0.4, -0.3, -0.2, 0.0, 0.2, 0.3, 0.4, 0.5].map(func(x: float) -> float: return CarLook.tail(id, x * wide, y + (0.5 - i / (ROWS - 1.0)) * high)).max())
+		var bulge := 0.0
+		for i in ROWS:
+			bulge = maxf(bulge, z[i] - lerpf(z[0], z[-1], i / (ROWS - 1.0)))
 		var at := func(u: float, v: float, out: float) -> Vector3:
-			return Vector3((u - 0.5) * wide, y + (0.5 - v) * high, lerpf(z[0], z[2], v) + bulge + out)
+			return Vector3((u - 0.5) * wide, y + (0.5 - v) * high, lerpf(z[0], z[-1], v) + bulge + out)
 		root.add_child(_sheet(at, rim, 0.022, 0.012, wide))
 		root.add_child(_sheet(at, m, 0.0, 0.017, wide))
 
