@@ -28,6 +28,9 @@ func _ready() -> void:
 			main.career.any_route = true
 			main.career.route = a.get_slice("=", 1)
 			main._new_trip()
+		if a == "--night":
+			main.night_shift = true
+			main._new_trip()
 		if a.begins_with("--trips="):
 			want_trips = int(a.get_slice("=", 1))
 		if a.begins_with("--shots="):
