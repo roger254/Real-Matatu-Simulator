@@ -213,6 +213,7 @@ func _build_world() -> void:
 	world = WorldBuilder.new()
 	add_child(world)
 	world.build(route)
+	world.add_child(Walkers.new(route, player))
 	hud.new_road()
 
 
