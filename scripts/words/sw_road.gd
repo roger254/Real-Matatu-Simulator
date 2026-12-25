@@ -150,9 +150,9 @@ const WORDS := {
 	# places/fuel_prices.gd
 	"%s Fuel": "Mafuta ya {1}",
 	"The tank is empty": "Tangi halina kitu",
-	"The engine is off. Tap its button to start": "Injini imezimwa. Gusa kitufe chake kuwasha",
+	"The engine is off. Tap its button to start": "Injini imezimwa. Gusa kitufe kuwasha",
 	"The tank is empty! Roll to the side": "Tangi halina kitu! Sogea kando",
-	"Fuel is low. Next petrol station: %s": "Mafuta yanaisha. Kituo kijacho cha petroli: {1}",
+	"Fuel is low. Next petrol station: %s": "Mafuta yanaisha. Petroli iko {1}",
 	"Fuel is low. Fill up on the next drive": "Mafuta yanaisha. Jaza kwenye safari ijayo",
 	"%s. The tank is %d%% full, and the owner pays.": "{1}. Tangi limejaa {2}%, na mwenye gari analipa.",
 	"%s: KSh %d a litre. The tank is %d%% full.": "{1}: KSh {2} kwa lita. Tangi limejaa {3}%.",
