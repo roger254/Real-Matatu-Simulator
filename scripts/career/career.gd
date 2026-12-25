@@ -238,8 +238,10 @@ func leave_trip(offences: Array, fine: int, wear: float, uid: int) -> void:
 	_done()
 
 
-## Fuel for a free roam, by distance.
+## Fuel for a free roam, by distance. The owner pays for the owner's matatu, which also does the driving tests.
 func roam_fuel(metres: float) -> int:
+	if active_car().is_empty():
+		return 0
 	return int(ceilf(fuel_cost(active_car()) * fuel_price * metres / 2300.0 / 10.0)) * 10
 
 
@@ -247,8 +249,9 @@ func roam_fuel(metres: float) -> int:
 func finish_roam(r: Roam) -> Dictionary:
 	var car := active_car()
 	var fuel := roam_fuel(r.metres)
-	car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0 + r.damage)
-	logbook.drive(car.uid, r.metres)
+	if not car.is_empty():
+		car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0 + r.damage)
+		logbook.drive(car.uid, r.metres)
 	money = maxi(0, money - fuel - r.fines)
 	if not r.offences.is_empty():
 		_add_points(r.offences)
@@ -1023,7 +1026,8 @@ func load_save() -> void:
 	property = property.filter(func(p: Variant) -> bool: return PROPERTY.has(p))
 	found = found.filter(func(id: Variant) -> bool: return CarData.CARS.has(id))
 	held = held.filter(func(id: Variant) -> bool: return CarData.CARS.has(id))
-	record = record.filter(func(o: Variant) -> bool: return o is Array and o.size() == 2)
+	record = record.filter(func(o: Variant) -> bool: return o is Array and o.size() == 2 and o[0] is String and (o[1] is float or o[1] is int))
+	news = news.filter(func(n: Variant) -> bool: return n is String)
 	if data.has("version"):
 		stage = data.get("stage", "conductor") if data.get("stage") in STAGES else "conductor"
 		licensed = Story.flag(data, "licensed")

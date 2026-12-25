@@ -10,6 +10,7 @@ const REACH := 7.0
 const HOLD := 0.8            # seconds stopped beside it
 
 var placed := {}             # id -> position along the road
+var _cars := {}              # id -> the car standing there
 var _held := 0.0
 
 
@@ -17,6 +18,7 @@ func setup(route: Route, trips: int, found: Array) -> void:
 	for c in get_children():
 		c.queue_free()
 	placed.clear()
+	_cars.clear()
 	_held = 0.0
 	for id: String in CarData.SPOTS:
 		var spot: Dictionary = CarData.SPOTS[id]
@@ -25,11 +27,11 @@ func setup(route: Route, trips: int, found: Array) -> void:
 			continue
 		var s: float = Route.STAGE_S[spot.stage + int(not Route.ALL.has(road))] + PAST_STAGE
 		var car := Vehicles.player_car(id)
-		car.name = id
 		car.position = route.point(s, SIDE)
 		car.rotation.y = route.yaw_at(s)
 		add_child(car)
 		placed[id] = s
+		_cars[id] = car
 
 
 func step(dt: float, p: Player) -> void:
@@ -44,5 +46,5 @@ func step(dt: float, p: Player) -> void:
 	if _held >= HOLD:
 		_held = 0.0
 		placed.erase(near)
-		get_node(near).queue_free()
+		_cars[near].queue_free()
 		car_found.emit(near)
