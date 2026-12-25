@@ -326,6 +326,8 @@ func _work() -> void:
 		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
 			c.news.clear()
 			c.collect(), true)
+	elif PhoneLink.here() and not Help.notice and Reminder.works(c):
+		text(_list, "Want to know when your crews' earnings are full? Turn on the reminder under Help options.", 20, SOFT, true)
 	PassengerUi.lost(self)
 	if c.shifts + c.trips > 0:
 		dreams.card(self)

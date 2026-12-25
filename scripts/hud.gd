@@ -593,6 +593,15 @@ func panel(title: String, lines: Array, button: String, second := "") -> void:
 	Help.grow(_panel_box, 640.0)
 
 
+## A small button in the corner beside the title, so that it takes no room from the lines below.
+func corner(text: String, action: Callable) -> void:
+	var b := _panel_button(text, false)
+	b.pressed.connect(action)
+	b.reparent(_panel_box.get_child(0), false)
+	b.custom_minimum_size = Vector2(170, 56)
+	b.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE)
+
+
 ## Larger text and safe colours reach what is always on the screen.
 func helped() -> void:
 	Help.grow(_game)

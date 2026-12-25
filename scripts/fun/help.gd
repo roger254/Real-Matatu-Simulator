@@ -23,6 +23,7 @@ static var shake := true
 static var wait := "normal"
 static var change := false    # the game counts the change
 static var calls := true      # passengers call out while you drive
+static var notice := false    # the phone tells when the crews' earnings are full
 
 
 static func _path() -> String:
@@ -42,6 +43,7 @@ static func load_all() -> void:
 	wait = s if WAITS.has(s) else "normal"
 	change = _flag(f, "change", false)
 	calls = _flag(f, "calls", true)
+	notice = _flag(f, "notice", false)
 
 
 static func _flag(f: ConfigFile, key: String, other: bool) -> bool:
@@ -51,8 +53,8 @@ static func _flag(f: ConfigFile, key: String, other: bool) -> bool:
 
 static func store() -> void:
 	var f := ConfigFile.new()
-	for k: String in ["steering", "brakes", "big", "safe", "shake", "wait", "change", "calls"]:
-		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake, "wait": wait, "change": change, "calls": calls}[k])
+	for k: String in ["steering", "brakes", "big", "safe", "shake", "wait", "change", "calls", "notice"]:
+		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake, "wait": wait, "change": change, "calls": calls, "notice": notice}[k])
 	f.save(_path())
 
 

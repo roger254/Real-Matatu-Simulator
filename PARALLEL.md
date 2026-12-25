@@ -16,7 +16,7 @@ Never commit keys or passwords.
 
 GitHub runs `tools/test.sh` on every push to `development` and the feature branches, and tests and builds every push to `main`. Run the tests yourself before pushing all the same. The repository is public: anything pushed can be read and copied by anyone.
 
-Two Android builds make the same app. `tools/build_android.sh` is the one for testers. `tools/build_gradle.sh` is for add-ons such as purchases: put an add-on in `addons/`, and GitHub's "Gradle build" run makes the app, compares it with the other build and starts it on an emulator. That comparison fails when an add-on brings a new permission, so change it on purpose in `tools/compare_builds.sh`.
+There are two Android builds. `tools/build_gradle.sh` is the one to give to testers and Google Play, because only it has the add-ons: saving replay videos and the earnings reminder (`addons/matatu_phone`). `tools/build_android.sh` makes the same game without them. For a new add-on: put an add-on in `addons/`, and GitHub's "Gradle build" run makes the app, compares it with the other build and starts it on an emulator. That comparison fails when an add-on brings a new permission, so change it on purpose in `tools/compare_builds.sh`, as was done for notices.
 
 Who owns what:
 
