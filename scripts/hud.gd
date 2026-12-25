@@ -28,6 +28,7 @@ var _touch := {}
 var _money: Label
 var _seats: Label
 var _next: Label
+var _clock: Label
 var _speed: Label
 var _speed_unit: Label
 var _comfort: ProgressBar
@@ -129,6 +130,8 @@ func _ready() -> void:
 	var mid := _card(Vector2(0.5, 0), Vector2(-240, 20), Vector2(480, 0))
 	_next = _label(mid, 26, Color.WHITE)
 	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_clock = _label(mid, 20, Color.WHITE)
+	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_strip = RouteStrip.new()
 	_strip.custom_minimum_size = Vector2(440, 30)
 	mid.add_child(_strip)
@@ -140,7 +143,7 @@ func _ready() -> void:
 	_place(_speed_unit, Vector2(0.5, 1), Vector2(-100, -46), Vector2(200, 28))
 	_speed_unit.add_theme_font_size_override("font_size", 20)
 	_speed_unit.text = "km/h"
-	var card := _card(Vector2(0.5, 0), Vector2(-300, 190), Vector2(600, 0))
+	var card := _card(Vector2(0.5, 0), Vector2(-300, 218), Vector2(600, 0))
 	_offer = card.get_parent()
 	(_offer.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(INK, 0.88)
 	_offer_text = _label(card, 23, Color.WHITE)
@@ -170,7 +173,7 @@ func _ready() -> void:
 	_fade.z_index = 5
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_msg = Label.new()
-	_place(_msg, Vector2(0.5, 0), Vector2(-400, 136), Vector2(800, 50))
+	_place(_msg, Vector2(0.5, 0), Vector2(-400, 164), Vector2(800, 50))
 	_msg.add_theme_font_size_override("font_size", 34)
 	for l: Label in [_speed, _speed_unit, _msg]:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -311,7 +314,7 @@ func read_controls() -> void:
 
 
 func refresh(dt: float, t: Trip, p: Player) -> void:
-	_money.text = "KSh %d" % (t.fares + t.tips - t.fines())
+	_money.text = "KSh %d" % (t.fares + t.tips + t.punctual - t.fines())
 	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares < t.target else "Target met. The rest is yours!")
 	_seats.text = "Seats: %d / %d" % [t.aboard.size(), t.seats]
 	_seats.add_theme_color_override("font_color", Color("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
@@ -328,6 +331,10 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 		_next.text = t.route.stage_name(t.at_stage) + (": stop here" if p.kmh() >= 1.5 else ": loading")
 	else:
 		_next.text = "%s  %d m" % [t.route.stage_name(i), int(off / 10.0) * 10] + ("  (%d to drop)" % alight if alight > 0 else "")
+	var left := int(ceilf(t.time_left()))
+	_clock.visible = not t.due.is_empty()
+	_clock.text = "On time: %d:%02d left" % [left / 60, left % 60] if left >= 0 else "Late by %d:%02d" % [-left / 60, -left % 60]
+	_clock.add_theme_color_override("font_color", Color("ffb3a8") if left < 0 else (YELLOW if left < 15 else Color("9df5b5")))
 	var limit := Route.limit_at(p.s)
 	_speed.text = str(int(p.kmh()))
 	_speed.add_theme_color_override("font_color", Color("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
@@ -385,7 +392,10 @@ func panel(title: String, lines: Array, button: String) -> void:
 	for c in _panel_box.get_children():
 		_panel_box.remove_child(c)
 		c.queue_free()
-	var h := _label(_panel_box, 46, YELLOW)
+	# A long bill is set tighter, so the button never leaves the screen.
+	var tight := lines.size() > 8
+	_panel_box.add_theme_constant_override("separation", 2 if tight else 10)
+	var h := _label(_panel_box, 38 if tight else 46, YELLOW)
 	h.text = title
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	for line: Variant in lines:
@@ -393,10 +403,10 @@ func panel(title: String, lines: Array, button: String) -> void:
 			var row := HBoxContainer.new()
 			_panel_box.add_child(row)
 			var big: bool = line.size() > 2
-			var a := _label(row, 32 if big else 25, YELLOW if big else Color("d9dce2"))
+			var a := _label(row, 32 if big else (23 if tight else 25), YELLOW if big else Color("d9dce2"))
 			a.text = line[0]
 			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_label(row, 32 if big else 25, YELLOW if big else Color.WHITE).text = line[1]
+			_label(row, 32 if big else (23 if tight else 25), YELLOW if big else Color.WHITE).text = line[1]
 		else:
 			var l := _label(_panel_box, 25, Color("d9dce2"))
 			l.text = line

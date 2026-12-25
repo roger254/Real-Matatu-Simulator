@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays the career in the real game: godot --headless --fixed-fps 60 -s tests/play_test.gd -- [conduct|offences|own]
+## Plays the career in the real game: godot --headless --fixed-fps 60 -s tests/play_test.gd -- [conduct|cabin|offences|own]
 
 var bad := 0
 var main: Node
@@ -54,6 +54,52 @@ func _conduct() -> void:
 	for i in 5:
 		main.career_ui.answer(main.career_ui._quiz[0][1][0])
 	ok(main.career.licensed and main.career.money == 0, "passing the test gives the licence")
+
+
+func _cabin() -> void:
+	main.career_ui.work_pressed.emit("conduct")
+	var g: ConductorGame = main.conductor
+	ok(g.inside() and not main.player._body.visible, "a shift starts inside the matatu")
+	while main.trip.aboard.size() < 9:
+		await frames(10)
+	ok(g.cabin._riders.size() == 9 and g.tags.size() == 9, "everyone aboard has a seat and a tag")
+	g.question = {}
+	var who: Dictionary = g.queue[4]
+	g.serve(who.seat)
+	ok(g.queue[0].seat == who.seat and g.queue.size() == 9, "tapping a passenger serves them next")
+	var due: int = who.given - who.fare
+	g.add_note(due - 10)
+	g.give()
+	ok(g.status(who.seat) == "owed" and g.right == 0 and g.asked == 1, "short change leaves them owed")
+	g.serve(who.seat)
+	ok(g.queue[0].given == 10, "for what was missing")
+	g.add_note(10)
+	g.give()
+	ok(g.status(who.seat) == "paid" and g.asked == 1 and g.right == 0, "and paid once settled")
+	var first: Dictionary = main.trip.aboard[0]
+	main.trip._drop(first, main.player)
+	ok(not g.cabin._riders.has(first.seat) and g.asked == 2 and g.queue.size() == 7, "getting off unpaid counts against you")
+	var e := InputEventScreenTouch.new()
+	e.pressed = true
+	await frames(3)
+	var last: int = g.queue[-1].seat
+	e.position = g.tags[last].get_global_rect().get_center() + Vector2(0, 50)
+	g._unhandled_input(e)
+	ok(g.queue[0].seat == last, "a tap on the person works too")
+	g.look_outside(true)
+	await frames(2)
+	ok(main.player._body.visible and main.cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "looking outside brings the street view back")
+	g.look_outside(false)
+	await frames(2)
+	main._pause()
+	await frames(2)
+	ok(g.inside() and not g.visible, "a pause keeps the inside view behind the menu")
+	main.hud._panel_box.get_child(-1).pressed.emit()
+	await frames(2)
+	ok(g.inside(), "still inside after a pause")
+	main._end_shift()
+	await frames(3)
+	ok(main.player._body.visible and not is_instance_valid(g.cabin) and main.cam.projection == Camera3D.PROJECTION_PERSPECTIVE, "the shift ends outside")
 
 
 func put(s: float, d: float, kmh: float) -> void:
@@ -151,6 +197,8 @@ func _own() -> void:
 	while main.state == 1 and n < 60 * 400:
 		await frames(60)
 		n += 60
+	print("     on time at %d of 4, due %s, took %d" % [main.trip.stages_on_time, main.trip.due, main.trip.time])
+	ok(main.trip.stages_on_time >= 3 and main.trip.punctual >= 75, "a careful driver without jams is on time and paid for it")
 	var before: int = c.trips
 	ok(main.state == 3 and before == 1, "a whole trip in your own matatu finishes")
 	ok(c.cars[0].loan < 15000 and c.cars[0].wear > 25.0, "the loan and the wear are counted")

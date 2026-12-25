@@ -127,7 +127,7 @@ func _process(_dt: float) -> void:
 		main.cam_mode = 0
 	if main.state == 3:
 		var t: Trip = main.trip
-		print("DONE trip %d: carried=%d fares=%d tips=%d fines=%d comfort=%d time=%d crashes=%d savings=%d" % [trips + 1, t.carried, t.fares, t.tips, t.fines(), t.comfort, t.time, crashes, main.career.money])
+		print("DONE trip %d: carried=%d fares=%d tips=%d fines=%d comfort=%d time=%d crashes=%d savings=%d on_time=%d/%d" % [trips + 1, t.carried, t.fares, t.tips, t.fines(), t.comfort, t.time, crashes, main.career.money, t.stages_on_time, t.last_stage])
 		if shots != "":
 			_snap("result%d" % (trips + 1))
 			_shot_at = [2.0, 60.0, 100.0, 140.0]

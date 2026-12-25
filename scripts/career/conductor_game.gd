@@ -1,23 +1,30 @@
 class_name ConductorGame
 extends CanvasLayer
 ## The conductor's job: call out the route, take fares, give change, and remember who has paid.
-## Otis drives meanwhile.
+## Otis drives meanwhile. Every passenger wears a tag that says what they still need from you.
 
 signal sound(name: String)
 
 const NOTES := [500, 200, 100, 50, 20, 10]
 const PATIENCE := 22.0
 const CALL_BONUS := 20
+const CARD := 470.0
 
 var trip: Trip
-var queue: Array[Dictionary] = []   # {seat, dest, fare, given}
+var cabin: Cabin
+var queue: Array[Dictionary] = []   # {seat, dest, fare, given, owed, wait}; the first one is being served
+var tags := {}                      # seat -> Button
 var paid_seats: Array = []
 var right := 0
 var asked := 0
 var bonus := 0
 var tray := 0
-var question := {}                  # {text, options, answer, kind}
-var _seat := 0
+var question := {}                  # {text, options, answer, kind, seat}
+var _player: Player
+var _look: Button
+var _panel: PanelContainer
+var _tags: Control
+var _outside := false
 var _since_check := 0
 var _stage_called := -1
 var _wait := 0.0
@@ -37,6 +44,10 @@ func setup() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_tags = Control.new()
+	_tags.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_tags)
 	var top := HBoxContainer.new()
 	top.anchor_right = 1.0
 	top.offset_left = 30.0
@@ -46,17 +57,22 @@ func setup() -> void:
 	_head = _outlined(top, 28)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_score = _outlined(top, 28)
-	_say = _outlined(_root, 32)
+	_look = CareerUi.button(top, "Look outside", func() -> void: look_outside(not _outside), false, 21)
+	top.add_theme_constant_override("separation", 18)
+	_say = _outlined(_root, 30)
 	_say.anchor_right = 1.0
-	_say.offset_top = 70.0
+	_say.offset_right = -CARD - 20.0
+	_say.offset_top = 76.0
+	_say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_say.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var pc := PanelContainer.new()
-	pc.anchor_left = 0.5
-	pc.anchor_right = 0.5
+	_panel = pc
+	pc.anchor_left = 1.0
+	pc.anchor_right = 1.0
 	pc.anchor_top = 1.0
 	pc.anchor_bottom = 1.0
-	pc.offset_left = -430.0
-	pc.offset_right = 430.0
+	pc.offset_left = -CARD - 18.0
+	pc.offset_right = -18.0
 	pc.offset_bottom = -18.0
 	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var st := CareerUi.box(Color(Hud.INK, 0.9), 10)
@@ -76,8 +92,11 @@ func _outlined(parent: Node, size: int) -> Label:
 	return l
 
 
-func start(t: Trip) -> void:
+func start(t: Trip, p: Player) -> void:
 	trip = t
+	_player = p
+	cabin = Cabin.new()
+	p.add_child(cabin)
 	queue.clear()
 	paid_seats.clear()
 	question = {}
@@ -85,25 +104,155 @@ func start(t: Trip) -> void:
 	asked = 0
 	bonus = 0
 	tray = 0
-	_seat = 0
 	_since_check = 0
 	_stage_called = -1
 	_wait = 0.0
 	trip.boarded.connect(_on_boarded)
+	trip.got_off.connect(_on_got_off)
 	visible = true
+	look_outside(false)
 	_show()
 
 
 func _on_boarded(dest: int, paid: int) -> void:
-	_seat += 1
+	var who: Dictionary = trip.aboard[-1]
+	cabin.sit(who.seat, who.look, who.size)
 	var notes := [100, 200, 200, 500, 1000].filter(func(n: int) -> bool: return n > paid)
-	queue.append({"seat": _seat, "dest": dest, "fare": paid, "given": notes[randi() % notes.size()]})
+	var note: int = notes[randi() % notes.size()]
+	queue.append({"seat": who.seat, "dest": dest, "fare": paid, "given": note, "owed": false, "wait": 0.0})
+	cabin.hold(who.seat, note)
 	if queue.size() == 1 and question.is_empty():
 		_wait = 0.0
 		_show()
 
 
+## Whoever leaves before you reach them is lost money, or an angry customer.
+func _on_got_off(seat: int) -> void:
+	cabin.leave(seat)
+	paid_seats.erase(seat)
+	if question.get("seat", 0) == seat:
+		question = {}
+		_next()
+	for i in queue.size():
+		if queue[i].seat == seat:
+			if queue[i].owed:
+				_tell("Seat %d got off without their KSh %d change!" % [seat, queue[i].given], false)
+			else:
+				asked += 1
+				_tell("Seat %d got off without paying!" % seat, false)
+			queue.remove_at(i)
+			if i == 0 and question.is_empty():
+				_next()
+			return
+
+
+## Serve this passenger now. The tags call it, and so does a tap on the person.
+func serve(seat: int) -> void:
+	if not question.is_empty():
+		return
+	for i in range(1, queue.size()):
+		if queue[i].seat == seat:
+			queue.push_front(queue.pop_at(i))
+			_next()
+			return
+
+
+## What a passenger still needs: "pay", "owed", "paid", or "ask" while they claim to have paid.
+func status(seat: int) -> String:
+	if question.get("seat", 0) == seat:
+		return "ask"
+	for q in queue:
+		if q.seat == seat:
+			return "owed" if q.owed else "pay"
+	return "paid"
+
+
+func inside() -> bool:
+	return not _outside and is_instance_valid(cabin)
+
+
+func look_outside(on: bool) -> void:
+	_outside = on
+	_look.text = "Look inside" if on else "Look outside"
+	_tags.visible = not on
+	if is_instance_valid(cabin):
+		cabin.visible = not on
+		_player._body.visible = on
+		if on:
+			cabin.release()
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not visible or not inside() or not e is InputEventScreenTouch or not e.pressed or _panel.get_global_rect().has_point(e.position):
+		return
+	var best := 90.0
+	var seat := 0
+	for id: int in tags:
+		var gap: float = tags[id].get_global_rect().get_center().distance_to(e.position - Vector2(0, 50))
+		if tags[id].visible and gap < best:
+			best = gap
+			seat = id
+	if seat > 0:
+		serve(seat)
+
+
+const LOOKS := {"pay": Color("f2b632"), "owed": Color("ff8a5c"), "paid": Color("2f8f5b"), "ask": Color("ffffff")}
+
+## Keeps a tag over every head: seat number, what they need, and who gets off next.
+func _draw_tags() -> void:
+	var cam := get_viewport().get_camera_3d()
+	var here := {}
+	for a in trip.aboard:
+		var seat: int = a.get("seat", 0)
+		if seat < 1 or seat > cabin.seat_count():
+			continue
+		here[seat] = true
+		if not tags.has(seat):
+			var nb := CareerUi.button(_tags, "", func() -> void: serve(seat), false, 18)
+			nb.custom_minimum_size = Vector2(64, 0)
+			tags[seat] = nb
+		var b: Button = tags[seat]
+		var kind := status(seat)
+		var words := "%d  Paid" % seat
+		if kind == "ask":
+			words = "%d  Paid?" % seat
+		elif kind != "paid":
+			for q in queue:
+				if q.seat == seat:
+					words = ("%d  Owed %d" if q.owed else "%d  %d/-") % [seat, q.given]
+		if a.dest <= trip.next_stage:
+			words += "\nnext stop"
+		var served_now: bool = kind == "ask" or (question.is_empty() and not queue.is_empty() and queue[0].seat == seat)
+		var look := kind + str(served_now)
+		if b.get_meta("look", "") != look:
+			b.set_meta("look", look)
+			var s := CareerUi.box(LOOKS[kind], 7)
+			s.content_margin_left = 8
+			s.content_margin_right = 8
+			s.content_margin_top = 2
+			s.content_margin_bottom = 3
+			if served_now:
+				s.set_border_width_all(4)
+				s.border_color = Color.WHITE if kind != "ask" else Hud.YELLOW
+			for state: String in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(state, s)
+			for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+				b.add_theme_color_override(c, Color.WHITE if kind == "paid" else Hud.INK)
+			b.z_index = 30 if served_now else 20 - seat   # front rows over the rows behind
+		b.text = words
+		b.reset_size()
+		var at := cabin.head(seat)
+		b.visible = not cam.is_position_behind(at)
+		b.position = cam.unproject_position(at) - Vector2(b.size.x * 0.5, b.size.y + 4.0)
+	for seat: int in tags.keys():
+		if not here.has(seat):
+			tags[seat].queue_free()
+			tags.erase(seat)
+
+
 func step(dt: float) -> void:
+	if inside():
+		_draw_tags()
 	_say_time -= dt
 	_say.modulate.a = clampf(_say_time * 2.0, 0.0, 1.0)
 	var i := mini(trip.next_stage, trip.last_stage)
@@ -114,13 +263,20 @@ func step(dt: float) -> void:
 		_ask_call()
 	if question.is_empty() and queue.is_empty():
 		return
-	_wait += dt
+	if question.is_empty():
+		# Each passenger keeps their own patience, so jumping between them does not reset it.
+		queue[0].wait += dt
+		_wait = queue[0].wait
+	else:
+		_wait += dt
 	if _bar:
 		_bar.value = 1.0 - _wait / PATIENCE
 	if _wait > PATIENCE:
 		if question.is_empty():
-			asked += 1
-			queue.pop_front()
+			var q: Dictionary = queue.pop_front()
+			cabin.hold(q.seat, 0)
+			paid_seats.append(q.seat)
+			asked += 0 if q.owed else 1
 			_tell("Too slow! The passenger got tired of waiting.", false)
 		question = {}
 		_next()
@@ -154,7 +310,9 @@ func _ask_call() -> void:
 func _ask_paid() -> void:
 	var has_paid: bool = randf() < 0.5 or queue.is_empty()
 	var seat: int = paid_seats[randi() % paid_seats.size()] if has_paid else queue[randi() % queue.size()].seat
-	question = {"text": "Seat %d says: \"I have paid already!\" Is that true?" % seat, "options": ["Yes, they paid", "No, not yet"], "answer": "Yes, they paid" if has_paid else "No, not yet", "kind": "paid"}
+	if not has_paid and queue.any(func(q: Dictionary) -> bool: return q.seat == seat and q.owed):
+		return
+	question = {"text": "Seat %d says: \"I have paid already!\" Is that true?" % seat, "options": ["Yes, they paid", "No, not yet"], "answer": "Yes, they paid" if has_paid else "No, not yet", "kind": "paid", "seat": seat}
 
 
 func choose(option: String) -> void:
@@ -184,12 +342,20 @@ func give() -> void:
 		return
 	var q: Dictionary = queue.pop_front()
 	var due: int = q.given - q.fare
-	asked += 1
+	cabin.hold(q.seat, 0)
+	asked += 0 if q.owed else 1
 	if tray == due:
-		right += 1
+		right += 0 if q.owed else 1
 		_tell("Asante! Exactly KSh %d." % due, true)
 	elif tray < due:
+		# They keep an "Owed" tag until you give them the rest.
 		_tell("Hey! My change is KSh %d short." % (due - tray), false)
+		q.fare = 0
+		q.given = due - tray
+		q.owed = true
+		queue.append(q)
+		_next()
+		return
 	else:
 		_tell("You gave KSh %d too much." % (tray - due), false)
 	paid_seats.append(q.seat)
@@ -207,9 +373,16 @@ func accuracy() -> float:
 
 
 func stop() -> void:
+	look_outside(true)
 	visible = false
 	queue.clear()
 	question = {}
+	for seat: int in tags:
+		tags[seat].queue_free()
+	tags.clear()
+	if is_instance_valid(cabin):
+		cabin.queue_free()
+	cabin = null
 
 
 func _show() -> void:
@@ -219,7 +392,7 @@ func _show() -> void:
 	_tray_label = null
 	_bar = null
 	if question.is_empty() and queue.is_empty():
-		CareerUi.text(_box, "Everyone has paid. Enjoy the ride.", 24, CareerUi.SOFT)
+		CareerUi.text(_box, "Everyone has paid. Enjoy the ride.", 24, CareerUi.SOFT, true)
 		return
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
@@ -232,24 +405,29 @@ func _show() -> void:
 	_box.add_child(_bar)
 	if not question.is_empty():
 		CareerUi.text(_box, question.text, 26, Color.WHITE, true)
-		var h := HBoxContainer.new()
+		var h := VBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
 		_box.add_child(h)
 		for o: String in question.options:
 			var b := CareerUi.button(h, o, func() -> void: choose(o), false, 21)
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b.size_flags_stretch_ratio = 1.0
-			b.clip_text = false
-			b.custom_minimum_size = Vector2(0, 84)
+			b.custom_minimum_size = Vector2(0, 74)
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
 	var q := queue[0]
-	var row := HBoxContainer.new()
-	_box.add_child(row)
-	CareerUi.text(row, "Seat %d to %s. Fare KSh %d" % [q.seat, trip.route.stage_name(q.dest), q.fare], 26, Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CareerUi.text(row, "Gives you KSh %d" % q.given, 28, Hud.YELLOW)
-	var notes := HBoxContainer.new()
-	notes.add_theme_constant_override("separation", 8)
+	if q.owed:
+		CareerUi.text(_box, "Seat %d is still owed change" % q.seat, 26, Color.WHITE, true)
+		CareerUi.text(_box, "Give KSh %d" % q.given, 28, LOOKS.owed)
+	else:
+		CareerUi.text(_box, "Seat %d to %s" % [q.seat, trip.route.stage_name(q.dest)], 26, Color.WHITE, true)
+		var row := HBoxContainer.new()
+		_box.add_child(row)
+		CareerUi.text(row, "Fare KSh %d" % q.fare, 26, Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		CareerUi.text(row, "Gives you %d" % q.given, 28, Hud.YELLOW)
+	var notes := GridContainer.new()
+	notes.columns = 3
+	notes.add_theme_constant_override("h_separation", 8)
+	notes.add_theme_constant_override("v_separation", 8)
 	_box.add_child(notes)
 	for n: int in NOTES:
 		var b := CareerUi.button(notes, str(n), func() -> void: add_note(n), false, 28)
@@ -258,11 +436,10 @@ func _show() -> void:
 	var last := HBoxContainer.new()
 	last.add_theme_constant_override("separation", 10)
 	_box.add_child(last)
-	_tray_label = CareerUi.text(last, "", 26, Color.WHITE)
-	_tray_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tray_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_tray_label = CareerUi.text(_box, "", 26, Color.WHITE)
+	_box.move_child(_tray_label, last.get_index())
 	add_note(0)
 	CareerUi.button(last, "Clear", func() -> void: add_note(-tray), false, 24)
-	CareerUi.button(last, "Give change", give, true, 26)
+	CareerUi.button(last, "Give change", give, true, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if queue.size() > 1:
-		CareerUi.text(_box, "%d more waiting to pay" % (queue.size() - 1), 20, CareerUi.SOFT)
+		CareerUi.text(_box, "%d more to serve. Tap a passenger to pick who is next." % (queue.size() - 1), 20, CareerUi.SOFT, true)

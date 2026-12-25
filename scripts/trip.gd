@@ -6,10 +6,16 @@ signal message(text: String, good: bool)
 signal sound(name: String)
 signal finished(result: Dictionary)
 signal boarded(dest: int, paid: int)
+signal got_off(seat: int)
+signal on_time(stage: int, pay: int)
 
 const SEATS := 14
 const TARGET := 1200
 const HAIL_FARE := 80
+# The timetable: seconds allowed per metre of road and per stage, and what each stage reached on time pays.
+const PACE := 0.1
+const STOP_TIME := 15.0
+const ON_TIME_PAY := 25
 const STANDING := 4           # how many can squeeze in beyond the seats
 
 var route: Route
@@ -33,6 +39,9 @@ var carried := 0
 var comfort := 100.0
 var time := 0.0
 var next_stage := 1
+var due: Array[float] = []   # when each stage should be reached, empty for a private drive
+var punctual := 0            # pay earned for being on time
+var stages_on_time := 0
 var at_stage := -1
 var done := false
 var _timer := 0.0
@@ -44,6 +53,8 @@ var _greeted := -1
 func setup(r: Route) -> void:
 	route = r
 	rng.randomize()
+	if rules and not free_drive:
+		due = timetable(route.STAGE_S)
 	for i in Route.STAGE_S.size():
 		var list: Array[Dictionary] = []
 		if i < Route.STAGE_S.size() - 1 and not free_drive:
@@ -55,6 +66,32 @@ func setup(r: Route) -> void:
 				list.append({"node": p, "dest": rng.randi_range(i + 1, Route.STAGE_S.size() - 1)})
 		waiting.append(list)
 	_place_hailers()
+
+
+## Set once at the start, so a clever way round a jam beats the clock.
+static func timetable(stages: Array[float]) -> Array[float]:
+	var out: Array[float] = [0.0]
+	for i in range(1, stages.size()):
+		out.append((stages[i] - stages[0]) * PACE + i * STOP_TIME)
+	return out
+
+
+## Seconds left until the next stage is due. Negative when late.
+func time_left() -> float:
+	return due[mini(next_stage, last_stage)] - time if not due.is_empty() else 0.0
+
+
+func _clock_in(stage: int) -> bool:
+	if due.is_empty() or time > due[stage]:
+		return false
+	# The last stage counts once for every leg of the route.
+	var pay := ON_TIME_PAY * (last_stage if stage >= last_stage else 1)
+	punctual += pay
+	stages_on_time += 1
+	on_time.emit(stage, pay)
+	message.emit("On time! + KSh %d" % pay, true)
+	sound.emit("coin")
+	return true
 
 
 func _stand(p: Node3D, i: int, j: int) -> void:
@@ -105,7 +142,10 @@ func _hail(dt: float, p: Player) -> void:
 
 
 func _board(w: Dictionary, paid: int, p: Player) -> void:
-	aboard.append({"dest": w.dest, "late": false})
+	var seat := 1
+	while aboard.any(func(a: Dictionary) -> bool: return a.get("seat", 0) == seat):
+		seat += 1
+	aboard.append({"dest": w.dest, "late": false, "seat": seat, "look": w.node.mesh, "size": w.node.scale.x})
 	carried += 1
 	fares += paid
 	boarded.emit(w.dest, paid)
@@ -173,6 +213,9 @@ func _serve(dt: float, p: Player) -> void:
 		return
 	if at_stage >= next_stage:
 		next_stage = at_stage + 1
+		if _clock_in(at_stage):
+			_timer = 1.0         # a moment to read the good news
+			return
 	for a in aboard:
 		if a.dest <= at_stage:
 			_drop(a, p)
@@ -198,6 +241,7 @@ func _serve(dt: float, p: Player) -> void:
 
 func _drop(a: Dictionary, p: Player) -> void:
 	aboard.erase(a)
+	got_off.emit(a.get("seat", 0))
 	_said_full = false
 	if comfort >= 70.0 and not a.late:
 		var tip := 5 if comfort < 90.0 else 10
@@ -207,6 +251,8 @@ func _drop(a: Dictionary, p: Player) -> void:
 	else:
 		sound.emit("door")
 	var n := Vehicles.person(rng)
+	if a.get("look"):
+		n.mesh = a.look      # the same person who got in
 	n.position = route.point(p.s - 0.6, p.d - 1.1, 0.1)
 	n.rotation.y = p.yaw + PI / 2.0
 	add_child(n)
@@ -244,7 +290,7 @@ func jolt(strength: float, text: String) -> void:
 func _finish() -> void:
 	done = true
 	finished.emit({"fares": fares, "tips": tips, "fines": fines(), "offences": rules.caught if rules else [], "knocks": knocks, "carried": carried, "comfort": comfort,
-		"time": time, "target": target})
+		"time": time, "target": target, "on_time": punctual, "stages_on_time": stages_on_time, "stages": last_stage})
 
 
 func fines() -> int:

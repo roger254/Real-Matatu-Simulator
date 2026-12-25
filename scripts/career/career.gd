@@ -194,6 +194,8 @@ func finish_trip(r: Dictionary) -> Dictionary:
 		car.wear = minf(100.0, car.wear + 3.0 + r.get("knocks", 0) * 2.0)
 	bill.append(["Tips", tips])
 	net += tips
+	bill.append(["On-time pay, %d of %d stages" % [r.get("stages_on_time", 0), r.get("stages", 0)], int(r.get("on_time", 0))])
+	net += int(r.get("on_time", 0))
 	if r.fines > 0:
 		bill.append(["Fines", -int(r.fines)])
 		net -= int(r.fines)

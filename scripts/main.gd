@@ -309,7 +309,7 @@ func _on_work(kind: String) -> void:
 		player.locked = false
 		hud.show_game(false)
 		hud._panel.visible = false
-		conductor.start(trip)
+		conductor.start(trip, player)
 	else:
 		state = MENU
 		_on_start()
@@ -449,6 +449,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _camera(dt: float) -> void:
 	_cam_yaw = lerp_angle(_cam_yaw, player.yaw, clampf(dt * 4.5, 0.0, 1.0))
 	cam.h_offset = 0.0
+	if conductor.inside():
+		conductor.cabin.place(cam, player._body)
+		return
 	var rise := route.slope_at(player.s)
 	if career_ui.visible:
 		# Your car stands to the right of the menu.

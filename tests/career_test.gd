@@ -35,6 +35,12 @@ func _initialize() -> void:
 	_crews()
 	_saving()
 	_speeds()
+	var t := Trip.timetable([100.0, 900.0, 2400.0] as Array[float])
+	ok(t == ([0.0, 95.0, 260.0] as Array[float]), "the timetable follows the distance between stages of any route")
+	var late := Career.new("user://career_test_time.json")
+	late.licensed = true
+	var paid := late.finish_trip({"fares": 1300, "tips": 0, "fines": 0, "comfort": 90.0, "target": 1200, "on_time": 175})
+	ok(late.money == 275 and paid.bill.any(func(b: Array) -> bool: return b[0].begins_with("On-time pay") and b[1] == 175), "on-time pay is on the bill and in the savings")
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
 
