@@ -4,7 +4,7 @@ extends SceneTree
 
 const TESTER := "res://scripts/tester/"
 const REAL := "user://tester_real.json"
-const SLOT := "user://tester.json"
+const SLOT := "user://tester_real_tester.json"
 
 var bad := 0
 var main: Node
@@ -40,7 +40,7 @@ func arrived() -> void:
 func _initialize() -> void:
 	Career.test_path = REAL
 	Opening.in_tests = true
-	for f: String in [REAL, SLOT, "user://tester_trip.dat", "user://tester_real_trip.dat"]:
+	for f: String in [REAL, SLOT, "user://tester_real_tester_trip.dat", "user://tester_real_trip.dat"]:
 		DirAccess.remove_absolute(f)
 	var real := Career.new()
 	real.money = 777
