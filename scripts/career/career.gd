@@ -210,6 +210,7 @@ func return_lost() -> bool:
 		return false
 	lost.take_back()
 	standing._move(LostFound.THANKS)
+	story.boost.add(Boost.LOST)
 	_done()
 	return true
 
@@ -270,11 +271,11 @@ func finish_roam(r: Roam) -> Dictionary:
 	return {"km": r.metres / 1000.0, "fuel": fuel, "fines": r.fines}
 
 
-func finish_shift(accuracy: float, extra: int, right := 0, fined := false) -> int:
+func finish_shift(accuracy: float, extra: int, right := 0, fined := false, boosted := false) -> int:
 	var pay := CONDUCTOR_PAY + int(round(clampf(accuracy, 0.0, 1.0) * 10.0)) * 10 + extra
 	money = maxi(0, money + pay)
 	shifts += 1
-	last_shift = standing.after_shift(accuracy, fined)
+	last_shift = standing.after_shift(accuracy, fined, boosted)
 	if suspended > 0:
 		suspended -= 1
 		if suspended == 0:

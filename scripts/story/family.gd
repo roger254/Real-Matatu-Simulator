@@ -57,6 +57,14 @@ func message() -> String:
 	return plan()[3] if saved * 2 >= plan()[1] else plan()[2]
 
 
+## Minutes of double XP that sending this much brings. A plan brings the same however it is split.
+func minutes(amount: int) -> int:
+	if finished():
+		return 0
+	var cost: int = plan()[1]
+	return Boost.MUM * mini(saved + amount, cost) / cost - Boost.MUM * saved / cost
+
+
 ## Money left over from one plan never leaves your pocket.
 func send(c: Career, amount: int) -> int:
 	if finished():
@@ -64,6 +72,7 @@ func send(c: Career, amount: int) -> int:
 	var n := mini(amount, plan()[1] - saved)
 	if n <= 0 or not c._spend(n):
 		return 0
+	c.story.boost.add(minutes(n))
 	saved += n
 	sent += n
 	if saved >= plan()[1]:

@@ -45,7 +45,7 @@ static func stage(area: AreaMap, list: VBoxContainer) -> void:
 	else:
 		var need := hub.mending.cost(id, i)
 		var have := hub.mending.collected(id, i)
-		_buy(list, "Harambee: %d hole%s" % [holes, "" if holes == 1 else "s"], "KSh %s of %s collected" % [Career.cash(have), Career.cash(need)], mini(RoadMending.GIFT, need - have), c.money, func() -> void: hub.mending.give(id, i))
+		_buy(list, "Harambee: %d hole%s" % [holes, "" if holes == 1 else "s"], "KSh %s of %s collected. The whole job brings %d min of double XP" % [Career.cash(have), Career.cash(need), Boost.ROAD], mini(RoadMending.GIFT, need - have), c.money, func() -> void: hub.mending.give(id, i))
 	var called: String = hub.panya.known.get(id, {}).get(i, "")
 	if called != "":
 		CareerUi.text(list, "Your short cut. Name it:", SMALL, CareerUi.SOFT)
@@ -105,7 +105,7 @@ static func tests(area: AreaMap, list: VBoxContainer) -> void:
 	var hub := area.places
 	var best := hub.best
 	CareerUi.text(list, "Driving tests, %d of %d stars" % [hub.tests.total(), SkillTests.TESTS.size() * 3], 22, CareerUi.YELLOW)
-	var why := "Get your licence first." if not hub.career.licensed else ("Finish your trip first." if area.in_trip else "KSh %d for every new star." % SkillTests.PRIZE)
+	var why := "Get your licence first." if not hub.career.licensed else ("Finish your trip first." if area.in_trip else "KSh %d and %d min of double XP for every new star." % [SkillTests.PRIZE, Boost.TEST_STAR])
 	CareerUi.text(list, why, SMALL, CareerUi.SOFT, true)
 	for i in SkillTests.TESTS.size():
 		var row := HBoxContainer.new()
