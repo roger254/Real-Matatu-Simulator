@@ -95,6 +95,9 @@ static func _whole(data: Dictionary) -> bool:
 		return false
 	if not _list(data.get("extras", []), func(x: Variant) -> bool: return x is Dictionary and x.values().all(_number)):
 		return false
+	var load: Variant = data.get("load", [0, 0, 0.0, 0])
+	if not (_list(load, _number) and load.size() == 4):
+		return false
 	var rules: Variant = data.get("rules", [[], false, {}])
 	return rules is Array and rules.size() == 3 and rules[1] is bool and rules[2] is Dictionary \
 		and _list(rules[0], func(o: Variant) -> bool: return o is Dictionary and _number(o.get("fine")) and _number(o.get("points")) and o.get("label") is String)
