@@ -90,6 +90,8 @@ func _draw() -> void:
 	for j in jams.jams:
 		if j.at > from and j.at - 90.0 < to:
 			var tail := maxf(j.at - (40.0 if j.level == 1 else 75.0), from)
+			if tail >= to:
+				continue
 			var d := Route.LANE_INNER if Route.on_back(j.at) else (Route.LANE_INNER + Route.LANE_OUTER) * 0.5
 			draw_polyline(_stretch(tail, minf(j.at, to), d), JAM[j.level], 7.0, true)
 	for b in Route.BUMPS:
@@ -138,8 +140,8 @@ func _road(from: float, to: float) -> void:
 	# A back road is narrower, so the line is drawn in pieces.
 	var a := from
 	for edge: float in [Route.BACK[0], Route.BACK[1], to]:
-		if edge > a:
-			var b := minf(edge, to)
+		var b := minf(edge, to)
+		if b > a:
 			draw_polyline(_stretch(a, b), ROAD, Route.half_at((a + b) * 0.5) * 2.0 * SCALE, true)
 			a = b
 
