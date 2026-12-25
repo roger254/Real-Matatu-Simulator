@@ -43,6 +43,7 @@ func setup(c: Career, menu: CareerUi) -> void:
 	_panel.anchor_bottom = 1.0
 	_panel.offset_left = -SIDE
 	var st := Board.page(18.0)
+	st.bg_color.a = 1.0
 	st.set_corner_radius_all(0)
 	_panel.add_theme_stylebox_override("panel", st)
 	_root.add_child(_panel)

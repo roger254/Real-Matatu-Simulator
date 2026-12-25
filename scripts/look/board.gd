@@ -94,7 +94,7 @@ static func key(col: Color, state := "normal", lip := 4) -> StyleBoxFlat:
 			b.bg_color = col.darkened(0.14)
 			b.content_margin_top = 4 + lip
 		"disabled":
-			b.bg_color = Color("353b45")          # readable on the dark pages and on the white boards
+			b.bg_color = Color("23272e")          # readable on the dark pages and on the white boards
 			return b
 	if state != "pressed":
 		b.border_width_bottom = lip

@@ -34,6 +34,8 @@ func _initialize() -> void:
 		await _pages()
 	if part in ["", "drive"]:
 		await _drive()
+	if part in ["", "shift"]:
+		await _shift()
 	quit()
 
 
@@ -128,9 +130,13 @@ func _drive() -> void:
 	main.trip._finish()
 	await create_timer(1.5).timeout
 	await snap("drive_5_result")
-	main._panel_pressed(true)
+
+
+func _shift() -> void:
 	main._on_work("conduct")
-	await create_timer(7.0).timeout
-	await snap("drive_6_fares")
+	await create_timer(1.0).timeout
+	main.conductor.question = {}
+	main.conductor._fill()
+	await snap("shift_1_fares")
 	main.conductor.menu_pressed.emit()
-	await snap("drive_7_shift_menu")
+	await snap("shift_2_menu")
