@@ -75,7 +75,7 @@ func inside(p: Player, on: bool) -> bool:
 
 ## The words on the back window and across the top of the windscreen.
 func _words(root: Node3D, info: Dictionary, f: Dictionary) -> void:
-	if f.slogan == "none":
+	if f.slogan == "none" or not GLASS.has(info.model):
 		return
 	var words: String = Workshop.option("slogan", f.slogan)[0]
 	var id: String = info.model
