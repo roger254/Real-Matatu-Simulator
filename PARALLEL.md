@@ -24,4 +24,6 @@ Who owns what:
 
 Hidden cars: the model side supplies the look (`Vehicles`), the career side supplies stats, prices and saving. Agree on one id string per car.
 
+New feature, new scene: add a line to `scripts/tester/scenes.gd`, so testers can go straight to it. What a line may say is at the top of that file, and `tools/test.sh tester` opens them all.
+
 Handing over: push your feature branch and tell whoever merges. Pictures and new models are easier to judge when you say which test or script shows them.
