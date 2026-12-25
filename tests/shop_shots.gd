@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of the shop and what it sells: godot --path . -s tests/shop_shots.gd -- DIR
+## Pictures of the shop and what it sells: godot --path . -s tests/shop_shots.gd -- DIR [cars|money]
 
 func _shot(path: String, frames := 40) -> void:
 	for i in frames:
@@ -10,7 +10,7 @@ func _shot(path: String, frames := 40) -> void:
 
 func _initialize() -> void:
 	var dir: String = OS.get_cmdline_user_args()[0]
-	Career.test_path = "user://shop_shots.json"
+	Career.test_path = "user://shop_shots_%d.json" % OS.get_process_id()
 	for p in [Career.test_path, Shop._path(), Ads._path()]:
 		SafeFile.drop(p)
 	ShopUi.try_out = true
@@ -27,6 +27,7 @@ func _initialize() -> void:
 	main.shop._page = ""
 	main.shop.close()
 	main.shop._begin()
+	var part: String = (OS.get_cmdline_user_args() + PackedStringArray(["", ""]))[1]
 	var c: Career = main.career
 	c.licensed = true
 	c.money = 400000
@@ -40,7 +41,7 @@ func _initialize() -> void:
 	Shop.take(Shop.GOODS.keys(), [])
 	var looks := [["matatu_14", "leso", "teal", "yellow", "white"], ["matatu_14", "kitenge", "navy", "orange", "red"], ["matatu_14", "speakers", "night", "sky", "pink"], ["matatu_14", "crown", "maroon", "gold", "white"],
 		["matatu_14", "legend", "cream", "orange", "brown"], ["nyota", "legend", "sky", "white", "navy"]]
-	for i in looks.size():
+	for i in (looks.size() if part != "money" else 0):
 		var l: Array = looks[i]
 		var car := c._add_car(l[0], 55.0)
 		c.workshop.put_on(car, {"graphic": l[1], "paint": l[2], "accent": l[3], "third": l[4], "under": "aqua", "strips": "pink", "covers": "kitenge" if i % 2 else "neon"})
@@ -51,8 +52,14 @@ func _initialize() -> void:
 			main.garage._look_from("inside")
 			await _shot("%s/inside_%d.jpg" % [dir, i], 60)
 		main.garage.close()
+	if part == "cars":
+		quit()
+		return
+	if c.cars.is_empty():
+		c._add_car(CarData.FIRST, 55.0)
 	main.career_ui.open("garage")
 	await _shot(dir + "/garage.jpg", 10)
+	main.career_ui.close()
 	main._new_trip()
 	main.state = main.DRIVING
 	main._on_finished({"carried": 24, "comfort": 88, "fares": 3200, "tips": 120, "target": 0, "fines": 500, "offences": [], "on_time": 200, "stages": 5, "stages_on_time": 4})

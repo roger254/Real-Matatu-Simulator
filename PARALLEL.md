@@ -18,6 +18,8 @@ GitHub runs `tools/test.sh` on every push to `development` and the feature branc
 
 Two Android builds make the same app. `tools/build_android.sh` is the one for testers. `tools/build_gradle.sh` is for add-ons such as purchases: put an add-on in `addons/`, and GitHub's "Gradle build" run makes the app, compares it with the other build and starts it on an emulator. That comparison fails when an add-on brings a new permission, so change it on purpose in `tools/compare_builds.sh`.
 
+Shop and ads (0.9.0): the rules are in `scripts/shop/`, Google's side is `addons/matatu_shop/`, and `scripts/tester/pretend_store.gd` stands in for it in tester versions, with the same calls and signals. A build without Gradle has no shop and no ads. Keep to these: what is sold changes looks and sounds only, no game money and nothing by chance is for sale, and no ad comes while driving. New things for a pack go in `PACKS` in `scripts/career/workshop.gd`, at price 0 and without effects; `shop_test` checks this. The ads are Google's test ads until the AdMob account exists, and `shop_test` fails for any others.
+
 Who owns what:
 
 - Streets, route, light, builds, merging: `scripts/street_set.gd`, `world_builder.gd`, `route.gd`, `mats.gd`, `kit.gd`, `shaders/`, `assets/street/`, `tools/`, `export_presets.cfg`, `project.godot` version numbers.

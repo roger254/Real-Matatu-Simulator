@@ -163,7 +163,7 @@ vec2 laid(vec3 p, vec3 n) {
 	}
 	if (design == 18) {
 		// Fine lines that part round a crown.
-		vec2 c = vec2(p.z - span.z * 0.5, (y - 0.40) * span.y);
+		vec2 c = vec2(p.z - span.z * 0.5, (y - 0.39) * span.y) / 1.45;
 		float part = 0.21 * exp(-c.x * c.x * 5.0);
 		float line = edge(0.011 - abs(abs(c.y) - 0.075 - part)) + edge(0.005 - abs(abs(c.y) - 0.115 - part));
 		float peak = 0.03 + 0.12 * abs(fract(c.x / 0.18 + 0.5) - 0.5) * 2.0 * (1.0 - 0.5 * abs(c.x) / 0.27);

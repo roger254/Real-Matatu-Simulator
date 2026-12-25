@@ -11,7 +11,7 @@ const LEGEND := "legend_edition"
 ## Product id in Play Console -> [name, about, price in the pretend shop]. An id can never be changed once it is made there.
 ## The real price always comes from Google Play, in the player's own money.
 const GOODS := {
-	PASS: ["Owner's Pass", "No more full-screen ads between working days. The Owner's Crown design for every car, and one extra parking place. Ads you choose to watch stay, because they give you something.", "KSh 350"],
+	PASS: ["Owner's Pass", "No more full-screen ads between working days. The Owner's Crown design for every car, and one more parking place. You can still choose ads that pay you.", "KSh 350"],
 	PACK: ["Paint and sound pack", "Three designs: Leso, Kitenge and Loud speakers. Three horns, two light colours and two sets of seat covers. For every car you own, now and later.", "KSh 150"],
 	LEGEND: ["Legend edition", "Turns your 14-seater or minibus into a chrome classic from the seventies. It drives just as before.", "KSh 250"],
 }

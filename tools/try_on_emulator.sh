@@ -1,11 +1,12 @@
 #!/bin/bash
 # Starts the game on an Android emulator and checks that it runs and draws something.
 # Usage: ANDROID_HOME=... tools/try_on_emulator.sh game.apk DIR    leaves a picture and the log in DIR
+# Then it starts twice more as a grown-up player: once to see that Google's test ads load, once without internet.
 # The APK needs the x86_64 library: X86=1 tools/build_gradle.sh apk
 set -euo pipefail
 APK=$1; OUT=$2; mkdir -p "$OUT"
 ID=com.theangrybot254.realmatatusimulator
-IMAGE="system-images;android-34;default;x86_64"
+IMAGE="system-images;android-34;google_apis;x86_64"
 SDK=$ANDROID_HOME/cmdline-tools/latest/bin
 ADB=$ANDROID_HOME/platform-tools/adb
 # The two Android tools disagree on where emulators live unless told.
@@ -59,3 +60,26 @@ P
 echo "The picture has $COLOURS colours"
 [ "$COLOURS" -gt 200 ] || { echo "The screen looks blank"; exit 1; }
 echo "The game starts and draws."
+
+start() { # seconds, name of the log
+	"$ADB" shell am force-stop $ID
+	"$ADB" logcat -c
+	"$ADB" shell monkey -p $ID -c android.intent.category.LAUNCHER 1 > /dev/null
+	sleep "$1"
+	"$ADB" logcat -d > "$OUT/$2.txt"
+	grep "MatatuShop" "$OUT/$2.txt" | grep -v " V \| D " | cut -c1-220 | head -20 || true
+	[ -n "$("$ADB" shell pidof $ID || true)" ] || { grep -E "FATAL|F DEBUG|AndroidRuntime" "$OUT/$2.txt" | tail -40; echo "The game stopped"; exit 1; }
+	if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$OUT/$2.txt"; then echo "The log has errors"; exit 1; fi
+}
+if grep -q "MatatuShop" "$OUT/log.txt" && ! grep -q "Ads are ready" "$OUT/log.txt"; then echo "Nothing about ads starts before the age is known."; else echo "Ads started without an age, or the shop is missing"; exit 1; fi
+"$ADB" root > /dev/null; sleep 5; timeout 60 "$ADB" wait-for-device
+DIR=/data/data/$ID/files
+"$ADB" shell "printf '[ads]\n\nborn=1990\nseen=0\nlast=0\ndate=\"\"\n' > $DIR/ads.cfg; chown \$(stat -c %u:%g $DIR) $DIR/ads.cfg; chmod 600 $DIR/ads.cfg; restorecon $DIR/ads.cfg"
+start 75 with_internet
+"$ADB" exec-out screencap -p > "$OUT/with_internet.png"
+grep -q "Ads are ready to load" "$OUT/with_internet.txt" || { echo "The ads did not start"; exit 1; }
+grep -q "An ad that pays is ready" "$OUT/with_internet.txt" || { echo "No test ad came"; exit 1; }
+"$ADB" shell svc wifi disable; "$ADB" shell svc data disable; sleep 5
+start 45 no_internet
+if grep -q "is ready$" "$OUT/no_internet.txt"; then echo "The internet was still there, so this proves nothing"; exit 1; fi
+echo "It loads Google's test ads, and runs without internet."

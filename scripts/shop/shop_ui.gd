@@ -182,8 +182,18 @@ func _shop_page() -> void:
 		CareerUi.text(_list, _note, 21, CareerUi.GOOD if _good else CareerUi.BAD, true)
 	if state == "away":
 		CareerUi.text(_list, "Google Play can't be reached now, so nothing can be bought. What you own keeps working.", 21, CareerUi.BAD, true)
+	# On a small screen, or with bigger text, the list moves and the buttons below stay in sight.
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size.y = clampf(get_viewport().get_visible_rect().size.y - 305.0, 200.0, 440.0)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 12
+	_list.add_child(scroll)
+	var all := VBoxContainer.new()
+	all.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	all.add_theme_constant_override("separation", 10)
+	scroll.add_child(all)
 	for id: String in Shop.GOODS:
-		_good_card(id)
+		_good_card(all, id)
 	var r := _feet()
 	_wide(r, "Restore purchases", restore, false)
 	if store.privacyNeeded():
@@ -191,13 +201,14 @@ func _shop_page() -> void:
 	_wide(r, "Done", close, true)
 
 
-func _good_card(id: String) -> void:
+func _good_card(all: Control, id: String) -> void:
 	var g: Array = Shop.GOODS[id]
 	var p := PanelContainer.new()
 	var st := CareerUi.box(Color(1, 1, 1, 0.06), 8)
 	st.set_content_margin_all(14)
 	p.add_theme_stylebox_override("panel", st)
-	_list.add_child(p)
+	p.mouse_filter = Control.MOUSE_FILTER_PASS
+	all.add_child(p)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 16)
 	p.add_child(h)
