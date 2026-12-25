@@ -72,7 +72,7 @@ func _stretch(from: float, to: float, d := 0.0) -> PackedVector2Array:
 
 
 func _draw() -> void:
-	if route == null:
+	if route == null or not is_instance_valid(trip):     # drawn a moment later than asked: the trip may be over
 		return
 	_view = Transform2D(0.0, CAR_AT) * Transform2D(player.yaw, Vector2.ZERO).scaled(Vector2.ONE * SCALE) * Transform2D(0.0, -Vector2(player.position.x, player.position.z))
 	var from := maxf(player.s - BEHIND, 0.0)

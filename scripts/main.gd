@@ -49,11 +49,14 @@ var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var _away := false            # the phone was put away while the road changed
 var tester: CanvasLayer       # the tester menu, null in the public version
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
 
 func _ready() -> void:
+	# Arrows and stars, which the letters lack and a browser cannot lend.
+	ThemeDB.fallback_font.fallbacks = [load("res://assets/fonts/signs.ttf")]
 	var args := OS.get_cmdline_user_args()
 	career = Career.new("user://autodrive.json" if "--autodrive" in args else Career.slot)
 	if "--autodrive" in args:
@@ -333,7 +336,7 @@ func _junction() -> void:
 	elif route.is_panya(from):
 		hud.offer("%s is %s ahead. You know a short cut here." % [Route.ALL[route.id].road, jams.report(from)], "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	else:
-		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
+		hud.offer("%s is %s ahead. %s is longer and rough%s." % [Route.ALL[route.id].road, jams.report(from), back[0], "" if jams.report(from) == "moving well" else ", but it may be quicker"],
 			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	if _turning and player.s > Route.turn_off(from) - 2.0:
 		_take_back_road(from, back[0])
@@ -375,8 +378,7 @@ func _next_road(label: String) -> void:
 	player.locked = false
 	player.speed = speed
 	await get_tree().process_frame
-	if state == TURNING:
-		state = DRIVING
+	_turned()
 	hud.fade(false)
 
 
@@ -411,8 +413,7 @@ func _take_back_road(from: int, label: String) -> void:
 	_cam_yaw = player.yaw
 	_camera(1.0)
 	await get_tree().process_frame
-	if state == TURNING:
-		state = DRIVING
+	_turned()
 	hud.fade(false)
 
 
@@ -566,8 +567,19 @@ func _on_start() -> void:
 	hud.show_game(true)
 
 
+## The new road is there. If the phone was put away meanwhile, the game waits for its player.
+func _turned() -> void:
+	if state == TURNING:
+		state = DRIVING
+		if _away:
+			_pause()
+	_away = false
+
+
 func _pause() -> void:
 	if state == TURNING:
+		_save_trip()
+		_away = opening == null
 		return
 	if state == DRIVING or state == CONDUCTING:
 		_save_trip()
