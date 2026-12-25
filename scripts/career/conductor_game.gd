@@ -4,6 +4,7 @@ extends CanvasLayer
 ## Otis drives meanwhile. Every passenger wears a tag that says what they still need from you.
 
 signal sound(name: String)
+signal menu_pressed
 
 const NOTES := [500, 200, 100, 50, 20, 10]
 const PATIENCE := 22.0        # at the shortest. Help.wait makes it longer.
@@ -59,6 +60,7 @@ func setup() -> void:
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_score = _outlined(top, 28)
 	_look = CareerUi.button(top, "Look outside", func() -> void: look_outside(not _outside), false, 21)
+	CareerUi.button(top, "Menu", func() -> void: menu_pressed.emit(), true, 21)
 	top.add_theme_constant_override("separation", 18)
 	_say = _outlined(_root, 30)
 	_say.anchor_right = 1.0

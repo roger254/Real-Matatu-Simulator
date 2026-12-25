@@ -105,7 +105,7 @@ func _play() -> void:
 	for thing: String in StageUpgrades.THINGS:
 		hub.stages.buy("City Centre", thing)
 	ok(hub.stages.built["City Centre"].size() == 4 and c.money == 50000 - 6000 - 14000, "a stage can be improved")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(3)
 	ok(main.trip.waiting[0].size() + main.trip.aboard.size() == 12 + c.standing.tier()[3], "three more people wait there")
 	await snap("p1_stage")
@@ -216,7 +216,7 @@ func _play() -> void:
 			f.restore(junk)
 	ok(true, "damaged saves are ignored")
 	hub2.free()
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	jump(130.0)
 	main.cam_mode = 0
 	await frames(30)

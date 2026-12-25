@@ -152,7 +152,7 @@ func _steps() -> void:
 
 func _levels() -> void:
 	var q: Quality = main.quality
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	for l: String in ["low", "ultra", "medium", "low", "high"]:
 		q.pick(l)
 		for i in 3:

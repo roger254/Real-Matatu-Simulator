@@ -32,7 +32,7 @@ func _initialize() -> void:
 	await snap("options")
 	main.help_ui._pick("change", true)
 	main.help_ui.close()
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	var g: ConductorGame = main.conductor
 	await play(400)
 	await snap("easy_call")

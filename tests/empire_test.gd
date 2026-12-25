@@ -283,7 +283,7 @@ func _cities() -> void:
 	for page: String in ["work", "record", "property", "phone", "garage", "buy"]:
 		main.career_ui.open(page)
 		await process_frame
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	for i in 30:
 		await physics_frame
 	ok(main.state == 1 and main.trip.waiting[0].size() > 5, "and people are waiting")

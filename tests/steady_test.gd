@@ -117,7 +117,7 @@ func _calls() -> void:
 	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	ok(not TripSave.peek(main.career).is_empty(), "a call while the road changes saves the trip")
 	await create_timer(3.0).timeout
-	ok(main.state == main.PAUSED and main.hud._panel.visible and main.route.detour == 1, "and the game waits on the new road")
+	ok(main.state == main.PAUSED and main.menu.is_open() and main.route.detour == 1, "and the game waits on the new road")
 	main._panel_pressed()
 	main.places.breakdown.fail("tyre")
 	main.player.speed = 0.0
@@ -193,6 +193,9 @@ func _fingers(scenes: int, start: int) -> void:
 			print("     %d %s" % [n, s.name])
 		main.tester._open.disabled = true       # it would start another game
 		for i in 30:
+			for b: Button in main.menu._box.find_children("*", "Button", true, false):
+				if b.name in ["Close the game", "Tester menu"]:
+					b.disabled = true      # these would end the test
 			var what := rng.randf()
 			if what < 0.6:
 				var buttons := root.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled)
@@ -209,4 +212,4 @@ func _fingers(scenes: int, start: int) -> void:
 				if rng.randf() < 0.3:
 					main.player.shove(main.player.s + rng.randf_range(5.0, 120.0), rng.randf_range(-9.0, -1.0))
 			await frames(rng.randi_range(1, 20))
-	ok(true, "%d scenes survived careless fingers" % scenes)
+	ok(main.is_inside_tree(), "%d scenes survived careless fingers" % scenes)

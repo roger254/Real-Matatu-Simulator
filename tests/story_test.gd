@@ -323,7 +323,7 @@ func _screens() -> void:
 	c.story.comeback.job = 700
 	ui.open("work")
 	await process_frame
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await process_frame
 	ok(main.world.get_children().any(func(n: Node) -> bool: return n is Decorations), "flags are up on Madaraka Day")
 	ok(main.trip.more_waiting == 2 + main.career.standing.tier()[3], "and more people wait")
