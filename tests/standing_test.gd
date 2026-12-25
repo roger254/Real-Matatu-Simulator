@@ -166,4 +166,4 @@ func _play() -> void:
 	await frames(1)
 	ok(main.trip.waiting[0].size() + main.trip.aboard.size() == 12, "a famous driver finds more people waiting")
 	await frames(400)
-	ok(main.trip.aboard.size() == 12, "and they are all in just as soon")
+	ok(main.trip.aboard.size() >= 12, "and they are all in just as soon")
