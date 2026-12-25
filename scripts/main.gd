@@ -56,6 +56,8 @@ var _saved_stage := 0         # the trip was last written down on reaching this 
 
 
 func _ready() -> void:
+	# Arrows and stars, which the letters lack and a browser cannot lend.
+	ThemeDB.fallback_font.fallbacks = [load("res://assets/fonts/signs.ttf")]
 	var args := OS.get_cmdline_user_args()
 	career = Career.new("user://autodrive.json" if "--autodrive" in args else Career.slot)
 	if "--autodrive" in args:
