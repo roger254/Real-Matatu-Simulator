@@ -32,7 +32,7 @@ func ids() -> Array:
 ## A drive with this many on board, coming up to the police.
 func approach(people: int, kmh: float, always := 1) -> void:
 	PoliceStop.always = always
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(2)
 	for w: Dictionary in main.trip.hailers:
 		w.node.queue_free()
@@ -228,7 +228,7 @@ func _scare() -> void:
 
 func _tout() -> void:
 	PoliceStop.always = -1
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	await frames(5)
 	ok(Route.POLICE_S > Route.STAGE_S[1] and Route.POLICE_S < Route.STAGE_S[2], "the police stand on the way of the shift")
 	var g: ConductorGame = main.conductor

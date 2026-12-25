@@ -58,7 +58,7 @@ func _drive(id: String, name: String) -> void:
 	var s := scene(name)
 	if s.has("before"):
 		s.before.call(main.career)
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await play(3)
 	s.after.call(main)
 	main.career.roadworthy.seen = 0
@@ -113,7 +113,7 @@ func _bad() -> void:
 
 func _scare() -> void:
 	var s := scene("A close call")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await play(3)
 	s.after.call(main)
 	if film:
@@ -138,7 +138,7 @@ func _page() -> void:
 
 
 func _tout() -> void:
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	await play(3)
 	for i in 9:
 		main.trip.add_waiting(0)
