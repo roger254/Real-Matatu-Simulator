@@ -8,11 +8,15 @@ ID=com.theangrybot254.realmatatusimulator
 IMAGE="system-images;android-34;default;x86_64"
 SDK=$ANDROID_HOME/cmdline-tools/latest/bin
 ADB=$ANDROID_HOME/platform-tools/adb
-(yes || true) | "$SDK/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
+# The two Android tools disagree on where emulators live unless told.
+export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p "$ANDROID_AVD_HOME"
+(yes 2>/dev/null || true) | "$SDK/sdkmanager" --install "$IMAGE" emulator platform-tools > /dev/null
 echo no | "$SDK/avdmanager" create avd --force -n try -k "$IMAGE" -d pixel_5 > /dev/null
 "$ANDROID_HOME/emulator/emulator" -avd try -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$OUT/emulator.txt" 2>&1 &
-EMU=$!; trap 'kill $EMU 2>/dev/null || true' EXIT
-timeout 300 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+EMU=$!
+trap 'kill $EMU 2>/dev/null || true' EXIT
+timeout 300 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "The emulator did not start"; tail -40 "$OUT/emulator.txt"; exit 1; }
+echo "The emulator is up"
 "$ADB" install "$APK"
 "$ADB" logcat -c
 "$ADB" shell monkey -p $ID -c android.intent.category.LAUNCHER 1 > /dev/null
