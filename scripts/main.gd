@@ -276,8 +276,6 @@ func _new_trip(conducting := false) -> void:
 	jams.route = route
 	jams.plan(conducting or night_shift or _crews > 0 or career.trips < 2, route.reversed_trip)
 	_fill_road()
-	if _crews > 0:
-		convoy.begin(career, traffic, player, _crews, garage.shown)
 	_cam_yaw = player.yaw
 	_light(is_evening())
 	hud.show_roam(roam != null)
@@ -336,11 +334,14 @@ func _build_world() -> void:
 	hud.new_road()
 
 
+## Convoys start again behind the player, so the road can be filled anew at any time.
 func _fill_road() -> void:
 	traffic.setup(route, player.s)
 	traffic.signs = world.signs
 	jams.place(route, traffic)
 	_hide_cars()
+	if _crews > 0:
+		career.empire.convoy.begin(career, traffic, player, _crews, garage.shown)
 
 
 ## Offers the back road between a stage and its turning, and takes it when asked.

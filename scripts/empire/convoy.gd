@@ -71,6 +71,8 @@ func begin(c: Career, traffic: Traffic, p: Player, count: int, looks: Callable) 
 
 ## Two small flags on the roof corners.
 func _flags(body: Player) -> void:
+	if body.has_node("flags"):
+		return
 	var k := Kit.new()
 	var cloth := Mats.plain("convoy_flag", 0.9)
 	var steel := Mats.plain("steel", 0.42, 0.75)
@@ -81,7 +83,9 @@ func _flags(body: Player) -> void:
 		k.cyl(steel, foot, foot + Vector3(0, 1.0, 0), 0.015, 0.015, 5, Color("c8ccd0"))
 		var col := Color(EVENTS[kind()][2][0 if side < 0.0 else 1])
 		k.box(cloth, foot + Vector3(0, 0.82, 0.27), Vector3(0.02, 0.34, 0.52), Basis(Vector3.UP, side * 0.22), 0.5, col, false)
-	body.add_child(k.node())
+	var out := k.node()
+	out.name = "flags"
+	body.add_child(out)
 
 
 func gap_after(i: int, p: Player) -> float:

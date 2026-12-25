@@ -53,6 +53,7 @@ func _initialize() -> void:
 	_damage()
 	await _screens()
 	await _cities()
+	await _leaving()
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
 
@@ -296,6 +297,37 @@ func _cities() -> void:
 	DirAccess.remove_absolute(FILE)
 	var e := again()
 	ok(e.city == "nairobi" and Route.FIRST == "kasarani", "a new career starts in Nairobi")
+
+
+## The button on the Routes page, with the whole game running.
+func _leaving() -> void:
+	var c := owner_of(5)
+	c.opened = true
+	c.empire.turf.won = ["kasarani", "rongai"]
+	c.store()
+	change_scene_to_file("res://main.tscn")
+	for i in 5:
+		await process_frame
+	var old := current_scene.get_instance_id()
+	EmpireUi.page = "routes"
+	EmpireUi.moving = "kisumu"
+	var ui: CareerUi = current_scene.career_ui
+	ui.open("staff")
+	for tap in 2:
+		await process_frame
+		for b: Button in ui._list.find_children("*", "Button", true, false):
+			if b.text in ["Bargaining", "Tap again to leave"]:
+				b.pressed.emit()
+				break
+	for i in 200:
+		await process_frame
+		if current_scene and current_scene.get_instance_id() != old:
+			break
+	await physics_frame
+	ok(current_scene.career.city == "kisumu" and current_scene.route.id == "maseno" and current_scene.career_ui.visible, "two taps, and the game opens in Kisumu")
+	ok(current_scene.career.empire.skills.kept == ["bargain"], "with the skill that was chosen")
+	current_scene.queue_free()
+	await process_frame
 
 
 func _screens() -> void:
