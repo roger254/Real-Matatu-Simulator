@@ -30,7 +30,7 @@ for i in $(seq 1 36); do
 		sleep 3; "$ADB" exec-out screencap -p > "$OUT/question.png"
 		"$ADB" shell uiautomator dump /sdcard/view.xml > /dev/null 2>&1 || true
 		SPOT=$("$ADB" shell cat /sdcard/view.xml 2>/dev/null | grep -oE 'permission_allow_button"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '\[.*\]' | tr -c '0-9\n' ' ' || true)
-echo "On top: $("$ADB" shell dumpsys window | grep -m1 mCurrentFocus || true)"
+		echo "On top: $("$ADB" shell dumpsys window | grep -m1 mCurrentFocus || true)"
 		if [ -n "$SPOT" ]; then
 			read -r A B C D <<< "$SPOT"; "$ADB" shell input tap $(((A + C) / 2)) $(((B + D) / 2))
 		else
