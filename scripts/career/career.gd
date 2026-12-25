@@ -80,6 +80,7 @@ var workshop := Workshop.new()     # parts fitted to each car
 var fans := Fans.new()             # who follows each car
 var logbook := Logbook.new()       # the life of each car
 var nganya := NganyaBuild.new()    # what the artisans built
+var picture: OwnPicture            # the player's own picture on each car
 var yard := UsedYard.new()         # used matatus and the faults they hide
 var restoring := Restoration.new() # parts the hidden cars still miss
 var fares := FareBoard.new()
@@ -127,6 +128,7 @@ var fuel_card := 0.0                # fuel already paid for, in shillings at the
 
 func _init(save_path := PATH) -> void:
 	path = save_path if test_path == "" or save_path != PATH else test_path
+	picture = OwnPicture.new(path)
 	rng.randomize()
 	workshop.earned = story.chapters.has_paint
 	workshop.art = nganya.art
@@ -572,6 +574,7 @@ func sell_car(uid: int) -> bool:
 	nganya.forget(uid)
 	yard.forget(uid)
 	restoring.forget(uid)
+	picture.forget(uid)
 	for p in staff:
 		if p.car == uid:
 			p.car = -1
@@ -959,7 +962,7 @@ const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
 	var data := {"version": VERSION, "city": city, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
-	data.merge({"fans": fans.save(), "logbook": logbook.save(), "nganya": nganya.save(), "yard": yard.save(), "restoring": restoring.save()})
+	data.merge({"fans": fans.save(), "logbook": logbook.save(), "nganya": nganya.save(), "yard": yard.save(), "restoring": restoring.save(), "picture": picture.save()})
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -1043,6 +1046,7 @@ func load_save() -> void:
 	nganya.restore(data.get("nganya"), cars)
 	yard.restore(data.get("yard"), cars)
 	restoring.restore(data.get("restoring"), cars, held)
+	picture.restore(data.get("picture"), cars)
 	staff = _people(data.get("staff", []))
 	hopefuls = _people(data.get("hopefuls", []))
 	if hopefuls.is_empty():

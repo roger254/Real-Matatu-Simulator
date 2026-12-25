@@ -50,6 +50,7 @@ var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var music_ui: MusicUi
 var tester: CanvasLayer       # the tester menu, null in the public version
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
@@ -170,6 +171,9 @@ func _ready() -> void:
 	add_child(help_ui)
 	help_ui.setup(self)
 	help_ui.changed.connect(_helped)
+	music_ui = MusicUi.new()
+	add_child(music_ui)
+	music_ui.setup(self)
 	hud.helped()
 	career.changed.connect(_dress)
 	career.empire.cities.moved.connect(_new_city)
