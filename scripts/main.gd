@@ -275,7 +275,7 @@ func _new_trip(conducting := false) -> void:
 	_light(is_evening())
 	hud.show_roam(roam != null)
 	places.begin(conducting or opening != null)
-	weather.begin()
+	weather.begin(places.tests.running >= 0)
 	night.begin(night_shift)
 	town.begin()
 	_camera(1.0)
@@ -338,7 +338,7 @@ func _fill_road() -> void:
 
 ## Offers the back road between a stage and its turning, and takes it when asked.
 func _junction() -> void:
-	if _crews > 0:
+	if _crews > 0 or places.tests.running >= 0:
 		return
 	if roam and _ways_on():
 		return
@@ -405,6 +405,9 @@ func _next_road(label: String) -> void:
 ## Ends a free roam and pays for it.
 func _go_home() -> void:
 	if roam == null:
+		return
+	if places.tests.running >= 0:
+		places.tests._end(0)
 		return
 	state = RESULT
 	player.locked = true
@@ -518,6 +521,7 @@ func _wake_up() -> void:
 
 func _helped() -> void:
 	hud.helped()
+	conductor.helped()
 	world.signs.recolour()
 	if career_ui.visible:
 		career_ui._draw_page()
@@ -782,7 +786,8 @@ func _conduct(dt: float) -> void:
 	_rules_of_the_road()
 	traffic.step(dt, player)
 	_music(0)
-	trip.step(dt, player)
+	if not conductor.holding():
+		trip.step(dt, player)
 	if state == CONDUCTING:
 		sfx.engine(true, absf(player.speed), player.in_gas)
 		conductor.step(dt)
@@ -841,6 +846,7 @@ func _camera(dt: float) -> void:
 		garage.place(cam, player)
 		return
 	var sitting := look.inside(player, cam_mode == 3 and not career_ui.visible)
+	hud.sit(sitting and cam_mode == 3)
 	if career_ui.visible:
 		# Your car stands to the right of the menu.
 		cam.fov = 50.0

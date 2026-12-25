@@ -4,8 +4,8 @@ extends TripExtra
 ## A good answer pleases them. Ignoring them costs comfort.
 
 const CHANCE := 0.7           # that someone calls out between two stages
-const TIME := 11.0            # to answer
-const STOP_TIME := 16.0       # to pull over
+const TIME := 11.0            # to answer, at the shortest. Help.wait makes it longer.
+const STOP_TIME := 16.0       # to pull over, the same
 const ROOM := 130.0           # metres to the next stage, so nobody talks while you park
 const STOP_ROOM := 260.0
 
@@ -15,6 +15,7 @@ var helped := 0
 var ignored := 0
 var now := {}                 # {kind, text, options, good, ...} while someone waits for an answer
 var _left := 0.0
+var _full := TIME            # what _left started from
 var _at := INF                # where the next one speaks
 var _leg := -1
 var _last := ""
@@ -50,12 +51,17 @@ func step(dt: float, p: Player) -> void:
 		_left -= dt
 		if now.kind == "stop":
 			_pull_over(dt, p)
-		if not now.is_empty() and (_left <= 0.0 or trip.at_stage >= 0):
+		if not now.is_empty() and trip.at_stage >= 0:
+			# The stage comes first. Nobody is angry with a driver who was busy parking.
+			now = {}
+			_show()
+		elif not now.is_empty() and _left <= 0.0:
 			_ignore()
-	elif trip.at_stage < 0:
+	elif trip.at_stage < 0 and Help.calls:
 		_listen(p)
 	if _bar:
-		_bar.value = _left / (STOP_TIME if now.get("kind") == "stop" else TIME)
+		_bar.visible = _full < INF
+		_bar.value = _left / _full if _full < INF else 1.0
 
 
 func _listen(p: Player) -> void:
@@ -86,7 +92,8 @@ func _pick(p: Player, room: float) -> String:
 
 func ask(kind: String) -> void:
 	_last = kind
-	_left = TIME
+	_full = Help.patience(STOP_TIME if kind == "stop" else TIME)
+	_left = _full
 	_held = 0.0
 	match kind:
 		"change":
@@ -95,6 +102,12 @@ func ask(kind: String) -> void:
 			var due := gave - paid
 			var sums := [due - 50, due, due + 50]
 			sums.shuffle()
+			if Help.change:
+				now = {"text": "\"Change yangu? I gave you %d.\" The fare is %d." % [gave, paid], "options": ["Give KSh %d" % due], "good": 0, "due": [due]}
+				now["kind"] = kind
+				trip.sound.emit("door")
+				_show()
+				return
 			now = {"text": "\"Change yangu? I gave you %d, and the fare is %d.\"" % [gave, paid], "options": sums.map(func(n: int) -> String: return "KSh %d" % n), "good": sums.find(due), "due": sums}
 		"quiet":
 			now = {"text": "\"Punguza music! I can't hear my phone.\"", "options": ["Turn it down", "Leave it"], "good": 0}
@@ -108,7 +121,6 @@ func ask(kind: String) -> void:
 			var yes := trip.rng.randf() < 0.5
 			now = {"text": "\"Is the next stop %s?\"" % (ahead if yes else other), "options": ["Yes", "No"], "good": 0 if yes else 1}
 		"stop":
-			_left = STOP_TIME
 			now = {"text": "\"Shukisha hapo!\" Pull over on the left and stop, for a tip.", "options": ["Wait for the stage"], "good": -1}
 	now["kind"] = kind
 	trip.sound.emit("door")

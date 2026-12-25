@@ -99,3 +99,39 @@ static func stickers(area: AreaMap, list: VBoxContainer) -> void:
 		else:
 			pic.modulate = Color(0.25, 0.25, 0.27)
 			CareerUi.text(row, n, 20, Color("7d838d"))
+
+
+static func tests(area: AreaMap, list: VBoxContainer) -> void:
+	var hub := area.places
+	var best := hub.best
+	CareerUi.text(list, "Driving tests, %d of %d stars" % [hub.tests.total(), SkillTests.TESTS.size() * 3], 22, CareerUi.YELLOW)
+	var why := "Get your licence first." if not hub.career.licensed else ("Finish your trip first." if area.in_trip else "KSh %d for every new star." % SkillTests.PRIZE)
+	CareerUi.text(list, why, SMALL, CareerUi.SOFT, true)
+	for i in SkillTests.TESTS.size():
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		list.add_child(row)
+		var b := CareerUi.button(row, SkillTests.TESTS[i][0], func() -> void:
+			area.close()
+			hub.tests.start(i), false, 19)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.disabled = area.in_trip or not hub.career.can_drive()
+		var three := Control.new()
+		three.custom_minimum_size = Vector2(78, 52)
+		var got: int = hub.tests.stars.get(i, 0)
+		three.draw.connect(func() -> void:
+			for n in 3:
+				var star := PackedVector2Array()
+				for q in 10:
+					star.append(Vector2(13 + n * 26, 27) + Vector2.UP.rotated(q * TAU / 10.0) * (11.5 if q % 2 == 0 else 5.0))
+				three.draw_colored_polygon(star, CareerUi.YELLOW if n < got else Color("4a505a")))
+		row.add_child(three)
+	CareerUi.text(list, "Race your best trip", 22, CareerUi.YELLOW)
+	CareerUi.text(list, "A faint copy of your best trip drives with you. Comfort and clean driving count more than speed.", SMALL, CareerUi.SOFT, true)
+	for k: String in best.points:
+		var r: Dictionary = Route.ALL[k.trim_suffix("<")]
+		area._line("%s to %s" % ([r.names[-1], r.names[0]] if k.ends_with("<") else [r.names[0], r.names[-1]]), Career.cash(best.points[k]))
+	CareerUi.button(list, "Copy: on" if best.on else "Copy: off", func() -> void:
+		best.on = not best.on
+		hub.save(), best.on, 20)
