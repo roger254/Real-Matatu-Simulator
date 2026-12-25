@@ -2,7 +2,7 @@ class_name Chapters
 extends RefCounted
 ## The monthly story. Each month opens a chapter with somebody new and a paint job to earn. Chapters are played in order,
 ## at any pace, and never close: a player who starts late simply has more to read.
-## To add a chapter: add it to ALL with the month it opens, and its paint to Career.PAINTS with the chapter's id.
+## To add a chapter: add it to ALL with the month it opens, and its paint to Workshop.COLOURS with the chapter's id.
 
 const PAY := 1000
 # steps: what is said ([who, words]), an optional choice ([answer, reply]), and what to do: goal (see Story.measure), how many, in words.

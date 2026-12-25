@@ -21,6 +21,8 @@ var trip: Trip
 var jams: Jams
 var weather: Weather
 var town: TownRadio
+var garage: WorkshopUi
+var look := CarLook.new()
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
@@ -34,7 +36,6 @@ var cam_mode := 0
 var _cam_yaw := 0.0
 var _auto: AutoDriver
 var _paused_from := MENU
-var _repaints := {}
 var _slow_time := 0.0
 var _detail := 2
 var take_turns := false       # the test driver takes every back road
@@ -144,6 +145,9 @@ func _ready() -> void:
 	add_child(area)
 	area.setup(career, career_ui)
 	area.closed.connect(_map_closed)
+	garage = WorkshopUi.new()
+	add_child(garage)
+	garage.setup(self)
 	places = Places.new()
 	add_child(places)
 	places.setup(self)
@@ -398,40 +402,7 @@ func _dress() -> void:
 	var car := career.active_car()
 	if conductor.visible or car.is_empty() or car.id != player.car_id:
 		return
-	var info := career.info(car)
-	var body: Node3D = player._body
-	for mi: Node in body.get_children():
-		if mi is MeshInstance3D and mi.mesh:
-			for i in mi.mesh.get_surface_count():
-				if mi.mesh.surface_get_material(i).resource_name.begins_with("paint"):
-					mi.set_surface_override_material(i, _paint(info, car.paint))
-	var plate: Label3D = body.get_node_or_null("name")
-	if plate == null:
-		plate = Label3D.new()
-		plate.name = "name"
-		plate.font_size = 96
-		plate.outline_size = 14
-		plate.pixel_size = 0.0022
-		plate.modulate = Color("ffe9a8")
-		plate.position = Vector3(0, 1.52, info.length * 0.5 - 0.02)
-		body.add_child(plate)
-	plate.text = car.name if info.kind == "psv" else ""
-
-
-func _paint(info: Dictionary, colour: String) -> Material:
-	if info.model != "matatu":
-		return Vehicles.body_paint(info.paint, info.tint if colour == "original" else Career.PAINTS[colour][1])
-	if colour == "original":
-		return Mats.paint(info.paint, info.tint)
-	if info.paint != "livery_player":
-		return Mats.paint(info.paint, Career.PAINTS[colour][1])
-	if not _repaints.has(colour):
-		var m := ShaderMaterial.new()
-		m.shader = load("res://scripts/career/repaint.gdshader")
-		m.set_shader_parameter("livery", Mats.tex(info.paint))
-		m.set_shader_parameter("body", Career.PAINTS[colour][1])
-		_repaints[colour] = m
-	return _repaints[colour]
+	look.dress(player, car, garage.shown(car))
 
 
 ## Hidden cars only show up when their model is in the game.
@@ -686,6 +657,9 @@ func _camera(dt: float) -> void:
 		conductor.cabin.place(cam, player._body)
 		return
 	var rise := route.slope_at(player.s)
+	if garage.visible:
+		garage.place(cam, player)
+		return
 	if career_ui.visible:
 		# Your car stands to the right of the menu.
 		cam.fov = 50.0

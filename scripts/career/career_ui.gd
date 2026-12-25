@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The screen between trips: work, garage, market, staff, property and driving record.
 
 signal work_pressed(kind: String)   # "conduct" or "drive"
+signal workshop_pressed(uid: int)
 
 ## The web address of the privacy policy. Google Play wants a link to it in the game. Empty: no link is shown.
 const PRIVACY := ""
@@ -363,7 +364,8 @@ func _garage() -> void:
 		if car.loan > 0:
 			text(v, "Loan left: %s, %s a trip" % [ksh(car.loan), ksh(car.pay)], 21, SOFT)
 		var r := _row(v)
-		button(r, "Close" if open_now else "Upgrades and paint", func() -> void:
+		button(r, "Workshop", func() -> void: workshop_pressed.emit(int(car.uid)), true)
+		button(r, "Close" if open_now else "Upgrades and name", func() -> void:
 			_open_car = -1 if open_now else int(car.uid)
 			_draw_page())
 		if car.wear >= 1.0:
@@ -401,12 +403,6 @@ func _workshop(car: Dictionary, v: VBoxContainer) -> void:
 		else:
 			var cost := c.upgrade_cost(car, id)
 			button(h, ksh(cost), func() -> void: c.upgrade(car.uid, id), c.money >= cost).disabled = c.money < cost
-	text(v, "Paint, %s" % ksh(Career.PAINT_COST), 23, Color.WHITE)
-	var r := _row(v)
-	for p: String in Career.PAINTS:
-		if not c.story.chapters.has_paint(p):
-			continue
-		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < c.paint_cost(p)
 	text(v, "Name on the back", 23, Color.WHITE)
 	var edit := LineEdit.new()
 	edit.text = car.name
