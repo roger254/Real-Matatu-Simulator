@@ -9,7 +9,7 @@ const START_SPEED := 14.0
 # [second, words]
 const WORDS := [
 	[0.6, "Hold the big triangle. She flies!"],
-	[7.0, "The arrows steer. Overtake them all"],
+	[7.0, "Now steer. Overtake them all"],
 	[15.0, "This is Dhahabu, the nganya everybody knows"],
 	[24.0, "Tap the horn. Let Thika Road hear you"],
 	[33.0, "The note button changes the music"],

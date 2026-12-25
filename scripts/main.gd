@@ -53,9 +53,11 @@ var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var controls_ui: ControlsUi
 var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
+var menu_music: MenuMusic
 var replay: Replay
 var replay_ui: ReplayUi
 var tester: CanvasLayer       # the tester menu, null in the public version
@@ -75,6 +77,7 @@ func _ready() -> void:
 		career.load_save()
 		career.story.arrive(career, career.catch_up(int(Time.get_unix_time_from_system())))
 	Help.load_all()
+	Controls.load_all()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -169,6 +172,7 @@ func _ready() -> void:
 	MapData.roads()              # before the first trip: it borrows the numbers in Route
 	mini = MiniMap.new()
 	mini.tapped.connect(func() -> void: _open_map())
+	mini.taken = func(p: Vector2) -> bool: return hud._pad_at(p) != ""
 	hud._game.add_child(mini)
 	area = AreaMap.new()
 	add_child(area)
@@ -196,6 +200,12 @@ func _ready() -> void:
 	add_child(help_ui)
 	help_ui.setup(self)
 	help_ui.changed.connect(_helped)
+	controls_ui = ControlsUi.new()
+	add_child(controls_ui)
+	controls_ui.setup(self)
+	menu_music = MenuMusic.new()
+	add_child(menu_music)
+	menu_music.setup(self)
 	music_ui = MusicUi.new()
 	add_child(music_ui)
 	music_ui.setup(self)
@@ -778,6 +788,8 @@ func _back() -> void:
 		tester.close()
 	elif replay_ui.is_open():
 		replay_ui.close()
+	elif controls_ui.is_open():
+		controls_ui.close()
 	elif help_ui.is_open():
 		help_ui.close()
 	elif area.is_open():
@@ -893,7 +905,7 @@ func _physics_process(dt: float) -> void:
 			_auto.drive()
 		else:
 			hud.read_controls()
-			player.in_steer = hud.steer * Help.turn()
+			player.in_steer = hud.steer * (1.0 if hud.tilting else Help.turn())     # tilting has its own strength
 			player.in_gas = hud.gas
 			player.in_brake = hud.brake
 			Help.assist(player, traffic, world.signs)
@@ -992,13 +1004,29 @@ func _end_shift() -> void:
 	_result("Shift done", lines)
 
 
-func _unhandled_key_input(e: InputEvent) -> void:
-	if e.is_pressed() and not e.is_echo():
-		match e.keycode:
-			KEY_H: _horn()
-			KEY_C: cam_mode = (cam_mode + 1) % 4
-			KEY_ESCAPE: _pause()
-			KEY_M: area.close() if area.is_open() else _open_map()
+## Keys and controller buttons that do something once. Steering and the pedals are read in Hud.read_controls.
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion) or e.is_echo():
+		return
+	if not (e.is_pressed() or e is InputEventJoypadMotion):
+		return
+	match Controls.action_of(e):
+		"horn": _horn()
+		"camera": cam_mode = (cam_mode + 1) % 4
+		"map": area.close() if area.is_open() else _open_map()
+		"radio":
+			if state == DRIVING:
+				hud.radio_pressed.emit()
+		"more":
+			if state == DRIVING and hud._pads["round"].visible:
+				hud.round_pressed.emit()
+			elif state == DRIVING and hud._pads["more"].visible:
+				hud.squeeze_pressed.emit()
+		"pause":
+			if state == PAUSED:
+				_back()
+			else:
+				_pause()
 
 
 func _camera(dt: float) -> void:

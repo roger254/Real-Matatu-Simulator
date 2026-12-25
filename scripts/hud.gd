@@ -24,6 +24,9 @@ var brake := false
 var _root: Control
 var _game: Control
 var _pads := {}
+var _usual := {}              # where each button is until the player moves it: [anchor, offset, size]
+var _turn := {}               # the finger on the wheel, and where it came down
+var tilting := false          # the phone itself is the wheel
 var _offer: Control
 var _offer_text: Label
 var _offer_button: Button     # the first of the buttons below
@@ -57,6 +60,7 @@ var _panel_box: VBoxContainer
 class Pad extends Control:
 	var kind := ""
 	var down := false
+	var turned := 0.0         # the wheel, -1 to 1
 
 	func _draw() -> void:
 		var r := size.x * 0.5
@@ -69,6 +73,11 @@ class Pad extends Control:
 			"left", "right":
 				var g := -1.0 if kind == "left" else 1.0
 				draw_colored_polygon(PackedVector2Array([c + Vector2(g * u * 1.2, 0), c + Vector2(-g * u * 0.6, -u * 1.1), c + Vector2(-g * u * 0.6, u * 1.1)]), w)
+			"wheel":
+				draw_arc(c, r * 0.68, 0, TAU, 48, w, r * 0.13, true)
+				for a: float in [0.0, PI * 0.5, PI]:
+					draw_line(c, c + Vector2.from_angle(a + turned * 1.6) * r * 0.66, w, r * 0.11, true)
+				draw_circle(c, r * 0.2, w)
 			"gas":
 				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -u * 1.2), c + Vector2(u * 1.1, u * 0.6), c + Vector2(-u * 1.1, u * 0.6)]), w)
 			"brake":
@@ -94,7 +103,7 @@ class Pad extends Control:
 				draw_circle(c, r, YELLOW.darkened(0.2) if down else YELLOW)
 				for g: float in [-1.0, 1.0]:
 					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 1.35), Vector2(u * 0.5, u * 1.5)), INK)
-				draw_string(get_theme_default_font(), Vector2(0.0, c.y + u * 1.35), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, INK)
+				draw_string(get_theme_default_font(), Vector2(0.0, c.y + u * 1.35), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(size.x * 0.217), INK)
 
 
 class RouteStrip extends Control:
@@ -124,13 +133,15 @@ func _ready() -> void:
 	_game.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_game)
 
+	# The first one under a finger gets the touch, so nothing can take the way to the menu.
+	_pad("pause", 92, Vector2(1, 0), Vector2(-108, 12))
 	_pad("left", 150, Vector2(0, 1), Vector2(36, -186))
 	_pad("right", 150, Vector2(0, 1), Vector2(212, -186))
+	_pad("wheel", 176, Vector2(0, 1), Vector2(100, -188))
 	_pad("gas", 168, Vector2(1, 1), Vector2(-204, -204))
 	_pad("brake", 140, Vector2(1, 1), Vector2(-372, -176))
 	_pad("horn", 96, Vector2(1, 1), Vector2(-132, -322))
 	_pad("camera", 76, Vector2(1, 0), Vector2(-200, 20))
-	_pad("pause", 92, Vector2(1, 0), Vector2(-108, 12))
 	_pad("radio", 76, Vector2(1, 0), Vector2(-288, 20))
 	_pad("more", 96, Vector2(1, 1), Vector2(-252, -322))
 	_pads["more"].visible = false
@@ -230,6 +241,9 @@ func _ready() -> void:
 	_panel_box.custom_minimum_size = Vector2(620, 0)
 	_panel_box.add_theme_constant_override("separation", 10)
 	_panel.add_child(_panel_box)
+	_pads["pause"].z_index = 1
+	_game.resized.connect(arrange)
+	arrange()
 
 
 ## Keeps buttons clear of camera notches and rounded corners.
@@ -279,6 +293,39 @@ func _pad(kind: String, sz: float, anchor: Vector2, offset: Vector2) -> void:
 	p.kind = kind
 	_place(p, anchor, offset, Vector2(sz, sz))
 	_pads[kind] = p
+	_usual[kind] = [anchor, offset, sz]
+
+
+## Where a button is on a screen of this size when nobody has moved it.
+func usual(kind: String, area: Vector2) -> Rect2:
+	var u: Array = _usual[kind]
+	return Rect2(u[0] * area + u[1], Vector2(u[2], u[2]))
+
+
+## Puts the buttons where the player wants them. A button that was never moved keeps to its corner.
+func arrange() -> void:
+	for id: String in _pads:
+		var p: Pad = _pads[id]
+		var u: Array = _usual[id]
+		var off := u[1] as Vector2
+		var sz := Vector2(u[2], u[2])
+		if Controls.pads.has("more" if id == "round" else id):
+			var r := Controls.rect(id, usual(id, _game.size), _game.size)
+			off = r.position - (u[0] as Vector2) * _game.size
+			sz = r.size
+		p.offset_left = off.x
+		p.offset_top = off.y
+		p.offset_right = off.x + sz.x
+		p.offset_bottom = off.y + sz.y
+		p.modulate.a = Controls.seen(id)
+		p.queue_redraw()
+	_show_way()
+
+
+## Only the buttons of the chosen way to steer are there.
+func _show_way() -> void:
+	for id: String in ["left", "right", "wheel"]:
+		_pads[id].visible = Controls.shows(id)
 
 
 func _card(anchor: Vector2, offset: Vector2, sz: Vector2) -> VBoxContainer:
@@ -308,7 +355,9 @@ func _input(e: InputEvent) -> void:
 		if e.pressed:
 			_touch[e.index] = e.position
 			var hit := _pad_at(e.position)
-			if hit == "horn":
+			if hit == "wheel" and _turn.is_empty():
+				_turn = {"finger": e.index, "x": e.position.x}
+			elif hit == "horn":
 				horn_pressed.emit()
 			elif hit == "camera":
 				camera_pressed.emit()
@@ -329,6 +378,8 @@ func _input(e: InputEvent) -> void:
 						break
 		else:
 			_touch.erase(e.index)
+			if _turn.get("finger", -1) == e.index:
+				_turn = {}
 	elif e is InputEventScreenDrag:
 		_touch[e.index] = e.position
 
@@ -345,18 +396,34 @@ func _pad_at(p: Vector2) -> String:
 
 
 func read_controls() -> void:
+	_show_way()
 	var held := {}
 	for i in _touch:
-		held[_pad_at(_touch[i])] = true
+		# The finger on the wheel may wander far from it without pressing anything else.
+		held["wheel" if i == _turn.get("finger", -1) else _pad_at(_touch[i])] = true
 	for id: String in _pads:
 		var now := held.has(id)
 		if _pads[id].down != now:
 			_pads[id].down = now
 			_pads[id].queue_redraw()
-	steer = (1.0 if held.has("right") or Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT) else 0.0) \
-		- (1.0 if held.has("left") or Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT) else 0.0)
-	gas = held.has("gas") or Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)
-	brake = held.has("brake") or Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)
+	var right := 1.0 if held.has("right") or Controls.key_held("right") else Controls.pushed("right")
+	var left := 1.0 if held.has("left") or Controls.key_held("left") else Controls.pushed("left")
+	steer = clampf(right - left + Controls.stick(), -1.0, 1.0)
+	tilting = false
+	if steer == 0.0:
+		match Controls.working():
+			"wheel":
+				var wheel: Pad = _pads["wheel"]
+				if _touch.has(_turn.get("finger", -1)):
+					steer = clampf((_touch[_turn.finger].x - _turn.x) / (wheel.size.x * 0.42), -1.0, 1.0)
+				if absf(wheel.turned - steer) > 0.01:
+					wheel.turned = steer
+					wheel.queue_redraw()
+			"tilt":
+				steer = Tilt.steer()
+				tilting = true
+	gas = held.has("gas") or Controls.key_held("gas") or Controls.pushed("gas") > 0.3
+	brake = held.has("brake") or Controls.key_held("brake") or Controls.pushed("brake") > 0.3
 
 
 func refresh(dt: float, t: Trip, p: Player) -> void:
@@ -446,6 +513,9 @@ func free_spot(card: Control) -> Vector2:
 	for c: Control in get_tree().get_nodes_in_group("cards"):
 		if c != card and c.is_visible_in_tree():
 			taken.append(c.get_global_rect().grow(6.0))
+	for id: String in _pads:
+		if _pads[id].visible:
+			taken.append(_pads[id].get_global_rect())
 	for x: float in [_left.position.x, _left.position.x + 316.0]:
 		var spot := Rect2(Vector2(x, left_bottom() + 10.0), sz)
 		for i in 4:
@@ -455,6 +525,23 @@ func free_spot(card: Control) -> Vector2:
 		if spot.end.y <= low and not taken.any(func(r: Rect2) -> bool: return r.intersects(spot)):
 			return spot.position
 	return Vector2.INF
+
+
+## How far from the left a card at this height has to start to be clear of the buttons, or its usual place when none is free.
+func clear_x(from: float, card: Rect2) -> float:
+	var x := from
+	for i in 6:
+		var spot := Rect2(x, card.position.y, card.size.x, card.size.y)
+		if spot.end.x > _game.size.x - 10.0:
+			break
+		var past := x
+		for id: String in _pads:
+			if _pads[id].visible and _pads[id].get_rect().intersects(spot):
+				past = maxf(past, _pads[id].get_rect().end.x + 10.0)
+		if past == x:
+			return x
+		x = past
+	return from
 
 
 ## The stages have moved: another route, or a back road.
@@ -533,6 +620,7 @@ func show_game(on: bool) -> void:
 	_shown = 0.0 if not on else _shown
 	_panel.visible = not on
 	_touch.clear()
+	_turn = {}
 
 
 func panel(title: String, lines: Array, button: String, second := "") -> void:
@@ -608,6 +696,7 @@ func corner(text: String, action: Callable) -> void:
 ## Larger text and safe colours reach what is always on the screen.
 func helped() -> void:
 	Help.grow(_game)
+	arrange()
 	for id: String in _pads:
 		_pads[id].queue_redraw()
 

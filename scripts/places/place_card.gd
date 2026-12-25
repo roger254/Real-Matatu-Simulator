@@ -6,6 +6,7 @@ extends PanelContainer
 var _words: Label
 var _buttons: Array[Button] = []
 var _act := Callable()
+var clear := Callable()       # moves it past driving buttons that the player put here
 
 
 func _init() -> void:
@@ -41,6 +42,8 @@ func _init() -> void:
 
 func aside(on: bool) -> void:
 	offset_left = 340.0 if on else 24.0
+	if visible and clear.is_valid():
+		offset_left = clear.call(offset_left, get_rect())
 	offset_right = offset_left + 320.0
 
 
