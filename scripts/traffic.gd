@@ -28,6 +28,9 @@ func setup(r: Route, player_s: float) -> void:
 	if r.id == "rongai":
 		same = ["matatu", "car", "matatu", "boda", "lorry", "matatu", "boda", "suv", "matatu"]
 		other = ["matatu", "car", "matatu", "lorry", "boda", "suv", "matatu"]
+	if r.id == "magadi":
+		same = ["lorry", "matatu", "boda", "suv", "boda"]
+		other = ["lorry", "boda", "matatu", "suv"]
 	for i in same.size():
 		_add(same[i], 1, player_s + 35.0 + i * 24.0)
 	for i in other.size():

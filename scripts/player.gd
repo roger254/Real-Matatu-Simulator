@@ -8,6 +8,10 @@ const WHEELBASE := 2.9
 const TOP_SPEED := 27.8      # 100 km/h, the first matatu
 const MIN_D := -11.6
 const MAX_D := -1.5          # the median
+# Dirt: how much grip and braking is left, and the speed above which it pulls you back.
+const DIRT_GRIP := 0.72
+const DIRT_BRAKE := 0.75
+const DIRT_SPEED := 15.0
 
 # The car being driven. use_car() fills these from CarData.
 var car_id := CarData.FIRST
@@ -43,6 +47,8 @@ var _pitch := 0.0
 var _hop := 0.0
 var _hop_v := 0.0
 var _last_s := 0.0
+var wet := false             # set by the weather
+var _dust: CPUParticles3D
 
 
 ## Picks the car for the next setup(). mods are upgrade multipliers: top_speed, accel, brake, grip.
@@ -80,6 +86,8 @@ func setup(r: Route, dest: String) -> void:
 			pivot.add_child(hub)
 			add_child(pivot)
 			_wheels.append(pivot)
+	_dust = _make_dust()
+	add_child(_dust)
 	s = Route.STAGE_S[0]
 	_last_s = s
 	d = Route.BAY_D
@@ -99,9 +107,11 @@ func step(dt: float) -> void:
 	var brk := in_brake and not locked
 	brake_time = brake_time + dt if brk else 0.0
 	slowing = 0.0
+	var dirt := Route.surface_at(s) == "dirt"
+	var hold := DIRT_GRIP if dirt else 1.0
 	if brk and speed > 0.05:
 		# Braking builds up while held: short presses are gentle, long ones throw passengers forward.
-		slowing = lerpf(3.0, brake, clampf(brake_time / 1.3, 0.0, 1.0))
+		slowing = lerpf(3.0, brake, clampf(brake_time / 1.3, 0.0, 1.0)) * (DIRT_BRAKE if dirt else 1.0)
 		speed = maxf(0.0, speed - slowing * dt)
 	elif brk and brake_time > 0.35:
 		speed = maxf(-3.5, speed - 2.5 * dt)
@@ -114,13 +124,18 @@ func step(dt: float) -> void:
 		speed -= 9.8 * route.slope_at(s) * dt
 	if locked:
 		speed = move_toward(speed, 0.0, 9.0 * dt)
+	if dirt:
+		# Loose stones drag at speed, and washboard shakes the car.
+		speed = move_toward(speed, 0.0, maxf(absf(speed) - DIRT_SPEED, 0.0) * 0.5 * dt)
+		_hop_v += randf_range(-1.0, 1.0) * absf(speed) * 0.9 * dt
+	_kick_dust(dirt)
 	if (d < -Route.half_at(s) - 0.4) and not Route.near_stage(s, 14.0):
 		speed = move_toward(speed, signf(speed) * minf(absf(speed), 7.0), 7.0 * dt)
 		if absf(speed) > 4.0 and randf() < dt * 5.0:
 			_hop_v += 0.5
 
 	steer = move_toward(steer, in_steer, dt * (3.2 if in_steer != 0.0 else 5.0))
-	var limit := minf(0.55, atan(WHEELBASE * 5.2 * grip / maxf(speed * speed, 1.0)))
+	var limit := minf(0.55, atan(WHEELBASE * 5.2 * grip * hold / maxf(speed * speed, 1.0)))
 	var yaw_rate := -speed * tan(steer * limit) / WHEELBASE
 	var road_yaw := route.yaw_at(s)
 	if absf(in_steer) < 0.05 and speed > 1.0:
@@ -157,6 +172,57 @@ func step(dt: float) -> void:
 	position = route.point(s, d)
 	rotation = Vector3(atan(route.slope_at(s)), yaw, 0.0)
 	_animate(dt, yaw_rate)
+
+
+## Dust behind the back wheels. Rain lays it.
+func _kick_dust(dirt: bool) -> void:
+	if _dust == null:
+		return
+	_dust.emitting = dirt and not wet and absf(speed) > 3.0
+	# The car drags its dust along for a moment, so it hangs behind it.
+	_dust.initial_velocity_min = absf(speed) * 0.45
+	_dust.initial_velocity_max = absf(speed) * 0.75
+
+
+func _make_dust() -> CPUParticles3D:
+	var out := CPUParticles3D.new()
+	out.amount = 30
+	out.lifetime = 1.4
+	out.emitting = false
+	out.local_coords = false
+	out.position = Vector3(0, 0.3, length * 0.5)
+	out.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	out.emission_box_extents = Vector3(width * 0.5, 0.05, 0.2)
+	out.direction = Vector3(0, 0.12, -1)
+	out.spread = 9.0
+	out.gravity = Vector3(0, 0.3, 0)
+	out.scale_amount_min = 0.8
+	out.scale_amount_max = 1.5
+	out.scale_amount_curve = Curve.new()
+	out.scale_amount_curve.add_point(Vector2(0, 0.35))
+	out.scale_amount_curve.add_point(Vector2(1, 1.0))
+	out.color_ramp = Gradient.new()
+	out.color_ramp.offsets = [0.0, 0.12, 1.0]
+	out.color_ramp.colors = [Color(1, 1, 1, 0), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0)]
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var puff := GradientTexture2D.new()
+	puff.fill = GradientTexture2D.FILL_RADIAL
+	puff.fill_from = Vector2(0.5, 0.5)
+	puff.fill_to = Vector2(0.5, 0.0)
+	puff.gradient = Gradient.new()
+	puff.gradient.colors = [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = puff
+	m.albedo_color = Color(0.86, 0.62, 0.44)
+	m.vertex_color_use_as_albedo = true
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	var q := QuadMesh.new()
+	q.size = Vector2(2.2, 2.2)
+	q.material = m
+	out.mesh = q
+	return out
 
 
 func _animate(dt: float, yaw_rate: float) -> void:

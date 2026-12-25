@@ -99,7 +99,7 @@ func _play() -> void:
 	await snap("r1_round")
 	go(Route.STAGE_S[-1] - 40.0)
 	await frames(4)
-	ok(main.hud._offer.visible and main.hud._offer_buttons[0].text == "On to Rongai" and main.hud._offer_buttons[1].text == "Turn round", "the city centre offers the roads that meet there")
+	ok(main.hud._offer.visible and main.hud._offer_buttons[0].text == "On to Rongai" and main.hud._offer_buttons[1].text == "On to Limuru" and main.hud._offer_buttons[2].text == "Turn round", "the city centre offers the roads that meet there")
 	await snap("r2_choice")
 	main.hud.choice_pressed.emit(0)
 	go(Route.STAGE_S[-1] + 25.0)

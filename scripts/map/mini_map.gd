@@ -11,7 +11,7 @@ const AHEAD := 260.0
 const BEHIND := 100.0
 const STEP := 8.0
 const ROAD := Color("8f97a3")
-const LAND := {"city": Color("3a3f48"), "town": Color("3d3f42"), "estate": Color("3f4238"), "park": Color("2c4a33"), "rongai": Color("4a4136"), "back": Color("453d33")}
+const LAND := {"city": Color("3a3f48"), "town": Color("3d3f42"), "estate": Color("3f4238"), "park": Color("2c4a33"), "rongai": Color("4a4136"), "back": Color("453d33"), "tea": Color("2d5530"), "dry": Color("5a4b2e")}
 const LIGHTS := {"red": Color("ff5a4d"), "amber": Color("ffb03a"), "green": Color("4fdc83")}
 const JAM := [Color.WHITE, Color("f08a32"), Color("e8483c")]
 
@@ -127,7 +127,7 @@ func _houses(from: float, to: float) -> void:
 		for side in 2:
 			var odd := hash(i * 2 + side) % 100 / 100.0
 			var p := _at(s, (32.0 + odd * 16.0) * (side * 2 - 1))
-			if kind == "park":
+			if kind in ["park", "tea", "dry"]:
 				draw_circle(p, 3.0 + odd * 3.0, colour)
 			else:
 				var half := Vector2(8.0 + odd * 4.0, 6.5 + odd * 2.0)

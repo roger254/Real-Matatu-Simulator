@@ -45,6 +45,32 @@ const ALL := {
 		"height": [[330.0, 0.0], [540.0, -6.0], [670.0, -6.0], [900.0, 3.0], [1120.0, 3.0], [1330.0, 15.0], [1420.0, 15.0], [1580.0, 6.0], [1700.0, 6.0], [1880.0, -5.0], [1960.0, -5.0], [2230.0, 6.0], [2420.0, 6.0], [2500.0, 8.0]],
 		"heading": [[100.0, 0.0], [330.0, 0.38], [480.0, 0.38], [760.0, -0.2], [900.0, -0.2], [1100.0, 0.1], [1650.0, -0.2], [1700.0, -0.2], [1880.0, 0.42], [2060.0, 0.05], [2200.0, 0.05], [2460.0, -0.3]],
 	},
+	"limuru": {
+		"name": "Limuru", "level": 6, "about": "Waiyaki Way into the green highlands. A long climb past tea fields, with a fast stretch near the top.",
+		"length": 2440.0, "fare": [45, 30], "fuel": 1.5,
+		"stages": [60.0, 470.0, 860.0, 1390.0, 2350.0],
+		"names": ["City Centre", "Westlands", "Kangemi", "Kikuyu", "Limuru"],
+		"bumps": [410.0, 780.0, 1020.0, 1310.0, 2270.0], "lights": [220.0, 650.0], "highway": [1500.0, 2210.0],
+		"police": 1960.0, "bridges": [570.0, 1130.0],
+		"layout": ["city_a", "city_b~", "town_a", "town_b", "estate_a", "town_a~", "estate_b", "rongai_a", "tea_a", "tea_b", "tea_a~", "tea_b", "rongai_b", "tea_b"],
+		"mirror": 2410.0, "past": "city_a~", "potholes": 14,
+		"back": {1: ["Lower Kabete Road", 2]}, "road": "Waiyaki Way", "bearing": 300.0,
+		"height": [[520.0, 0.0], [780.0, 9.0], [900.0, 9.0], [1130.0, 17.0], [1420.0, 17.0], [1660.0, 30.0], [1800.0, 27.0], [2060.0, 41.0], [2200.0, 41.0]],
+		"heading": [[100.0, 0.0], [330.0, -0.35], [480.0, -0.35], [800.0, 0.12], [900.0, 0.12], [1200.0, -0.2], [1420.0, -0.2], [1660.0, 0.3], [1860.0, -0.18], [2060.0, 0.25], [2280.0, 0.0]],
+	},
+	"magadi": {
+		"name": "Magadi", "level": 8, "about": "From Rongai down into the dry Rift Valley. Most of it is dirt: slippery, slow and full of holes. The best fares of all.",
+		"length": 2630.0, "fare": [60, 45], "fuel": 1.7,
+		"stages": [60.0, 440.0, 1200.0, 1770.0, 2540.0],
+		"names": ["Rongai", "Kiserian", "Corner Baridi", "Olepolos", "Magadi"],
+		"bumps": [170.0, 510.0, 1130.0, 1850.0, 2465.0], "lights": [270.0], "highway": [0.0, 1.0],
+		"police": 1275.0, "bridges": [],
+		"layout": ["rongai_a", "rongai_b", "rongai_a~", "dry_a", "dry_b", "dry_a~", "rongai_b~", "dry_b~", "dry_a", "rongai_a", "dry_b", "dry_a~", "dry_b~", "rongai_b", "dry_a"],
+		"mirror": 2600.0, "past": "rongai_b", "potholes": 38,
+		"back": {}, "road": "Magadi Road", "bearing": 220.0,
+		"height": [[480.0, 0.0], [660.0, -8.0], [740.0, -8.0], [1040.0, 8.0], [1290.0, 8.0], [1480.0, -3.0], [1560.0, -3.0], [1690.0, -8.0], [1860.0, -8.0], [2080.0, -20.0], [2170.0, -18.0], [2440.0, -31.0]],
+		"heading": [[100.0, 0.0], [300.0, 0.2], [480.0, 0.2], [700.0, -0.4], [860.0, 0.2], [1080.0, -0.1], [1290.0, -0.1], [1470.0, 0.35], [1680.0, -0.1], [1860.0, -0.1], [2040.0, -0.5], [2230.0, 0.1], [2420.0, -0.15]],
+	},
 }
 
 static var current := FIRST
@@ -62,6 +88,8 @@ static var LAYOUT: Array[String] = []
 static var POTHOLES: Array[Vector3] = []
 ## Where the back road begins and ends, or two zeros while you are on the main road.
 static var BACK: Array[float] = [0.0, 0.0]
+## For each stretch in LAYOUT: 0 wide tar, 1 a narrow back road, 2 a narrow dirt road.
+static var _narrow := PackedByteArray()
 
 var id := FIRST
 var reversed_trip := false
@@ -84,7 +112,7 @@ func _init(is_reversed: bool, which := current, turned_off := -1) -> void:
 		var there := s if s <= BACK[0] or detour < 0 else s - _shift
 		var yaw := _main_yaw(there)
 		p.y = _main_height(there)
-		if on_back(s):
+		if on_detour(s):
 			# The back road winds, and meets the main road again in its own direction.
 			var t := (s - BACK[0]) / (BACK[1] - BACK[0])
 			yaw = lerpf(_main_yaw(BACK[0]), _main_yaw(BACK[1] - _shift), smoothstep(0.0, 1.0, t)) + 0.34 * sin(t * PI) * sin(t * TAU * 1.5)
@@ -149,6 +177,7 @@ func _take_back_road(after: int) -> void:
 		BUMPS.append(s)
 		s += 125.0
 	BUMPS.sort()
+	_find_narrow()
 
 
 ## The same holes every time, so a driver can learn them.
@@ -180,8 +209,29 @@ func _pothole(rng: RandomNumberGenerator, s: float) -> void:
 	POTHOLES.append(hole)
 
 
-static func on_back(s: float) -> bool:
+## On the back road the trip turned onto.
+static func on_detour(s: float) -> bool:
 	return s > BACK[0] and s < BACK[1]
+
+
+## On any narrow road: one lane each way, no median.
+static func on_back(s: float) -> bool:
+	return _narrow_at(s) > 0
+
+
+static func _narrow_at(s: float) -> int:
+	return 0 if _narrow.is_empty() else _narrow[clampi(int((s - START) / TILE), 0, _narrow.size() - 1)]
+
+
+## "tarmac", "rough" or "dirt".
+static func surface_at(s: float) -> String:
+	return ["tarmac", "rough", "dirt"][_narrow_at(s)]
+
+
+static func _find_narrow() -> void:
+	_narrow.resize(LAYOUT.size())
+	for i in LAYOUT.size():
+		_narrow[i] = {"back": 1, "dry": 2}.get(LAYOUT[i].get_slice("_", 0), 0)
 
 
 ## Half the width of the tar.
@@ -210,6 +260,7 @@ static func use(which: String, is_reversed: bool) -> void:
 		for i in LAYOUT.size():
 			LAYOUT[i] = LAYOUT[i].trim_suffix("~") if LAYOUT[i].ends_with("~") else LAYOUT[i] + "~"
 		LAYOUT.append(r.past)
+	_find_narrow()
 
 
 static func _turned(list: Array, m: float) -> Array[float]:
@@ -275,6 +326,8 @@ func stage_name(i: int) -> String:
 
 ## 1 in the city centre, 0 out in the estates.
 func city_amount(s: float) -> float:
+	if ALL[id].names[0] != "City Centre":
+		return 0.0
 	var t := clampf(s / LENGTH, 0.0, 1.0)
 	return t if reversed_trip else 1.0 - t
 

@@ -124,7 +124,7 @@ static func place(route: Route, s: float) -> Vector2:
 	var back: Dictionary = {}
 	if route.detour >= 0:
 		back = r.backs.get(n - 2 - route.detour if route.reversed_trip else route.detour, {})
-	if not back.is_empty() and Route.on_back(s):
+	if not back.is_empty() and Route.on_detour(s):
 		var t := (s - Route.BACK[0]) / (Route.BACK[1] - Route.BACK[0])
 		return along(back.line, (1.0 - t if route.reversed_trip else t) * (back.line.size() - 1))
 	# Between two known places the map runs evenly.

@@ -10,6 +10,14 @@ const FLOOR := 3.1
 const PAVE := Color(0.74, 0.72, 0.7)
 const LAWN := Color(0.72, 0.78, 0.72)
 const VELD := Color(1.12, 0.92, 0.6)
+## Open country: [grass, far hills by day, their tops, by evening, their tops, height of the hills]
+const LANDS := {
+	"park": [VELD, "93a39c", "7f939b", "a68d7b", "8f7a74", 1.0],
+	"tea": [Color(0.6, 0.8, 0.46), "7f9c86", "6f8d8c", "97896f", "84766c", 1.7],
+	"dry": [Color(0.98, 0.81, 0.54), "a9a093", "95979b", "a98a76", "94776f", 1.25],
+}
+## How far the tea fields climb for each metre away from the road, starting 19 m from it.
+const TEA_SLOPE := 0.15
 
 var route: Route
 var signs: RoadSigns
@@ -72,8 +80,11 @@ func _chunk(s0: float, s1: float) -> void:
 	var kind := StreetSet.kind(route, (s0 + s1) * 0.5)
 	var tar := Mats.surface("asphalt", 0.55)
 	for side: float in [-1.0, 1.0]:
-		var dry := kind == "park"
-		_strip(g, grass, s0, s1, side * 30.0, side * 150.0, -0.08, 0.12, 25.0, VELD if dry else LAWN, VELD if dry else LAWN)
+		var land: Color = LANDS[kind][0] if kind in LANDS else LAWN
+		if kind == "tea":
+			_strip(g, grass, s0, s1, side * 39.5, side * 150.0, _tea(39.5) - 0.05, 0.12, 25.0, land, land, _tea(150.0))
+		else:
+			_strip(g, grass, s0, s1, side * 30.0, side * 150.0, -0.08, 0.12, 25.0, land, land)
 	_road_lines(g, s0, s1)
 	StreetSet.decals(g, route, rng, s0, s1)
 	var line := Mats.overlay("paint")
@@ -90,13 +101,13 @@ func _chunk(s0: float, s1: float) -> void:
 
 	var k := Kit.new()
 	var s := ceilf(s0 / 40.0) * 40.0
-	while s < s1 and kind != "back":
+	while s < s1 and not kind in ["back", "tea", "dry"]:
 		_street_light(k, s)
 		s += 40.0
 	if kind != "city":
 		s = ceilf(s0 / 50.0) * 50.0
 		while s < s1:
-			_power_pole(k, s, 9.4 if kind == "back" else 17.6)
+			_power_pole(k, s, {"back": 9.4, "dry": 13.0}.get(kind, 17.6))
 			s += 50.0
 	for side: float in [-1.0, 1.0]:
 		_behind(k, s0, s1, side, kind)
@@ -105,6 +116,8 @@ func _chunk(s0: float, s1: float) -> void:
 
 func _road_lines(g: Kit, s0: float, s1: float) -> void:
 	var line := Mats.overlay("paint")
+	if Route.surface_at((s0 + s1) * 0.5) == "dirt":
+		return
 	if Route.on_back((s0 + s1) * 0.5):
 		var at := s0
 		while at < s1:
@@ -182,8 +195,11 @@ func _potholes(g: Kit, s0: float, s1: float) -> void:
 
 ## Trees, bushes and a second row of buildings that fill the view behind the street.
 func _behind(k: Kit, s0: float, s1: float, side: float, kind: String) -> void:
+	if kind in ["tea", "dry"]:
+		_plain(k, s0, s1, side, kind)
+		return
 	if kind == "park":
-		_plain(k, s0, s1, side)
+		_plain(k, s0, s1, side, kind)
 		if side < 0.0 == not route.reversed_trip:
 			return
 	var s := s0
@@ -204,25 +220,38 @@ func _behind(k: Kit, s0: float, s1: float, side: float, kind: String) -> void:
 
 
 ## Open country: dry grass, thorn trees and a line of far hills.
-func _plain(k: Kit, s0: float, s1: float, side: float) -> void:
+func _tea(d: float) -> float:
+	return (d - 19.0) * TEA_SLOPE
+
+
+func _plain(k: Kit, s0: float, s1: float, side: float, kind: String) -> void:
+	var land: Array = LANDS[kind]
+	var tea := kind == "tea"
+	var rise := _tea(150.0) if tea else 0.0
 	var grass := Mats.surface("grass")
-	_strip(k, grass, s0, s1, side * 150.0, side * 330.0, -0.1, 0.1, 48.0, VELD, VELD)
+	_strip(k, grass, s0, s1, side * 150.0, side * 330.0, rise - 0.1, 0.1, 48.0, land[0], land[0])
 	# Painted in the colour of the air between, so they sit back behind the haze.
 	var hills := Mats.plain("hills", 1.0)
 	hills.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	hills.disable_fog = true
-	var low := Color("a68d7b") if route.reversed_trip else Color("93a39c")
-	var high := Color("8f7a74") if route.reversed_trip else Color("7f939b")
+	var low := Color(land[3] if route.reversed_trip else land[1])
+	var high := Color(land[4] if route.reversed_trip else land[2])
 	var s := s0
 	while s < s1 - 0.1:
 		var e := s + (s1 - s0) / 4.0
-		var a := route.point(s, side * 330.0, -1.0)
-		var b := route.point(e, side * 330.0, -1.0)
-		var a2 := route.point(s, side * 372.0, _hill(s, side))
-		var b2 := route.point(e, side * 372.0, _hill(e, side))
+		var a := route.point(s, side * 330.0, rise - 1.0)
+		var b := route.point(e, side * 330.0, rise - 1.0)
+		var a2 := route.point(s, side * 372.0, rise + _hill(s, side) * land[5])
+		var b2 := route.point(e, side * 372.0, rise + _hill(e, side) * land[5])
 		var n := (b - a).cross(a2 - a).normalized()
 		k.quad(hills, a, b, b2, a2, n if n.y > 0.0 else -n, Rect2(0, 0, 1, 1), low, high)
 		s = e
+	if tea:
+		# Wind breaks of tall trees between the fields.
+		for i in int((s1 - s0) / 5.0):
+			var d := rng.randf_range(44.0, 200.0)
+			_tree(k, route.point(rng.randf_range(s0, s1), side * d, minf(_tea(d), rise) - 0.2), 0.0)
+		return
 	for i in int((s1 - s0) / 3.0):
 		k.plant(Mats.cutout("shrub"), route.point(rng.randf_range(s0, s1), side * rng.randf_range(18.6, 42.0), -0.05), rng.randf_range(0.5, 1.3), rng.randf() * PI, Color(1.0, 0.92, 0.66) * rng.randf_range(0.75, 1.0))
 	for i in int((s1 - s0) / 14.0):
