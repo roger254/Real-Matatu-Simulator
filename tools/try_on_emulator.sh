@@ -75,7 +75,9 @@ def find(b, *path):
     for kind, inside in boxes(b):
         if kind == path[0]: return inside if len(path) == 1 else find(inside, *path[1:])
 for f in sys.argv[1:]:
-    b = open(f, 'rb').read(); head = find(b, b'moov', b'mvhd'); size = find(b, b'moov', b'trak', b'tkhd')
+    b = open(f, 'rb').read()
+    if not find(b, b'moov', b'trak'): sys.exit(f'{f} has no pictures in it')
+    head = find(b, b'moov', b'mvhd'); size = find(b, b'moov', b'trak', b'tkhd')
     scale, long = struct.unpack('>II', head[12:20]); w, h = struct.unpack('>II', size[-8:])
     frames = struct.unpack('>I', find(b, b'moov', b'trak', b'mdia', b'minf', b'stbl', b'stsz')[8:12])[0]
     print(f'{f.split("/")[-1]}: {w >> 16}x{h >> 16}, {long / scale:.1f} seconds, {frames} pictures, {len(b) // 1000} KB')
