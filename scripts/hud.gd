@@ -395,6 +395,7 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 		_target.visible = false
 		_smooth.visible = false
 		_radio.visible = false
+		_left.size.y = 0.0
 	_strip.at = _frac(p.s)
 	_strip.next = t.next_stage
 	_strip.queue_redraw()
@@ -422,7 +423,7 @@ func sit(on: bool) -> void:
 	_target.visible = not on
 	_radio.visible = not on
 	for l: Label in [_speed, _speed_unit]:
-		var by := -204.0 if on else 204.0
+		var by := -232.0 if on else 232.0
 		l.offset_left += by
 		l.offset_right += by
 
