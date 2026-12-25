@@ -130,6 +130,7 @@ func _play() -> void:
 	ok(main.night.on and main.env.sky.sky_material.panorama == Night._sky, "it is dark")
 	var about: int = main.traffic.cars.filter(func(x: Dictionary) -> bool: return x.s > -9000.0).size()
 	ok(about > 4 and about <= cars / 2 + 1, "the road is emptier (%d of %d)" % [about, cars])
+	ok(main.radio.hour >= 22.0 and main.trip.hustle == null, "it is late, and nobody offers a side job")
 	ok(main.trip.price(100) == 150, "fares are half as high again")
 	await frames(400)
 	ok(main.trip.aboard.size() > 5 and main.trip.aboard.all(func(a: Dictionary) -> bool: return a.has("night")), "night people get in")

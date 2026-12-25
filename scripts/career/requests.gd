@@ -10,6 +10,7 @@ const ROOM := 130.0           # metres to the next stage, so nobody talks while 
 const STOP_ROOM := 260.0
 
 var raining := false
+var radio: Radio              # null in tests without music
 var helped := 0
 var ignored := 0
 var now := {}                 # {kind, text, options, good, ...} while someone waits for an answer
@@ -75,6 +76,10 @@ func _pick(p: Player, room: float) -> String:
 	var kinds := ["change", "quiet", "loud", "window", "where"]
 	if room > STOP_ROOM and Route.limit_at(p.s) <= 50.0:
 		kinds.append_array(["stop", "stop"])
+	if radio and (radio.station == "off" or radio.volume == 0):
+		kinds.erase("quiet")
+	if radio and (radio.station == "off" or radio.volume == Radio.VOLUMES.size() - 1):
+		kinds.erase("loud")
 	kinds.erase(_last)
 	return kinds[trip.rng.randi() % kinds.size()]
 
@@ -115,6 +120,8 @@ func answer(i: int) -> void:
 		return
 	var q := now
 	now = {}
+	if radio and i == 0 and q.kind in ["quiet", "loud"]:
+		radio.turn(q.kind == "loud")
 	if q.kind == "stop":
 		comfort(-1.0)
 		trip.message.emit("\"Haya, the stage then.\"", true)
@@ -184,6 +191,7 @@ func _show() -> void:
 		_buttons[i].visible = i < now.options.size()
 		if _buttons[i].visible:
 			_buttons[i].text = now.options[i]
+	_box.get_parent().position.y = hud.left_bottom() + 10.0
 	_box.get_parent().size = Vector2(WIDE, 0)
 
 

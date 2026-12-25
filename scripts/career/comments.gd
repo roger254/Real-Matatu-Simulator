@@ -21,7 +21,7 @@ const SAID := {
 	"helped": [5, ["Asked for my change and got it, with a smile. Is this still Nairobi?", "Dere listens. Marry him, somebody."]],
 	"on_time": [5, ["Arrived so early that my colleagues took a photo.", "On time. I didn't know what to do with myself."]],
 	"smooth": [5, ["Driver ni mpole, but the seat ate my skirt.", "I slept like a baby. Woke up at the right stop.", "My tea stayed in the cup. All the way."]],
-	"night": [5, ["Three in the morning and home safe. Bless this driver.", "The only light on my road was this matatu."]],
+	"night": [5, ["Midnight, and home safe. Bless this driver.", "The only light on my road was this matatu."]],
 	"plain": [4, ["Gari ni safi. The chicken next to me agreed.", "Good trip. My neighbour told me his whole life.", "Nothing happened. I liked that.", "Four stars. One is for the window that opens.", "Music ilikuwa sawa. My knees were in my ears."]],
 }
 

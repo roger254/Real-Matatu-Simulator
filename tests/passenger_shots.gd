@@ -62,7 +62,10 @@ func _initialize() -> void:
 	main.weather.damage = 6.0
 	main.rules._offence("red")
 	extra(FareRun).argued = 3
+	c.lost.story = "phone"
+	c.lost.beat = 2
 	main.trip._finish()
+	await play(90)
 	await snap("bill")
 	main._panel_pressed()
 	c.fares.grudge = 0

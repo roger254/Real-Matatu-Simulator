@@ -84,6 +84,8 @@ var night := NightShift.new()
 var lost := LostFound.new()
 var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
+var hustle := ""                  # the side job picked for the next trip
+var station := "gospel"           # the radio, as it was left
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
 var far_trips := {}           # route -> trips, for the routes after Rongai
@@ -290,6 +292,9 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	net += tips
 	bill.append(["On-time pay, %d of %d stages" % [r.get("stages_on_time", 0), r.get("stages", 0)], int(r.get("on_time", 0))])
 	net += int(r.get("on_time", 0))
+	for e: Array in r.get("extra", []):
+		bill.append([e[0], int(e[1])])
+		net += int(e[1])
 	if r.fines > 0:
 		bill.append(["Fines", -int(r.fines)])
 		net -= int(r.fines)
@@ -791,7 +796,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "fares": fares.save(), "comments": comments.save(), "night": night.save(), "lost": lost.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "fares": fares.save(), "comments": comments.save(), "night": night.save(), "lost": lost.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -828,6 +833,7 @@ func load_save() -> void:
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	night.restore(data.get("night"), standing.days)
 	lost.restore(data.get("lost"))
+	station = data.station if data.get("station") in Radio.ORDER else "gospel"
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
