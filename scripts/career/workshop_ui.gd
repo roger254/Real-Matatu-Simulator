@@ -142,6 +142,8 @@ func try_on(slot: String, id: String) -> void:
 		trial[slot] = id
 	var place: Array = Workshop.COLOUR_SLOTS.get(slot, Workshop.SLOTS.get(slot))
 	_look_from(place[2])
+	if slot == "horn":
+		Horns.play(main.sfx, id)
 	main.look.dress(main.player, car, shown(car))
 	_draw_page()
 
@@ -205,7 +207,7 @@ func place(cam: Camera3D, p: Player) -> void:
 
 func _pick_group(g: String) -> void:
 	group = g
-	var first := ""
+	var first := "side" if g == "share" else ""
 	for all: Dictionary in [Workshop.COLOUR_SLOTS, Workshop.SLOTS]:
 		for slot: String in all:
 			if all[slot][0] == g and first == "":
@@ -237,6 +239,8 @@ func _draw_page() -> void:
 	for slot: String in Workshop.SLOTS:
 		if Workshop.SLOTS[slot][0] == group:
 			_options(car, slot)
+	if group == "share":
+		_share(car)
 	var sum := career.workshop.total(car, trial)
 	if trial.is_empty():
 		CareerUi.button(_foot, "Done", close, true, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -316,6 +320,43 @@ func _options(car: Dictionary, slot: String) -> void:
 		else:
 			words += "\nYours"
 		CareerUi.button(r, words, try_on.bind(slot, id), on == id, 19).custom_minimum_size = Vector2(0, 66)
+
+
+## The design as a code, and a place for a friend's code.
+func _share(car: Dictionary) -> void:
+	var code := LiveryCode.write(shown(car))
+	CareerUi.text(_list, "The code of this design", 23, Color.WHITE)
+	CareerUi.text(_list, code, 25, CareerUi.YELLOW, true)
+	var copy := CareerUi.button(_list, "Copy the code", func() -> void: pass, false, 21)
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(code)
+		copy.text = "Copied")
+	CareerUi.text(_list, "Got a code from a friend?", 23, Color.WHITE)
+	var line := LineEdit.new()
+	line.placeholder_text = "Type or paste it here"
+	line.max_length = 60
+	line.custom_minimum_size = Vector2(0, 56)
+	line.add_theme_font_size_override("font_size", 22)
+	_list.add_child(line)
+	var note := CareerUi.text(_list, "You see it on your car first. You only pay for what you don't have yet.", 20, CareerUi.SOFT, true)
+	var go := func(_t := "") -> void:
+		if not use_code(line.text):
+			note.text = "That is not a design code. Check each letter."
+			note.add_theme_color_override("font_color", CareerUi.BAD)
+	line.text_submitted.connect(go)
+	CareerUi.button(_list, "Try it on", go, true, 22)
+
+
+func use_code(text: String) -> bool:
+	var design := LiveryCode.read(text)
+	if design.is_empty():
+		return false
+	var car := career.car_by(uid)
+	trial = LiveryCode.for_car(design, car, career.workshop)
+	_look_from("side")
+	main.look.dress(main.player, car, shown(car))
+	_draw_page()
+	return true
 
 
 ## How the car drives, with the change that the tried parts would make.
