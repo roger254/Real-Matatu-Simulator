@@ -23,6 +23,7 @@ var weather: Weather
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
+var places: Places
 var sfx: Sfx
 var cam: Camera3D
 var sun: DirectionalLight3D
@@ -129,6 +130,10 @@ func _ready() -> void:
 	add_child(area)
 	area.setup(career, career_ui)
 	area.closed.connect(_map_closed)
+	places = Places.new()
+	add_child(places)
+	places.setup(self)
+	area.places = places
 	career.changed.connect(_dress)
 	weather.setup(self)
 	_new_trip()
@@ -141,6 +146,7 @@ func _ready() -> void:
 
 
 func _menu() -> void:
+	places.menu()
 	state = MENU
 	hud.show_game(false)
 	hud._panel.visible = false
@@ -199,6 +205,7 @@ func _new_trip(conducting := false) -> void:
 	_cam_yaw = player.yaw
 	_light(is_evening())
 	hud.show_roam(roam != null)
+	places.begin(conducting)
 	weather.begin()
 	_camera(1.0)
 
@@ -234,6 +241,8 @@ func _junction() -> void:
 		_turning = true
 	if roam:
 		hud.offer("You can turn off here.", "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
+	elif route.is_panya(from):
+		hud.offer("%s is %s ahead. You know a short cut here." % [Route.ALL[route.id].road, jams.report(from)], "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	else:
 		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
 			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
@@ -306,6 +315,7 @@ func _take_back_road(from: int, label: String) -> void:
 	rules.reroute(route, world.signs, player.s)
 	trip.reroute(route)
 	_fill_road()
+	places.begin(false, false)
 	_cam_yaw = player.yaw
 	_camera(1.0)
 	await get_tree().process_frame
@@ -474,6 +484,7 @@ func _on_finished(r: Dictionary) -> void:
 	if trip.riders:
 		r.merge(trip.riders.result())
 	r["damage"] = weather.damage
+	places.finish(r)
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
@@ -515,6 +526,8 @@ func _physics_process(dt: float) -> void:
 				roam.step(dt, player)
 				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
 			mini.show_drive(route, player, traffic, jams, trip)
+			if places.playing and _auto == null:
+				places.step(dt)
 			_junction()
 	_camera(dt)
 	if state != MENU:

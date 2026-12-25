@@ -9,6 +9,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/player.gd` driving feel; `traffic.gd` other vehicles; `road_feel.gd` how those take bumps and potholes
 - `scripts/walkers.gd` people who walk along and across the road. `Vehicles.act(person, "walk")` sets what anyone does; `shaders/people.gdshader` moves them
 - `scripts/map/` the maps: `map_data.gd` lays out every road in `Route.ALL`, `mini_map.gd` is the small one while driving, `area_map.gd` the whole area
+- `scripts/places/` things to do along the road: `places.gd` runs them, each is a `Place` in its own file (fuel, inspection, stickers, short cuts, mending potholes, improving stages). Prices are at the top of each file
 - `scripts/trip.gd` passengers, fares, tips, comfort, target (tune the money here)
 - `scripts/hud.gd` buttons and screens; `main.gd` ties it together
 - `scripts/career/career.gd` job, money, cars, loans, garages, crews, property, driving record and saving (tune prices here)
@@ -25,6 +26,7 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --resolution 1280x720 -s tests/cabin_shots.gd -- DIR` takes pictures of the conductor's view
 - `godot --headless --fixed-fps 60 -s tests/map_test.gd` checks both maps. With a screen and `-- DIR` it takes pictures too
 - `godot --fixed-fps 60 -s tests/street_test.gd -- DIR` checks walking people and traffic on bumps and holes, with pictures
+- `godot --headless --fixed-fps 60 -s tests/places_test.gd` checks the things to do along the road, with pictures like the map test
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
