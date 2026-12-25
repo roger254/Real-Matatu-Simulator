@@ -39,7 +39,7 @@ const ALL := {
 	"bump": {"at": "drive", "say": "A speed bump ahead. Take it under 28, or heads hit the roof.", "spot": "brake", "stop": true, "soon": true},
 	"light": {"at": "drive", "say": "Red light. Stop before the line, or it goes on your driving record.", "spot": "brake", "stop": true, "soon": true},
 	"missed": {"at": "drive", "say": "You drove past somebody's stop. They get off at the next one, and they are not happy.", "spot": "next", "stop": true},
-	"jam": {"at": "drive", "say": "A traffic jam. Stay in the queue, or turn off on the back road: rougher, but it moves.", "spot": "offer", "stop": true, "soon": true},
+	"jam": {"at": "drive", "say": "Here you can leave the main road. Read how the traffic is ahead: in a jam the back road is quicker, but it is rough.", "spot": "offer", "stop": true, "soon": true},
 	"more": {"at": "drive", "say": "Every seat is taken. The plus lets one more person stand. It pays, but the police count heads.", "spot": "more", "stop": true},
 	"wrong": {"at": "drive", "say": "These people want to go somewhere else. Take them and they pay, but it costs you your good name.", "spot": "wrong", "stop": true},
 	"ask": {"at": "drive", "say": "A passenger wants something from you. The right answer makes the ride better.", "spot": "ask", "stop": true, "soon": true},
