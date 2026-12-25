@@ -56,7 +56,10 @@ var help_ui: HelpUi
 var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
+var replay: Replay
+var replay_ui: ReplayUi
 var tester: CanvasLayer       # the tester menu, null in the public version
+var _came_back := false       # the phone was put away since the crews last reported
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
 
@@ -196,6 +199,13 @@ func _ready() -> void:
 	music_ui = MusicUi.new()
 	add_child(music_ui)
 	music_ui.setup(self)
+	replay = Replay.new()
+	replay.main = self
+	add_child(replay)
+	replay_ui = ReplayUi.new()
+	add_child(replay_ui)
+	replay_ui.setup(self)
+	Reminder.back()
 	hud.helped()
 	career.changed.connect(_dress)
 	career.empire.cities.moved.connect(_new_city)
@@ -223,7 +233,15 @@ func _ready() -> void:
 		_menu()
 
 
+## The crews worked on while the phone was away. They report when the menu is there to say so.
+func _catch_up() -> void:
+	if _came_back:
+		_came_back = false
+		career.story.arrive(career, career.catch_up(int(Time.get_unix_time_from_system())))
+
+
 func _menu() -> void:
+	_catch_up()
 	places.menu()
 	state = MENU
 	hud.show_game(false)
@@ -355,6 +373,7 @@ func _trip_extras() -> Array[TripExtra]:
 
 
 func _build_world() -> void:
+	replay.clear()
 	if world:
 		world.queue_free()
 	world = WorldBuilder.new()
@@ -460,6 +479,7 @@ func _go_home() -> void:
 	roam = null
 	hud.panel("Home again", [["Distance", "%.1f km" % bill.km], ["Fuel", "- KSh " + Career.cash(bill.fuel)], ["Fines", "- KSh " + Career.cash(bill.fines)],
 		["You spent", "KSh " + Career.cash(bill.fuel + bill.fines), true], ["Your savings", CareerUi.ksh(career.money)]], "Carry on")
+	replay_ui.offer()
 
 
 func _take_back_road(from: int, label: String) -> void:
@@ -736,6 +756,15 @@ func _notification(what: int) -> void:
 			elif hud and state == PAUSED and _paused_from == DRIVING:
 				_save_trip()
 			quality.driving(false)
+			if hud:
+				Reminder.leave(career)
+		NOTIFICATION_APPLICATION_RESUMED:
+			Reminder.back()
+			_came_back = true
+			if hud and state == MENU:
+				_catch_up()
+				if career_ui.visible:
+					career_ui._draw_page()
 		NOTIFICATION_OS_MEMORY_WARNING:
 			WorldBuilder.forget()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -747,6 +776,8 @@ func _notification(what: int) -> void:
 func _back() -> void:
 	if tester and tester.is_open():
 		tester.close()
+	elif replay_ui.is_open():
+		replay_ui.close()
 	elif help_ui.is_open():
 		help_ui.close()
 	elif area.is_open():
@@ -827,6 +858,7 @@ func _convoy_over(r: Dictionary) -> void:
 	_again = false
 	hud.panel(done.title, [["Time spent together", "%d%%" % done.share], ["Paid by the hosts", "KSh " + Career.cash(done.pay)], ["Fuel for everyone", "- KSh " + Career.cash(done.fuel)],
 		["Fines", "- KSh " + Career.cash(done.fines)], ["You keep" if done.net >= 0 else "You lose", "KSh " + Career.cash(absi(done.net)), true], ["Your savings", CareerUi.ksh(career.money)]], "Carry on")
+	replay_ui.offer()
 
 
 ## The bill, the nearest reward, and one more trip a tap away.
@@ -840,6 +872,7 @@ func _result(title: String, lines: Array) -> void:
 		hud.panel(title, lines, "One more shift" if _shift_next else "One more trip", "Home")
 	else:
 		hud.panel(title, lines, "Carry on")
+	replay_ui.offer()
 
 
 ## The time of day follows the way along the road.
@@ -880,6 +913,8 @@ func _physics_process(dt: float) -> void:
 		if not close:
 			trip.step(dt, player)
 		if state == DRIVING:
+			if opening == null and _auto == null:
+				replay.step(dt)
 			sfx.engine(true, absf(player.speed), player.in_gas)
 			hud.refresh(dt, trip, player)
 			if roam:
@@ -904,7 +939,7 @@ func _physics_process(dt: float) -> void:
 				_saved_stage = trip.next_stage
 				_save_trip()
 	_camera(dt)
-	if state != MENU:
+	if state != MENU and not replay.playing:
 		traffic.clear_view(dt, cam.position, player)
 
 
@@ -969,6 +1004,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _camera(dt: float) -> void:
 	_cam_yaw = lerp_angle(_cam_yaw, player.yaw, clampf(dt * 4.5, 0.0, 1.0))
 	cam.h_offset = 0.0
+	if replay.playing:
+		look.inside(player, false)
+		return
 	if police.film(cam) or scare.film(cam):
 		return
 	if conductor.inside():

@@ -103,7 +103,7 @@ func setup(c: Career) -> void:
 	v.add_child(_foot)
 	career.changed.connect(func() -> void:
 		if visible:
-			_draw_page.call_deferred())
+			_draw_later.call_deferred())
 	visible = false
 
 
@@ -233,6 +233,12 @@ func _tab_list() -> Array:
 	return out
 
 
+## Not after the tester menu has stopped this game for another city, whose roads this career does not know.
+func _draw_later() -> void:
+	if can_process():
+		_draw_page()
+
+
 func _draw_page() -> void:
 	var at := _scroll.scroll_vertical
 	_clear(_tabs)
@@ -326,6 +332,8 @@ func _work() -> void:
 		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
 			c.news.clear()
 			c.collect(), true)
+	elif PhoneLink.here() and not Help.notice and Reminder.works(c):
+		text(_list, "Want to know when your crews' earnings are full? Turn on the reminder under Help options.", 20, SOFT, true)
 	PassengerUi.lost(self)
 	if c.shifts + c.trips > 0:
 		dreams.card(self)

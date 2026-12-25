@@ -9,6 +9,7 @@ var _open: Button
 var _root: Control
 var _list: VBoxContainer
 var _tab := "driving"
+var _refused := false        # the phone said no to notices
 
 
 func setup(m: Node) -> void:
@@ -52,6 +53,7 @@ func is_open() -> bool:
 
 
 func open() -> void:
+	_refused = false
 	_root.visible = true
 	_draw_page()
 
@@ -68,11 +70,12 @@ func _draw_page() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	_list.add_child(tabs)
-	for t: Array in [["driving", "Driving"], ["fares", "Fares and questions"], ["screen", "Screen"]]:
+	for t: Array in [["driving", "Driving"], ["fares", "Fares and questions"], ["screen", "Screen"]] + ([["phone", "Reminder"]] if PhoneLink.here() else []):
 		CareerUi.button(tabs, t[1], func() -> void: show_tab(t[0]), t[0] == _tab).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	match _tab:
 		"fares": _fares()
 		"screen": _screen()
+		"phone": _reminder()
 		_: _driving()
 	CareerUi.button(_list, "Done", close, true, 28)
 	Help.grow(_list, 650.0)
@@ -112,6 +115,27 @@ func _screen() -> void:
 	_switch("shake", "Vibration", "The phone shakes on bumps, crashes and the conductor's slap.", Help.shake)
 
 
+func _reminder() -> void:
+	_switch("notice", "Tell me when the earnings are full", "One notice from the phone after you leave the game, when your crews and houses have earned all they can. Never at night.", Help.notice)
+	if _refused:
+		CareerUi.text(_list, "Your phone does not allow notices from this game. You can change that in the phone's settings, under Apps and Notifications.", 20, CareerUi.BAD, true)
+
+
+## Only turned on when the phone allows it, and asked for only now.
+func _want_notice(on: bool) -> void:
+	_refused = false
+	if not on:
+		Help.notice = false
+		PhoneLink.notice_cancel()
+		return
+	PhoneLink.ask_for_notices(func(allowed: bool) -> void:
+		Help.notice = allowed
+		_refused = not allowed
+		Help.store()
+		if is_open():
+			_draw_page())
+
+
 func _row(head: String, about: String) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
@@ -140,6 +164,7 @@ func _pick(what: String, value: Variant) -> void:
 		"wait": Help.wait = value
 		"change": Help.change = value
 		"calls": Help.calls = value
+		"notice": _want_notice(value)
 		"picture": main.quality.pick(value)
 		"rate":
 			Quality.show_rate = value
