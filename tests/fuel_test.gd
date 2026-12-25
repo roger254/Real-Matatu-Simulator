@@ -95,6 +95,7 @@ func _initialize() -> void:
 	await _owner()
 	await _own_car()
 	await _empty()
+	await _cards()
 	_saves()
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
@@ -115,6 +116,32 @@ func _stop(code: Key, kmh: float) -> Array:
 	key(code, false)
 	await frames(2)
 	return [main.player.s - from, 90.0 - main.trip.comfort]
+
+
+## The question at the pump and the one about the other road stay off each other, also in large letters.
+func _cards() -> void:
+	var was := root.size
+	root.size = Vector2i(1280, 720)
+	for large: bool in [false, true]:
+		Help.big = large
+		Help.grow(main.hud._game)
+		for left: bool in [false, true]:
+			for i in 12:      # as in a drive, where both are asked again all the time
+				main.hud.offer("Thika Road is moving well ahead. Juja Road is longer and rough.", "Take Juja Road")
+				main.places.card.ask({"text": "Safi Energy. The tank is 60% full, and a full one costs KSh 1,240.", "buttons": ["Fill up", "KSh 200"], "act": func(_i: int) -> void: pass})
+				main.places.card.aside(left)
+				for l: Label in [main.hud._offer_text, main.places.card._words]:
+					l.get_line_count()      # without a screen nothing else lays the words out
+				await process_frame
+			var a: Rect2 = main.hud._offer.get_global_rect()
+			var b: Rect2 = main.places.card.get_global_rect()
+			var dial: Rect2 = main.hud._dial.get_global_rect()
+			ok(not a.intersects(b) and not dial.intersects(b), "the two questions fit%s%s: %s and %s" % [", large" if large else "", ", moved aside" if left else "", a, b])
+	Help.big = false
+	Help.grow(main.hud._game)
+	main.hud.offer("")
+	main.places.card.ask({})
+	root.size = was
 
 
 func _hand_brake() -> void:

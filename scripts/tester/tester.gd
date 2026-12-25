@@ -38,6 +38,7 @@ func setup(m: Node) -> void:
 	main = m
 	layer = 6
 	_root = Control.new()
+	_root.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED      # it stays English, also between words that have Swahili
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	var panel := PanelContainer.new()

@@ -226,6 +226,7 @@ func _carry_on() -> void:
 	ok(t.aboard.size() == 5 and t.aboard[4].wrong == "Karen" and t.aboard[0].late and t.riders.wrong == 1 and t.waiting[2].size() == left, "the same people")
 	ok(t.fines() == 50 and t.streak.extra == 21 and t.streak.steps == 3 and main.weather.damage == 4.0 and t.hustle.id == "chickens" and t.hustle.good(t), "the same fine, streak, damage and side job")
 	ok(t.extras[1].helped == 2, "and the passengers remember who was helped")
+	t.hailers.clear()       # one who waves here by chance would get in, and that is a fine
 	await frames(120)
 	ok(t.streak.steps == 3 and t.fines() == 50, "and nothing is counted twice")
 	t._drop(t.aboard[1], p)
