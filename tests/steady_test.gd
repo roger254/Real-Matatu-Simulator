@@ -24,7 +24,6 @@ func frames(n: int) -> void:
 func _initialize() -> void:
 	Career.test_path = PATH
 	SafeFile.drop(PATH)
-	load("res://scripts/tester/tester.gd").file = "user://steady_tester.json"
 	SafeFile.drop("user://steady_test_trip.dat")
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)

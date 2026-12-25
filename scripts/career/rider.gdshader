@@ -4,6 +4,8 @@ uniform sampler2D people : source_color, filter_linear_mipmap, repeat_enable;
 uniform float shift = 0.0;
 uniform vec3 pale : source_color = vec3(1.0);
 
+#include "res://shaders/people_moves.gdshaderinc"
+
 vec3 to_hsv(vec3 c) {
 	vec4 k = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
 	vec4 p = mix(vec4(c.bg, k.wz), vec4(c.gb, k.xy), step(c.b, c.g));
