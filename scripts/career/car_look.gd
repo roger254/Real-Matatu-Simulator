@@ -7,6 +7,8 @@ const DESIGNS := ["factory", "plain", "stripes", "band", "sweep", "twotone", "fl
 # roughness, metal, clear coat, flakes, pearl
 const FINISHES := {"gloss": [0.3, 0.12, 0.7, 0.0, 0.0], "satin": [0.5, 0.1, 0.15, 0.0, 0.0], "matte": [0.85, 0.0, 0.0, 0.0, 0.0],
 	"metallic": [0.34, 0.6, 0.8, 0.5, 0.0], "pearl": [0.25, 0.35, 1.0, 0.15, 0.85], "mirror": [0.06, 1.0, 0.6, 0.0, 0.0]}
+## Height of the words on the windscreen and on the back window of each model.
+const GLASS := {"matatu": [1.77, 1.34], "nyota": [2.12, 2.02], "sungura": [1.24, 1.22], "mzee": [1.24, 1.24], "shamba": [1.45, 1.36], "kifaru": [1.72, 1.45], "umeme": [1.08, 1.02]}
 const GLOW := {"white": Color("dfe8ff"), "blue": Color("1d5cff"), "green": Color("19ff5a"), "red": Color("ff2114"), "purple": Color("a326ff"), "amber": Color("ff9a1a"), "ice": Color("9cc4ff")}
 
 static var _feel := {}       # model -> TriangleMesh
@@ -40,11 +42,60 @@ func dress(p: Player, car: Dictionary, set_up: Dictionary) -> void:
 	_body_parts(parts, info, set_up)
 	_name(p._body, car, info, ride)
 	_wheels(p, set_up)
+	_words(parts, info, set_up)
+	var pit: Cockpit = p.get_node_or_null("cockpit")
+	var inside := pit != null and pit.visible
+	if pit:
+		p.remove_child(pit)
+		pit.queue_free()
+	pit = Cockpit.new()
+	pit.name = "cockpit"
+	pit.build(p, info, set_up, colour(set_up.paint, info.tint))
+	pit.visible = inside
+	p.add_child(pit)
 	if set_up.under != "none":
 		var g := glow_sheet(GLOW[set_up.under], Vector2(info.width * 2.1, info.length * 1.35), 0.75)
 		g.name = "glow"
 		g.position.y = 0.05
 		p.add_child(g)
+
+
+## Shows the car from the driver's seat, or from outside again. Says whether there is an inside to show.
+func inside(p: Player, on: bool) -> bool:
+	var pit: Cockpit = p.get_node_or_null("cockpit")
+	if pit == null:
+		return false
+	if pit.visible != on:
+		pit.visible = on
+		p._body.visible = not on
+		for w in p._wheels:
+			w.visible = not on
+	return true
+
+
+## The words on the back window and across the top of the windscreen.
+func _words(root: Node3D, info: Dictionary, f: Dictionary) -> void:
+	if f.slogan == "none" or not GLASS.has(info.model):
+		return
+	var words: String = Workshop.option("slogan", f.slogan)[0]
+	var id: String = info.model
+	for front: bool in [false, true]:
+		var y: float = GLASS[id][0 if front else 1]
+		var a: float = nose(id, 0.0, y - 0.04) if front else tail(id, 0.0, y - 0.04)
+		var b: float = nose(id, 0.0, y + 0.04) if front else tail(id, 0.0, y + 0.04)
+		var l := Label3D.new()
+		l.text = words
+		l.font_size = 72
+		l.outline_size = 10
+		l.outline_modulate = Color(0, 0, 0, 0.85)
+		l.modulate = colour(f.word_colour, Color.WHITE)
+		l.pixel_size = 0.0016
+		var wide := l.font.get_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, -1, 72).x if l.font else ThemeDB.fallback_font.get_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, -1, 72).x
+		l.pixel_size = minf(0.0021 if front else 0.0027, info.width * (0.62 if front else 0.68) / wide)
+		var up := Vector3(0, 0.08, b - a).normalized()
+		var out := (Vector3.LEFT if front else Vector3.RIGHT).cross(up).normalized()
+		l.transform = Transform3D(Basis(up.cross(out), up, out), Vector3(0, y, (a + b) * 0.5) + out * 0.02)
+		root.add_child(l)
 
 
 func _name(body: Node3D, car: Dictionary, info: Dictionary, ride: float) -> void:

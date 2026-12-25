@@ -5,6 +5,7 @@ extends CanvasLayer
 signal closed
 
 const SIDE := 360.0           # width of the panel on the right
+const SIDE_BIG := 440.0       # with larger text
 
 var career: Career
 var chosen := ""
@@ -152,14 +153,17 @@ func show_tab(id: String) -> void:
 
 ## Keeps the panel clear of a camera notch on the right.
 func _fit_notch() -> void:
+	var side := SIDE_BIG if Help.big else SIDE
+	_panel.offset_left = -side
+	_canvas.offset_right = -side
 	if not OS.has_feature("mobile"):
 		return
 	var win := Vector2(DisplayServer.window_get_size())
 	var safe := Rect2(DisplayServer.get_display_safe_area())
 	if win.x > 0.0 and safe.size.x > 0.0:
 		var gap := maxf(0.0, win.x - safe.end.x) * _root.get_viewport_rect().size.x / win.x
-		_panel.offset_left = -SIDE - gap
-		_canvas.offset_right = -SIDE - gap
+		_panel.offset_left = -side - gap
+		_canvas.offset_right = -side - gap
 		_panel.get_theme_stylebox("panel").content_margin_right = 20.0 + gap
 		_open.offset_left = -174.0 - gap
 		_open.offset_right = -24.0 - gap
@@ -171,13 +175,19 @@ func _fill() -> void:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
-	for t: Array in [["routes", "Routes"], ["places", "Places"], ["stickers", "Stickers"]]:
-		CareerUi.button(_tabs, t[1], func() -> void: show_tab(t[0]), t[0] == tab, 19).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for t: Array in [["routes", "Routes"], ["places", "Places"], ["stickers", "Stickers"], ["tests", "Tests"]]:
+		var b := CareerUi.button(_tabs, t[1], func() -> void: show_tab(t[0]), t[0] == tab, 17)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for look: String in ["normal", "hover", "pressed"]:
+			b.get_theme_stylebox(look).content_margin_left = 5.0
+			b.get_theme_stylebox(look).content_margin_right = 5.0
 	match tab:
 		"places": PlacesPage.stage(self, _list)
 		"stickers": PlacesPage.stickers(self, _list)
+		"tests": PlacesPage.tests(self, _list)
 		_: _routes()
 	_scroll.set_deferred("scroll_vertical", at)
+	Help.grow(_root)
 
 
 func _routes() -> void:
@@ -430,6 +440,7 @@ class MapCanvas extends Control:
 	## Writes a name on whichever side is free. A name with no room is left out until you zoom in.
 	func _label(words: String, p: Vector2, font_size: int, colour: Color, gap: float) -> void:
 		var font := get_theme_default_font()
+		font_size = Help.size(font_size)
 		var box := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
 		for side: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 1), Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1)]:
 			var rect := Rect2(p + side * (box * 0.5 + Vector2(gap, gap * 0.6)) - box * 0.5, box)

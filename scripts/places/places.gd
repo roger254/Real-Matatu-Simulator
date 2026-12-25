@@ -12,6 +12,10 @@ var stickers := Stickers.new()
 var panya := PanyaRoutes.new()
 var mending := RoadMending.new()
 var stages := StageUpgrades.new()
+var breakdown := Breakdowns.new()
+var help := RoadHelp.new()
+var best := BestTrip.new()
+var tests := SkillTests.new()
 var all: Array[Place] = []
 var props: Node3D            # what the features put on the current road
 var playing := false          # false during conductor shifts and for the test driver
@@ -22,7 +26,7 @@ func setup(m: Node) -> void:
 	career = m.career
 	card = PlaceCard.new()
 	main.hud._game.add_child(card)
-	for id: String in ["panya", "mending", "fuel", "stages", "stickers", "inspection"]:
+	for id: String in ["breakdown", "help", "panya", "mending", "fuel", "stages", "stickers", "inspection", "best", "tests"]:
 		var f: Place = get(id)
 		f.key = id
 		f.hub = self
@@ -39,12 +43,17 @@ func begin(conducting: bool, fresh := true) -> void:
 	props = Node3D.new()
 	add_child(props)
 	card.ask({})
+	best.leave()
 	for f in all:
-		if playing or f == stages:
+		if (playing and tests.running < 0) or f == stages:
 			f.begin(fresh)
 
 
 func step(dt: float) -> void:
+	if tests.running >= 0:
+		tests.step(dt)
+		card.ask(tests.offer() if tests.running >= 0 else {})
+		return
 	var ask := {}
 	for f in all:
 		f.step(dt)
