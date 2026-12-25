@@ -48,7 +48,7 @@ func _ready() -> void:
 		career.stage = "driver"
 	else:
 		career.load_save()
-		career.catch_up(int(Time.get_unix_time_from_system()))
+		career.story.arrive(career, career.catch_up(int(Time.get_unix_time_from_system())))
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -178,6 +178,7 @@ func _new_trip(conducting := false) -> void:
 			trip.last_stage = 99
 	if not conducting and not trip.free_drive:
 		career.standing.fill(trip)
+		career.story.fill(trip)
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
@@ -209,6 +210,7 @@ func _build_world() -> void:
 	world = WorldBuilder.new()
 	add_child(world)
 	world.build(route)
+	Decorations.add(world, route, Story.today())
 	world.add_child(Walkers.new(route, player))
 	hud.new_road()
 

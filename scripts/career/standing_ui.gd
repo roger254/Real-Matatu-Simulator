@@ -5,7 +5,7 @@ class_name StandingUi
 static func summary(ui: CareerUi) -> void:
 	var s := ui.career.standing
 	var next := s.level() + 1
-	var v := ui._card("Level %d" % s.level(), "", "%s, reputation %d" % [s.label(), s.rep], CareerUi.BAD if s.rep < 20 else CareerUi.GOOD)
+	var v := ui._card("Level %d" % s.level(), ui.career.story.titles.shown(), "%s, reputation %d" % [s.label(), s.rep], CareerUi.BAD if s.rep < 20 else CareerUi.GOOD)
 	var bar := ProgressBar.new()
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 6)

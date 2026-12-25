@@ -259,6 +259,7 @@ func _heading() -> void:
 
 func _work() -> void:
 	var c := career
+	PhoneUi.today(self)
 	for n: String in c.news:
 		text(_list, n, 21, Color("ffe2a0"), true)
 	if c.waiting_money != 0:
