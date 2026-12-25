@@ -39,6 +39,7 @@ func _run() -> void:
 	_steps()
 	_saves()
 	_words()
+	DirAccess.remove_absolute(Career.test_path)      # the licences above were saved
 	await _play()
 	print("journey: %s" % ("all good" if bad == 0 else "%d wrong" % bad))
 	quit(1 if bad else 0)
@@ -150,6 +151,7 @@ func _play() -> void:
 	ok(main.trip.riders != null, "the second trip has everything")
 
 	# Every plate stays on the screen, with larger text too.
+	coach.set_process(false)
 	for large: bool in [false, true]:
 		Help.big = large
 		for id: String in Lessons.ALL:
