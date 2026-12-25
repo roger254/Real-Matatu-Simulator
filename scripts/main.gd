@@ -144,12 +144,20 @@ func _ready() -> void:
 	hud.round_pressed.connect(_turn_round)
 	hud.home_pressed.connect(_second_pressed)
 	hud.horn_pressed.connect(_horn)
+	hud.engine_pressed.connect(_engine)
 	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 4)
 	hud.pause_pressed.connect(_pause)
 	player.bumped.connect(func(power: float, why: String) -> void:
 		sfx.play("crash" if why.contains("kerb") else "door")
 		sfx.buzz(90 if why.contains("othole") else 60, power / 6.0)
 		trip.jolt(power, why))
+	player.hand_pulled.connect(func(kmh: float) -> void:
+		if kmh > 15.0:
+			sfx.play("skid")
+			sfx.buzz(120, 0.8)
+		else:
+			sfx.play("ratchet")
+		trip.hand_braked(kmh))
 	traffic.crashed.connect(func(power: float) -> void:
 		sfx.play("crash")
 		sfx.buzz(200, 1.0)
@@ -839,6 +847,23 @@ func _horn() -> void:
 			x.hoot(tune != "stock")
 
 
+## The engine button. An engine that is off burns nothing, but it only goes off once the car stands.
+func _engine() -> void:
+	if state != DRIVING or police.busy() or places.fuel.pump.busy():
+		return
+	if player.running:
+		if player.kmh() > 3.0:
+			hud.say("Stop first, then switch the engine off", false)
+			return
+		player.running = false
+		sfx.play("engine_off")
+	elif places.fuel.counts() and places.fuel.share() <= 0.0:
+		hud.say("The tank is empty", false)
+	else:
+		player.running = true
+		sfx.play("starter")
+
+
 func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
@@ -1004,8 +1029,14 @@ func _physics_process(dt: float) -> void:
 			player.in_steer = hud.steer * (1.0 if hud.tilting else Help.turn())     # tilting has its own strength
 			player.in_gas = hud.gas
 			player.in_brake = hud.brake
+			player.in_hand = hud.hand
 			Help.assist(player, traffic, world.signs)
 		if police.step(dt):
+			traffic.step(dt, player)
+			_camera(dt)
+			return
+		if places.fuel.pump.step(dt):
+			trip.time += dt
 			traffic.step(dt, player)
 			_camera(dt)
 			return
@@ -1023,12 +1054,14 @@ func _physics_process(dt: float) -> void:
 		if state == DRIVING:
 			if opening == null and _auto == null:
 				replay.step(dt)
-			sfx.engine(true, absf(player.speed), player.in_gas)
+			sfx.engine(player.running, absf(player.speed), player.in_gas)
 			_boost(dt)
 			hud.refresh(dt, trip, player)
+			hud.show_engine(player.running)
+			hud.show_fuel(places.fuel.share() if places.fuel.counts() else -1.0, places.fuel.low())
 			if roam:
 				roam.step(dt, player)
-				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
+				hud.refresh_roam(roam, roam.fines + trip.fines())
 			mini.show_drive(route, player, traffic, jams, trip)
 			if opening:
 				opening.refresh(hud)
@@ -1132,6 +1165,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		return
 	match Controls.action_of(e):
 		"horn": _horn()
+		"engine":
+			if state == DRIVING:
+				_engine()
 		"camera": cam_mode = (cam_mode + 1) % 4
 		"map": area.close() if area.is_open() else _open_map()
 		"radio":
@@ -1155,7 +1191,7 @@ func _camera(dt: float) -> void:
 	if replay.playing:
 		look.inside(player, false)
 		return
-	if police.film(cam) or scare.film(cam):
+	if police.film(cam) or scare.film(cam) or places.fuel.pump.film(cam):
 		return
 	if conductor.inside():
 		conductor.cabin.place(cam, player._body)

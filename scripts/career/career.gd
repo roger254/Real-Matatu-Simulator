@@ -135,7 +135,6 @@ var repairs := 0                    # full repairs paid for
 var last_seen := 0
 var roadside := {}                  # what the features in scripts/places/ save, one key each
 var fuel_price := 1.0               # today's price against the normal one
-var fuel_card := 0.0                # fuel already paid for, in shillings at the normal price
 
 
 func _init(save_path := PATH) -> void:
@@ -231,8 +230,9 @@ func fuel_need(car: Dictionary) -> float:
 	return fuel_cost(car) * Route.ALL[route_now()].fuel
 
 
+## About what a trip costs in fuel. On the road the fuel is paid at the pump, see FuelPrices.
 func trip_fuel(car: Dictionary) -> int:
-	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price * Estate.fuel(self) / 10.0) * 10
+	return int(fuel_need(car) * fuel_price * Estate.fuel(self) / 10.0) * 10
 
 
 ## The dream was pinned or changed.
@@ -241,28 +241,21 @@ func pinned() -> void:
 
 
 ## A trip was left halfway: no pay, but the fines, the points and the knocks stay.
-func leave_trip(offences: Array, fine: int, wear: float, uid: int) -> void:
-	money = maxi(0, money - fine)
+func leave_trip(offences: Array, fine: int, wear: float, uid: int, fuel := 0) -> void:
+	money = maxi(0, money - fine - fuel)
 	var car := car_by(uid)
 	if not car.is_empty():
 		car.wear = minf(100.0, car.wear + wear)
 	if not offences.is_empty():
 		_add_points(offences)
-	news.append("You left a trip halfway, so nobody paid." + (" The fines came to KSh %s." % cash(fine) if fine > 0 else ""))
+	news.append("You left a trip halfway, so nobody paid." + (" The fines came to KSh %s." % cash(fine) if fine > 0 else "") + (" The fuel cost KSh %s." % cash(fuel) if fuel > 0 else ""))
 	_done()
-
-
-## Fuel for a free roam, by distance. The owner pays for the owner's matatu, which also does the driving tests.
-func roam_fuel(metres: float) -> int:
-	if active_car().is_empty():
-		return 0
-	return int(ceilf(fuel_cost(active_car()) * fuel_price * Estate.fuel(self) * metres / 2300.0 / 10.0)) * 10
 
 
 ## Pays for a free roam. It does not move the day on or count as a trip.
 func finish_roam(r: Roam) -> Dictionary:
 	var car := active_car()
-	var fuel := roam_fuel(r.metres)
+	var fuel := r.fuel
 	if not car.is_empty():
 		car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0 + r.damage)
 		logbook.drive(car.uid, r.metres)
@@ -333,12 +326,14 @@ func finish_trip(r: Dictionary) -> Dictionary:
 			trust = TRUST_NEEDED
 			news.append("Otis: \"%d trips and still here. I told the SACCO you are one of us. They will let you buy a matatu.\"" % KNOWN_AFTER)
 	else:
-		var fuel := trip_fuel(car)
+		# The pump has the exact sum. Without one, such as in a trip that was only worked out, it is an estimate.
+		var fuel: int = r.get("fuel", trip_fuel(car))
 		bill.append(["Fuel", -fuel])
-		var more := int(fuel * HEAVY_FUEL * r.get("strain", 0.0) / 10.0) * 10
-		if more > 0:
-			bill.append(["More fuel for the heavy load", -more])
-		fuel += more
+		if not r.has("fuel"):
+			var more := int(fuel * HEAVY_FUEL * r.get("strain", 0.0) / 10.0) * 10
+			if more > 0:
+				bill.append(["More fuel for the heavy load", -more])
+			fuel += more
 		net -= fuel
 		if is_psv(car) and Estate.fee(self) > 0:
 			bill.append(["SACCO fee", -Estate.fee(self)])

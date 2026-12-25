@@ -12,6 +12,7 @@ signal choice_pressed(i: int) # any button on it
 signal round_pressed
 signal home_pressed
 signal radio_pressed
+signal engine_pressed
 signal counted               # one coin of a sum that is counting up
 
 const INK := Board.INK
@@ -20,6 +21,7 @@ const YELLOW := Board.YELLOW
 var steer := 0.0
 var gas := false
 var brake := false
+var hand := false
 
 var _root: Control
 var _game: Control
@@ -41,6 +43,7 @@ var _number: Board.Number
 var _far: Label
 var _dial: PanelContainer
 var _limit: LimitSign
+var _fuel: FuelBar
 var _radio: Label
 var _job: Label
 var _smooth: Label
@@ -67,6 +70,7 @@ class Pad extends Control:
 	var kind := ""
 	var down := false
 	var turned := 0.0         # the wheel, -1 to 1
+	var off := false          # the engine is not running
 
 	func _draw() -> void:
 		var r := size.x * 0.5
@@ -78,8 +82,8 @@ class Pad extends Control:
 				draw_rect(Rect2(c + Vector2(g * r * 0.19 - r * 0.085, -r * 0.5), Vector2(r * 0.17, r * 0.55)), INK)
 			draw_string(Board.HEAD, Vector2(0.0, c.y + r * 0.56), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.5), INK)
 			return
-		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84")}.get(kind, Color.WHITE) as Color
-		if kind in ["camera", "radio"]:
+		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84"), "hand": Help.c("ff8f84"), "engine": Help.c("ff8f84" if off else "8fe0ae")}.get(kind, Color.WHITE) as Color
+		if kind in ["camera", "radio", "engine"]:
 			draw_style_box(Board.box(Color(INK, 0.92 if down else 0.72), int(r * 0.22)), Rect2(Vector2.ZERO, size))
 		else:
 			draw_circle(c, r, Color(INK, 0.85 if down else 0.5))
@@ -90,8 +94,8 @@ class Pad extends Control:
 				draw_line(c, c + Vector2.from_angle(a + turned * 1.6) * r * 0.66, w, r * 0.11, true)
 			draw_circle(c, r * 0.2, w)
 			return
-		var half := r * (0.5 if kind in ["camera", "radio", "horn", "more", "round"] else 0.42)
-		draw_texture_rect(Board.sign_of({"left": "l", "right": "r"}.get(kind, kind)), Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, w)
+		var half := r * (0.5 if kind in ["camera", "radio", "engine", "hand", "horn", "more", "round"] else 0.42)
+		draw_texture_rect(Board.sign_of({"left": "l", "right": "r", "engine": "power"}.get(kind, kind)), Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, w)
 
 
 ## The round red speed limit sign beside the speed.
@@ -107,6 +111,27 @@ class LimitSign extends Control:
 		draw_circle(size * 0.5, r, Color.WHITE)
 		draw_arc(size * 0.5, r * 0.86, 0, TAU, 48, Board.RED, r * 0.26, true)
 		draw_string(Board.HEAD, Vector2(0.0, size.y * 0.5 + r * 0.34), str(limit), HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.96), INK)
+
+
+## How much is in the tank: a pump and ten marks. The last ones turn red.
+class FuelBar extends Control:
+	const MARKS := 10
+	var share := 1.0
+	var low := false
+
+	func show_share(v: float, is_low: bool) -> void:
+		if ceili(v * MARKS) != ceili(share * MARKS) or is_low != low:
+			share = v
+			low = is_low
+			queue_redraw()
+
+	func _draw() -> void:
+		var col := Help.c("ff6a5e") if low else Color.WHITE
+		draw_texture_rect(Board.sign_of("fuel"), Rect2(-2.0, 0.0, size.y, size.y), false, col)
+		var from := size.y + 6.0
+		var w := (size.x - from - 3.0 * (MARKS - 1)) / MARKS
+		for i in MARKS:
+			draw_rect(Rect2(from + i * (w + 3.0), size.y * 0.5 - 4.0, w, 8.0), col if i < ceili(share * MARKS) else Color(1, 1, 1, 0.22))
 
 
 ## One small mark for each seat, yellow where somebody sits.
@@ -161,9 +186,11 @@ func _ready() -> void:
 	_pad("wheel", 176, Vector2(0, 1), Vector2(100, -188))
 	_pad("gas", 168, Vector2(1, 1), Vector2(-204, -204))
 	_pad("brake", 140, Vector2(1, 1), Vector2(-372, -176))
+	_pad("hand", 92, Vector2(1, 1), Vector2(-366, -320))
 	_pad("horn", 96, Vector2(1, 1), Vector2(-132, -322))
 	_pad("camera", 76, Vector2(1, 0), Vector2(-200, 20))
 	_pad("radio", 76, Vector2(1, 0), Vector2(-288, 20))
+	_pad("engine", 76, Vector2(1, 0), Vector2(-376, 20))
 	_pad("more", 96, Vector2(1, 1), Vector2(-252, -322))
 	_pads["more"].visible = false
 	_pad("round", 96, Vector2(1, 1), Vector2(-252, -322))
@@ -232,10 +259,16 @@ func _ready() -> void:
 	face.content_margin_top = 4
 	face.content_margin_bottom = 4
 	_dial.add_theme_stylebox_override("panel", face)
-	_place(_dial, Vector2(0.5, 1), Vector2(-118, -98), Vector2(236, 78))
+	_place(_dial, Vector2(0.5, 1), Vector2(-118, -134), Vector2(236, 116))
+	var face_rows := VBoxContainer.new()
+	face_rows.add_theme_constant_override("separation", 0)
+	_dial.add_child(face_rows)
 	var dial := HBoxContainer.new()
 	dial.add_theme_constant_override("separation", 8)
-	_dial.add_child(dial)
+	face_rows.add_child(dial)
+	_fuel = FuelBar.new()
+	_fuel.custom_minimum_size = Vector2(0, 20)
+	face_rows.add_child(_fuel)
 	_speed = _label(dial, 58, Color.WHITE)
 	Board.head(_speed, 64)
 	_speed.custom_minimum_size.x = 78.0
@@ -418,6 +451,8 @@ func _input(e: InputEvent) -> void:
 				pause_pressed.emit()
 			elif hit == "radio":
 				radio_pressed.emit()
+			elif hit == "engine":
+				engine_pressed.emit()
 			elif hit == "more":
 				squeeze_pressed.emit()
 			elif hit == "round":
@@ -476,6 +511,7 @@ func read_controls() -> void:
 				steer = Tilt.steer()
 				tilting = true
 	gas = held.has("gas") or Controls.key_held("gas") or Controls.pushed("gas") > 0.3
+	hand = held.has("hand") or Controls.key_held("hand") or Controls.pushed("hand") > 0.3
 	brake = held.has("brake") or Controls.key_held("brake") or Controls.pushed("brake") > 0.3
 
 
@@ -541,6 +577,18 @@ static func _colour(l: Label, c: Color) -> void:
 func show_boost(clock: String) -> void:
 	_boost.visible = clock != ""
 	_boost.text = "Double XP  %s" % clock
+
+
+func show_engine(on: bool) -> void:
+	if _pads["engine"].off == on:
+		_pads["engine"].off = not on
+		_pads["engine"].queue_redraw()
+
+
+## A negative share means that nobody counts the fuel here.
+func show_fuel(share: float, low := false) -> void:
+	_fuel.visible = share >= 0.0
+	_fuel.show_share(share, low)
 
 
 func show_radio(text: String, fits: bool) -> void:
@@ -644,10 +692,10 @@ func show_roam(on: bool) -> void:
 	_pads["round"].visible = on
 
 
-func refresh_roam(roam: Roam, fuel: int, fines: int) -> void:
+func refresh_roam(roam: Roam, fines: int) -> void:
 	_money.text = "Free roam"
 	_target.text = "%.1f km driven" % (roam.metres / 1000.0)
-	_seats.text = "Fuel: KSh %d" % fuel + ("   Fines: KSh %d" % fines if fines > 0 else "")
+	_seats.text = "Fuel bought: KSh %d" % roam.fuel + ("   Fines: KSh %d" % fines if fines > 0 else "")
 	_seats.add_theme_color_override("font_color", Help.c("ff8a7e") if fines > 0 else Color.WHITE)
 	_next.text = _next.text.replace(": loading", "").replace(": stop here", "")
 

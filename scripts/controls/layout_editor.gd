@@ -10,7 +10,7 @@ const OTHERS := [
 	["Money and seats", Vector2(0, 0), Vector2(24, 20), Vector2(292, 190)],
 	["Next stop", Vector2(0.5, 0), Vector2(-240, 20), Vector2(480, 112)],
 	["Questions", Vector2(0.5, 0), Vector2(-300, 218), Vector2(600, 110)],
-	["Speed", Vector2(0.5, 1), Vector2(-100, -112), Vector2(200, 94)],
+	["Speed", Vector2(0.5, 1), Vector2(-118, -134), Vector2(236, 116)],
 ]
 
 var _hud: Hud

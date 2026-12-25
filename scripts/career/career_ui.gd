@@ -400,7 +400,7 @@ func _work() -> void:
 		elif not c.is_psv(car):
 			_card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.trip_fuel(car)))
 		else:
-			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Estate.fee(c)), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
+			var costs := "Every trip costs about %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Estate.fee(c)), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 			if car.wear >= 1.0:
 				button(_row(v), "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0

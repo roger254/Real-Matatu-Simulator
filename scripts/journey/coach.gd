@@ -247,7 +247,7 @@ func spot(what: String) -> Rect2:
 	var h: Hud = main.hud
 	var g: ConductorGame = main.conductor
 	match what:
-		"gas", "brake", "horn", "radio", "pause", "more", "round": return _of(h._pads[what])
+		"gas", "brake", "hand", "engine", "horn", "radio", "pause", "more", "round": return _of(h._pads[what])
 		"steer":
 			return Rect2() if Controls.working() == "tilt" else _of(h._pads["wheel"]) if Controls.working() == "wheel" else _of(h._pads["left"]).merge(_of(h._pads["right"]))
 		"seats": return _of(h._seats)
@@ -255,6 +255,7 @@ func spot(what: String) -> Rect2:
 		"next": return _of(h._next.get_parent())
 		"comfort": return _of(h._comfort_row)
 		"speed": return _of(h._speed).merge(_of(h._limit))
+		"fuel": return _of(h._fuel)
 		"offer": return _of(h._offer)
 		"map": return _of(main.mini)
 		"place": return _of(main.places.card)
@@ -329,7 +330,7 @@ func _draw_light() -> void:
 		st.set_border_width_all(5)
 		st.border_color = Color(Hud.YELLOW, 0.65 + 0.35 * beat)
 		var out := r.grow(8.0 + 5.0 * beat)
-		var circle: bool = Lessons.ALL[lesson].spot in ["gas", "brake", "horn", "radio", "pause", "more", "round"]
+		var circle: bool = Lessons.ALL[lesson].spot in ["gas", "brake", "hand", "horn", "radio", "pause", "more", "round"]
 		st.set_corner_radius_all(int(out.size.y * 0.5) if circle else 12)
 		_light.draw_style_box(st, out)
 
