@@ -107,6 +107,9 @@ var waiting_money := 0              # earned by crews and property, not yet coll
 var news: Array = []
 var next_uid := 1
 var last_seen := 0
+var roadside := {}                  # what the features in scripts/places/ save, one key each
+var fuel_price := 1.0               # today's price against the normal one
+var fuel_card := 0.0                # fuel already paid for, in shillings at the normal price
 
 
 func _init(save_path := PATH) -> void:
@@ -168,13 +171,18 @@ func pick_riders(anyone: bool) -> void:
 	_done()
 
 
+## What a trip burns, at the normal price.
+func fuel_need(car: Dictionary) -> float:
+	return fuel_cost(car) * Route.ALL[route_now()].fuel
+
+
 func trip_fuel(car: Dictionary) -> int:
-	return int(fuel_cost(car) * Route.ALL[route_now()].fuel / 10.0) * 10
+	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price / 10.0) * 10
 
 
 ## Fuel for a free roam, by distance.
 func roam_fuel(metres: float) -> int:
-	return int(ceilf(fuel_cost(active_car()) * metres / 2300.0 / 10.0)) * 10
+	return int(ceilf(fuel_cost(active_car()) * fuel_price * metres / 2300.0 / 10.0)) * 10
 
 
 ## Pays for a free roam. It does not move the day on or count as a trip.
@@ -253,6 +261,9 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	net += tips
 	bill.append(["On-time pay, %d of %d stages" % [r.get("stages_on_time", 0), r.get("stages", 0)], int(r.get("on_time", 0))])
 	net += int(r.get("on_time", 0))
+	for e: Array in r.get("extra", []):
+		bill.append(e)
+		net += int(e[1])
 	if r.fines > 0:
 		bill.append(["Fines", -int(r.fines)])
 		net -= int(r.fines)
@@ -747,7 +758,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "roadside": roadside}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -780,6 +791,7 @@ func load_save() -> void:
 		if Route.ALL.has(id) and data.far_trips[id] is float:
 			far_trips[id] = maxi(0, int(data.far_trips[id]))
 	standing.restore(data.get("standing"), trips, shifts, trust)
+	roadside = data.roadside if data.get("roadside") is Dictionary else {}
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
