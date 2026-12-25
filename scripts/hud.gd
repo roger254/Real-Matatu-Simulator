@@ -7,7 +7,10 @@ signal horn_pressed
 signal camera_pressed
 signal pause_pressed
 signal squeeze_pressed
-signal turn_pressed
+signal turn_pressed           # the first button on the traffic report
+signal choice_pressed(i: int) # any button on it
+signal round_pressed
+signal home_pressed
 
 const INK := Color("16181d")
 const YELLOW := Color("f2b632")
@@ -21,7 +24,8 @@ var _game: Control
 var _pads := {}
 var _offer: Control
 var _offer_text: Label
-var _offer_button: Button
+var _offer_button: Button     # the first of the buttons below
+var _offer_buttons: Array[Button] = []
 var _fade: ColorRect
 var _fade_text: Label
 var _touch := {}
@@ -32,6 +36,7 @@ var _clock: Label
 var _speed: Label
 var _speed_unit: Label
 var _comfort: ProgressBar
+var _comfort_row: Control
 var _comfort_fill: StyleBoxFlat
 var _target: Label
 var _msg: Label
@@ -68,6 +73,10 @@ class Pad extends Control:
 			"more":
 				draw_rect(Rect2(c - Vector2(u, u * 0.28), Vector2(u * 2.0, u * 0.56)), w)
 				draw_rect(Rect2(c - Vector2(u * 0.28, u), Vector2(u * 0.56, u * 2.0)), w)
+			"round":
+				draw_arc(c + Vector2(0, -u * 0.1), u * 0.75, PI, TAU, 24, w, u * 0.42, true)
+				draw_line(c + Vector2(u * 0.75, -u * 0.1), c + Vector2(u * 0.75, u), w, u * 0.42)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 1.35, 0), c + Vector2(-u * 0.15, 0), c + Vector2(-u * 0.75, u)]), w)
 			"pause":
 				for g: float in [-1.0, 1.0]:
 					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 0.9), Vector2(u * 0.5, u * 1.8)), w)
@@ -109,6 +118,8 @@ func _ready() -> void:
 	_pad("pause", 76, Vector2(1, 0), Vector2(-100, 24))
 	_pad("more", 96, Vector2(1, 1), Vector2(-252, -322))
 	_pads["more"].visible = false
+	_pad("round", 96, Vector2(1, 1), Vector2(-252, -322))
+	_pads["round"].visible = false
 
 	var left := _card(Vector2(0, 0), Vector2(24, 20), Vector2(292, 0))
 	_money = _label(left, 34, YELLOW)
@@ -117,6 +128,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	left.add_child(row)
+	_comfort_row = row
 	_label(row, 20, Color.WHITE).text = "Comfort"
 	_comfort = ProgressBar.new()
 	_comfort.show_percentage = false
@@ -149,14 +161,17 @@ func _ready() -> void:
 	_offer_text = _label(card, 23, Color.WHITE)
 	_offer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_offer_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_offer_button = Button.new()
-	_offer_button.custom_minimum_size = Vector2(0, 66)
-	_offer_button.focus_mode = Control.FOCUS_NONE
-	_offer_button.add_theme_font_size_override("font_size", 25)
-	for state: String in ["hover", "pressed"]:
-		_offer_button.add_theme_stylebox_override(state, _style(Color("4a525f"), 6))
-	_offer_button.mouse_filter = Control.MOUSE_FILTER_IGNORE      # read in _input, so it works while a thumb holds the pedal
-	card.add_child(_offer_button)
+	for i in 4:
+		var b := Button.new()
+		b.custom_minimum_size = Vector2(0, 66)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 25)
+		for state: String in ["hover", "pressed"]:
+			b.add_theme_stylebox_override(state, _style(Color("4a525f"), 6))
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE      # read in _input, so it works while a thumb holds the pedal
+		card.add_child(b)
+		_offer_buttons.append(b)
+	_offer_button = _offer_buttons[0]
 	_offer.visible = false
 	_fade = ColorRect.new()
 	_fade.color = INK
@@ -279,8 +294,15 @@ func _input(e: InputEvent) -> void:
 				pause_pressed.emit()
 			elif hit == "more":
 				squeeze_pressed.emit()
-			elif hit == "" and _offer.visible and _offer_button.get_global_rect().grow(12.0).has_point(e.position):
-				turn_pressed.emit()
+			elif hit == "round":
+				round_pressed.emit()
+			elif hit == "" and _offer.visible:
+				for i in _offer_buttons.size():
+					if _offer_buttons[i].visible and _offer_buttons[i].get_global_rect().grow(4.0 if _offer_buttons[1].visible else 12.0).has_point(e.position):
+						if i == 0:
+							turn_pressed.emit()
+						choice_pressed.emit(i)
+						break
 		else:
 			_touch.erase(e.index)
 	elif e is InputEventScreenDrag:
@@ -355,13 +377,39 @@ func new_road() -> void:
 
 ## Traffic report with a button for the back road. No text hides it.
 func offer(text: String, button := "", chosen := false) -> void:
+	choose(text, [button], 0 if chosen else -1)
+
+
+## A question with up to four buttons. The chosen one is lit.
+func choose(text: String, buttons: Array, chosen := -1) -> void:
 	_offer.visible = text != ""
-	if text == "" or (_offer_text.text == text and _offer_button.text == button):
+	if text == "":
 		return
 	_offer_text.text = text
-	_offer_button.text = button
-	_offer_button.add_theme_color_override("font_color", INK if chosen else Color.WHITE)
-	_offer_button.add_theme_stylebox_override("normal", _style(YELLOW if chosen else Color("39404b"), 6))
+	for i in _offer_buttons.size():
+		var b := _offer_buttons[i]
+		b.visible = i < buttons.size()
+		if not b.visible or (b.text == buttons[i] and b.get_meta("lit", -1) == int(i == chosen)):
+			continue
+		b.text = buttons[i]
+		b.set_meta("lit", int(i == chosen))
+		b.add_theme_color_override("font_color", INK if i == chosen else Color.WHITE)
+		b.add_theme_stylebox_override("normal", _style(YELLOW if i == chosen else Color("39404b"), 6))
+	_offer.size = Vector2(600, 0)
+
+
+## Free roam shows how far you have gone instead of passengers.
+func show_roam(on: bool) -> void:
+	_comfort_row.visible = not on
+	_pads["round"].visible = on
+
+
+func refresh_roam(roam: Roam, fuel: int, fines: int) -> void:
+	_money.text = "Free roam"
+	_target.text = "%.1f km driven" % (roam.metres / 1000.0)
+	_seats.text = "Fuel: KSh %d" % fuel + ("   Fines: KSh %d" % fines if fines > 0 else "")
+	_seats.add_theme_color_override("font_color", Color("ff8a7e") if fines > 0 else Color.WHITE)
+	_next.text = _next.text.replace(": loading", "").replace(": stop here", "")
 
 
 ## Darkens the picture for a moment. The new streets are built while it is dark.
@@ -387,7 +435,7 @@ func show_game(on: bool) -> void:
 	_touch.clear()
 
 
-func panel(title: String, lines: Array, button: String) -> void:
+func panel(title: String, lines: Array, button: String, second := "") -> void:
 	show_game(false)
 	for c in _panel_box.get_children():
 		_panel_box.remove_child(c)
@@ -411,13 +459,19 @@ func panel(title: String, lines: Array, button: String) -> void:
 			var l := _label(_panel_box, 25, Color("d9dce2"))
 			l.text = line
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_panel_button(button, true).pressed.connect(func() -> void: start_pressed.emit())
+	if second != "":
+		_panel_button(second, false).pressed.connect(func() -> void: home_pressed.emit())
+
+
+func _panel_button(text: String, main: bool) -> Button:
 	var b := Button.new()
-	b.text = button
-	b.add_theme_font_size_override("font_size", 32)
-	b.custom_minimum_size = Vector2(0, 84)
+	b.text = text
+	b.add_theme_font_size_override("font_size", 32 if main else 26)
+	b.custom_minimum_size = Vector2(0, 84 if main else 68)
 	for state: String in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(state, _style(YELLOW if state != "pressed" else Color("c98f12"), 6))
+		b.add_theme_stylebox_override(state, _style((YELLOW if main else Color("39404b")) if state != "pressed" else Color("c98f12"), 6))
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, INK)
-	b.pressed.connect(func() -> void: start_pressed.emit())
+		b.add_theme_color_override(c, INK if main else Color.WHITE)
 	_panel_box.add_child(b)
+	return b

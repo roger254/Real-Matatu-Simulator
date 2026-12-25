@@ -22,6 +22,8 @@ func _ready() -> void:
 			rude = true
 		if a == "--detour":
 			main.take_turns = true
+		if a == "--rain":
+			Weather.force = 1
 		if a.begins_with("--route="):
 			main.career.any_route = true
 			main.career.route = a.get_slice("=", 1)

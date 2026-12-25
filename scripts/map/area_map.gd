@@ -94,7 +94,7 @@ func open(route: Route = null, player: Player = null, jams: Jams = null) -> void
 		for j in jams.jams:
 			var line := PackedVector2Array()
 			for i in 11:
-				line.append(MapData.place(route, maxf(j.at - 170.0 + i * 17.0, Route.BACK[0] + 1.0 if Route.on_back(j.at) else 0.0)))
+				line.append(MapData.place(route, maxf(j.at - 170.0 + i * 17.0, Route.BACK[0] + 1.0 if Route.on_detour(j.at) else 0.0)))
 			_canvas.jams.append([line, j.level])
 	else:
 		var r := MapData.road(chosen)
@@ -189,8 +189,8 @@ func _key(colour: Color, words: String) -> void:
 ## The drawing. Drag to move, pinch or use the buttons to zoom, tap a road to choose it.
 class MapCanvas extends Control:
 	const GROUND := Color("23282a")
-	const LAND := {"city": Color("343942"), "town": Color("31363b"), "estate": Color("30362f"), "park": Color("23402c"), "rongai": Color("3a342c")}
-	const HOUSE := {"city": Color("4d5562"), "town": Color("474d54"), "estate": Color("474f45"), "park": Color("33603f"), "rongai": Color("554b3e")}
+	const LAND := {"city": Color("343942"), "town": Color("31363b"), "estate": Color("30362f"), "park": Color("23402c"), "rongai": Color("3a342c"), "tea": Color("24482a"), "dry": Color("4a3f28")}
+	const HOUSE := {"city": Color("4d5562"), "town": Color("474d54"), "estate": Color("474f45"), "park": Color("33603f"), "rongai": Color("554b3e"), "tea": Color("3b6d3a"), "dry": Color("6a5a37")}
 	const FREE := Color("c3c9d2")
 	const LOCKED := Color("6d747e")
 
@@ -297,8 +297,8 @@ class MapCanvas extends Control:
 					draw_circle(_to_screen(r.line[i]), 270.0 * _scale, LAND.get(r.land_at(i * MapData.STEP), LAND.town))
 		for h: Array in _plots:
 			var p := _to_screen(h[0])
-			if h[3] == "park":
-				draw_circle(p, h[1].x * 0.5 * _scale, HOUSE.park)
+			if h[3] in ["park", "tea", "dry"]:
+				draw_circle(p, h[1].x * 0.5 * _scale, HOUSE[h[3]])
 			else:
 				draw_set_transform(p, h[2])
 				draw_rect(Rect2(-h[1] * 0.5 * _scale, h[1] * _scale), HOUSE.get(h[3], HOUSE.town))
@@ -334,9 +334,11 @@ class MapCanvas extends Control:
 		var line := _line(r.line)
 		var fast := line.slice(int(r.highway[0] / MapData.STEP), int(r.highway[1] / MapData.STEP) + 1)
 		draw_polyline(line, Hud.INK, 11.0, true)
-		draw_polyline(fast, Hud.INK, 15.0, true)
+		if fast.size() > 1:
+			draw_polyline(fast, Hud.INK, 15.0, true)
 		draw_polyline(line, colour, 6.0, true)
-		draw_polyline(fast, colour, 10.0, true)
+		if fast.size() > 1:
+			draw_polyline(fast, colour, 10.0, true)
 
 	func _stages(r: MapData.Road) -> void:
 		var names: Array = Route.ALL[r.id].names

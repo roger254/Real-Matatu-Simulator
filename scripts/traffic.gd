@@ -28,6 +28,9 @@ func setup(r: Route, player_s: float) -> void:
 	if r.id == "rongai":
 		same = ["matatu", "car", "matatu", "boda", "lorry", "matatu", "boda", "suv", "matatu"]
 		other = ["matatu", "car", "matatu", "lorry", "boda", "suv", "matatu"]
+	if r.id == "magadi":
+		same = ["lorry", "matatu", "boda", "suv", "boda"]
+		other = ["lorry", "boda", "matatu", "suv"]
 	for i in same.size():
 		_add(same[i], 1, player_s + 35.0 + i * 24.0)
 	for i in other.size():
@@ -109,9 +112,10 @@ func step(dt: float, p: Player) -> void:
 			lead = 0.0
 		var safe := lead + (gap - 3.0 - lead * 0.6) * 0.7
 		var goal: float = clampf(minf(c.want * (0.62 if Route.on_back(c.s) else 1.0), safe), 0.0, c.want)
+		goal = minf(goal, RoadFeel.pace(c, dt))  # road feel
 		c.v = move_toward(c.v, goal, (6.5 if goal < c.v else 2.0) * dt)
 		c.s += c.v * c.dir * dt
-		c.d = move_toward(c.d, _lane_at(c), dt * 1.2)
+		c.d = move_toward(c.d, _lane_at(c) + RoadFeel.aside(c), dt * 1.2)  # road feel
 		c.push = move_toward(c.push, 0.0, dt * 0.8)
 		var rel: float = c.s - p.s
 		if c.has("jam"):
@@ -133,6 +137,7 @@ func step(dt: float, p: Player) -> void:
 			var yaw := route.yaw_at(c.s)
 			c.node.position = route.point(c.s, c.d + c.push)
 			c.node.rotation = Vector3(atan(route.slope_at(c.s)) * c.dir, yaw if c.dir == 1 else yaw + PI, 0.0)
+			RoadFeel.ride(c, dt)  # road feel
 		if c.dir == 1 and c.node.visible:
 			_touch(c, p)
 

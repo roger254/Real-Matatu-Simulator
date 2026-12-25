@@ -18,6 +18,7 @@ const LATE_FEE := 50
 const FUEL := 300
 const SACCO_FEE := 150
 const REPAIR_PER_POINT := 50
+const DAMAGE_SHARE := 15
 const HOLD_LIMIT := 6
 const MAX_LEVEL := 3
 
@@ -81,6 +82,7 @@ var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
+var far_trips := {}           # route -> trips, for the routes after Rongai
 var any_route := false             # the test driver may go anywhere
 var best_comfort := 0
 var stage := "conductor"
@@ -144,7 +146,14 @@ func route_now() -> String:
 
 ## Every route is driven out in the day and back in the evening. The two trips make one day.
 func way_back(id: String) -> bool:
-	return (rongai_trips if id == "rongai" else trips - rongai_trips) % 2 == 1
+	var n: int = far_trips.get(id, 0)
+	if id == "rongai":
+		n = rongai_trips
+	elif id == Route.FIRST:
+		n = trips - rongai_trips
+		for other: String in far_trips:
+			n -= far_trips[other]
+	return n % 2 == 1
 
 
 ## The route is chosen in the morning and kept until you are back in town.
@@ -161,6 +170,23 @@ func pick_riders(anyone: bool) -> void:
 
 func trip_fuel(car: Dictionary) -> int:
 	return int(fuel_cost(car) * Route.ALL[route_now()].fuel / 10.0) * 10
+
+
+## Fuel for a free roam, by distance.
+func roam_fuel(metres: float) -> int:
+	return int(ceilf(fuel_cost(active_car()) * metres / 2300.0 / 10.0)) * 10
+
+
+## Pays for a free roam. It does not move the day on or count as a trip.
+func finish_roam(r: Roam) -> Dictionary:
+	var car := active_car()
+	var fuel := roam_fuel(r.metres)
+	car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0 + r.damage)
+	money = maxi(0, money - fuel - r.fines)
+	if not r.offences.is_empty():
+		_add_points(r.offences)
+	_done()
+	return {"km": r.metres / 1000.0, "fuel": fuel, "fines": r.fines}
 
 
 func finish_shift(accuracy: float, extra: int) -> int:
@@ -193,6 +219,8 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	trips += 1
 	if route_now() == "rongai":
 		rongai_trips += 1
+	elif route_now() != Route.FIRST:
+		far_trips[route_now()] = far_trips.get(route_now(), 0) + 1
 	best_comfort = maxi(best_comfort, int(r.comfort))
 	var bill: Array = [["Fares collected", int(r.fares)]]
 	var net := int(r.fares)
@@ -213,6 +241,14 @@ func finish_trip(r: Dictionary) -> Dictionary:
 			bill.append(["SACCO fee", -SACCO_FEE])
 			net -= SACCO_FEE
 		car.wear = minf(100.0, car.wear + 3.0 + r.get("knocks", 0) * 2.0)
+	# Potholes hidden by rain. Your own car needs a repair; for Otis's boss you pay a share at once.
+	var harm := float(r.get("damage", 0.0))
+	if harm > 0.0 and car.is_empty():
+		bill.append(["Pothole damage", -int(harm * DAMAGE_SHARE)])
+		net -= int(harm * DAMAGE_SHARE)
+	elif harm > 0.0:
+		car.wear = minf(100.0, car.wear + harm)
+		news.append("Potholes under the water damaged %s: %d%% more wear. A repair puts it right." % [title(car), ceili(harm)])
 	bill.append(["Tips", tips])
 	net += tips
 	bill.append(["On-time pay, %d of %d stages" % [r.get("stages_on_time", 0), r.get("stages", 0)], int(r.get("on_time", 0))])
@@ -711,7 +747,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "standing": standing.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -739,6 +775,10 @@ func load_save() -> void:
 	for k: String in LISTS:
 		if data.get(k) is Array:
 			set(k, data[k])
+	far_trips.clear()
+	for id: String in data.get("far_trips", {}):
+		if Route.ALL.has(id) and data.far_trips[id] is float:
+			far_trips[id] = maxi(0, int(data.far_trips[id]))
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)

@@ -14,6 +14,7 @@ const TARGET := 1200
 const HAIL_FARE := 80
 # The timetable: seconds allowed per metre of road and per stage, and what each stage reached on time pays.
 const PACE := 0.1
+const DIRT_PACE := 0.05       # added for each metre of dirt road
 const STOP_TIME := 15.0
 const ON_TIME_PAY := 25
 const STANDING := 4           # how many can squeeze in beyond the seats
@@ -76,8 +77,13 @@ func setup(r: Route) -> void:
 ## Set once at the start, so a clever way round a jam beats the clock.
 static func timetable(stages: Array[float]) -> Array[float]:
 	var out: Array[float] = [0.0]
+	var dirt := 0.0
 	for i in range(1, stages.size()):
-		out.append((stages[i] - stages[0]) * PACE + i * STOP_TIME)
+		var s := stages[i - 1] + 5.0
+		while s < stages[i]:
+			dirt += 10.0 if Route.surface_at(s) == "dirt" else 0.0
+			s += 10.0
+		out.append((stages[i] - stages[0]) * PACE + dirt * DIRT_PACE + i * STOP_TIME)
 	return out
 
 
@@ -133,6 +139,7 @@ func _place_hailers() -> void:
 		p.position = route.point(s, side, StreetSet.ground(route, s))
 		p.rotation.y = route.yaw_at(s) - PI / 2.0
 		add_child(p)
+		Vehicles.act(p, "hail")
 		hailers.append({"node": p, "s": s, "dest": i + 1, "wait": 0.0})
 
 
@@ -159,6 +166,7 @@ func _board(w: Dictionary, paid: int, p: Player) -> void:
 	sound.emit("coin")
 	message.emit("+ KSh %d fare" % paid, true)
 	var door := route.point(p.s - 0.6, p.d - 1.1, 0.1)
+	Vehicles.act(w.node, "run")
 	var tw := create_tween()
 	tw.tween_property(w.node, "position", door, 0.4)
 	tw.tween_callback(w.node.queue_free)
@@ -271,8 +279,10 @@ func _drop(a: Dictionary, p: Player) -> void:
 	n.position = route.point(p.s - 0.6, p.d - 1.1, 0.1)
 	n.rotation.y = p.yaw + PI / 2.0
 	add_child(n)
+	Vehicles.act(n, "walk")
 	var tw := create_tween()
 	tw.tween_property(n, "position", route.point(p.s - 1.0 + rng.randf_range(-4.0, 4.0), -13.6, 0.16), 1.0)
+	tw.tween_callback(Vehicles.act.bind(n, "idle"))
 	tw.tween_interval(6.0)
 	tw.tween_callback(n.queue_free)
 

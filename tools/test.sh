@@ -15,7 +15,8 @@ run() {
 	# Godot can finish normally after a script error, so look for those too.
 	if [ $code -ne 0 ] || grep -qE '^FAIL|SCRIPT ERROR|Parse Error' "$LOGS/$name" \
 			|| { [ "$name" = drive ] && ! grep -q '^DONE trip 1' "$LOGS/drive"; }; then
-		echo "FAILED  $name (exit $code)"; tail -n 60 "$LOGS/$name"
+		echo "FAILED  $name (exit $code)"
+		grep -E -A2 "^FAIL|ERROR:|Parse Error" "$LOGS/$name" | head -n 12; echo "..."; tail -n 6 "$LOGS/$name"
 	else
 		echo "passed  $name ($((SECONDS - start))s)"; touch "$LOGS/$name.passed"
 	fi

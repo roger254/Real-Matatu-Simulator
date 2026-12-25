@@ -64,6 +64,8 @@ func _material(n: String, tile: String) -> Material:
 	if look[1]:
 		s.set_shader_parameter("normal_tex", _tex(look[0] + "_n"))
 		s.set_shader_parameter("orm_tex", _tex(look[0] + "_orm"))
+	if n == "veld":
+		s.set_shader_parameter("soak", 0.12)
 	if n == "block":
 		s.set_shader_parameter("gain", 1.8)
 	s.set_shader_parameter("light_tex", _tex(tile + "_light"))
@@ -122,6 +124,8 @@ static func decals(k: Kit, route: Route, rng: RandomNumberGenerator, s0: float, 
 	var put := func(cell: int, s: float, d: float, w: float, l: float, y: float) -> void:
 		var c := Vector2(cell % 4, cell / 4) * 0.25
 		k.quad(m, route.point(s, d - w * 0.5, y), route.point(s, d + w * 0.5, y), route.point(s + l, d + w * 0.5, y), route.point(s + l, d - w * 0.5, y), Vector3.UP, Rect2(c.x + 0.003, c.y + 0.247, 0.244, -0.244), Color(0.8, 0.8, 0.8))
+	if Route.surface_at((s0 + s1) * 0.5) == "dirt":
+		return
 	var half := Route.half_at((s0 + s1) * 0.5)
 	# Patches belong on tar, which ends early where the shoulders are dirt.
 	var wide := half - 0.6 if half < 8.0 else 11.5 if kind(route, (s0 + s1) * 0.5) in ["city", "town"] else 7.6
@@ -147,6 +151,9 @@ func dress(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
 	if where == "back":
 		_dress_back(world, rng, s0)
 		return
+	if where == "dry":
+		_dress_dry(world, rng, s0)
+		return
 	for side: float in [-1.0, 1.0]:
 		var s := s0 + rng.randf_range(6.0, 16.0)
 		while s < s0 + Route.TILE - 4.0:
@@ -154,16 +161,16 @@ func dress(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
 				if where == "park":
 					# The game fence stands at 17.6 m: thorn trees grow behind it.
 					_place("acacia", "", s, side * rng.randf_range(20.5, 27.0), rng.randf() * TAU, rng.randf_range(0.75, 1.25))
-				elif where in ["estate", "rongai"]:
+				elif where in ["estate", "rongai", "tea"]:
 					_place("tree3d", "", s, side * rng.randf_range(14.2, 17.0), rng.randf() * TAU, rng.randf_range(0.32, 0.5))
 				else:
 					_place("tree3d", "", s, side * 13.65, rng.randf() * TAU, rng.randf_range(0.33, 0.42))
-			s += {"estate": rng.randf_range(20.0, 40.0), "park": rng.randf_range(16.0, 34.0), "rongai": rng.randf_range(45.0, 90.0)}.get(where, rng.randf_range(30.0, 48.0))
-		for i in {"park": 0, "rongai": rng.randi_range(7, 10)}.get(where, rng.randi_range(2, 4)):
+			s += {"estate": rng.randf_range(20.0, 40.0), "park": rng.randf_range(16.0, 34.0), "rongai": rng.randf_range(45.0, 90.0), "tea": rng.randf_range(30.0, 60.0)}.get(where, rng.randf_range(30.0, 48.0))
+		for i in {"park": 0, "tea": 1, "rongai": rng.randi_range(7, 10)}.get(where, rng.randi_range(2, 4)):
 			s = rng.randf_range(s0 + 5.0, s0 + Route.TILE - 5.0)
 			if _free(s, side, 5.0):
 				_stall(s, side * rng.randf_range(14.9, 15.6), side, rng)
-		s = s0 + (rng.randf_range(4.0, 20.0) if where != "park" else Route.TILE)
+		s = s0 + (rng.randf_range(4.0, 20.0) if not where in ["park", "tea"] else Route.TILE)
 		while s < s0 + Route.TILE - 4.0:
 			if _free(s, side, 16.0):
 				if rng.randf() < 0.22:
@@ -172,8 +179,19 @@ func dress(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
 				else:
 					_vehicle("suv" if rng.randf() < 0.4 else "car", s, side * 11.15, 0.0, rng)
 			s += rng.randf_range(6.5, 40.0) if where in ["city", "rongai"] else rng.randf_range(14.0, 60.0)
-		for i in {"city": 17, "town": 14, "estate": 8, "park": 1, "rongai": 19}[where]:
+		for i in {"city": 17, "town": 14, "estate": 8, "park": 1, "tea": 4, "rongai": 19}[where]:
 			world._passer_by(rng.randf_range(s0, s0 + Route.TILE), side * rng.randf_range(13.8, 17.2 if where == "city" else 15.2))
+
+
+## Dry country: thorn trees close to the road, and now and then someone walking.
+func _dress_dry(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		var s := s0 + rng.randf_range(5.0, 20.0)
+		while s < s0 + Route.TILE - 4.0:
+			_place("acacia", "", s, side * rng.randf_range(11.0, 15.5) if rng.randf() < 0.3 else side * rng.randf_range(28.0, 40.0), rng.randf() * TAU, rng.randf_range(0.55, 1.1))
+			s += rng.randf_range(14.0, 32.0)
+		for i in 3:
+			world._passer_by(rng.randf_range(s0, s0 + Route.TILE), side * rng.randf_range(7.4, 11.0))
 
 
 ## A back road is narrow: everything stands closer, and life spills onto the edges.

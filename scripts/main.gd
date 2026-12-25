@@ -19,6 +19,7 @@ var player: Player
 var traffic: Traffic
 var trip: Trip
 var jams: Jams
+var weather: Weather
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
@@ -34,6 +35,8 @@ var _repaints := {}
 var _slow_time := 0.0
 var _detail := 2
 var take_turns := false       # the test driver takes every back road
+var roam: Roam                # set while driving freely
+var _choice := -1
 var _turning := false
 
 
@@ -87,6 +90,9 @@ func _ready() -> void:
 	hud.start_pressed.connect(_panel_pressed)
 	hud.squeeze_pressed.connect(func() -> void: trip.squeeze(player))
 	hud.turn_pressed.connect(func() -> void: _turning = not _turning)
+	hud.choice_pressed.connect(func(i: int) -> void: _choice = i)
+	hud.round_pressed.connect(_turn_round)
+	hud.home_pressed.connect(_go_home)
 	hud.horn_pressed.connect(_horn)
 	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 3)
 	hud.pause_pressed.connect(_pause)
@@ -96,6 +102,8 @@ func _ready() -> void:
 	traffic.crashed.connect(func(power: float) -> void:
 		sfx.play("crash")
 		trip.jolt(power * 1.6, "Ouch! Keep your distance"))
+	weather = Weather.new()
+	add_child(weather)
 	hidden = HiddenCars.new()
 	add_child(hidden)
 	hidden.car_found.connect(func(id: String) -> void:
@@ -122,6 +130,7 @@ func _ready() -> void:
 	area.setup(career, career_ui)
 	area.closed.connect(_map_closed)
 	career.changed.connect(_dress)
+	weather.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -140,7 +149,7 @@ func _menu() -> void:
 
 func _new_trip(conducting := false) -> void:
 	var road := Route.FIRST if conducting else career.route_now()
-	route = Route.new(career.way_back(road), road)
+	route = Route.new(roam.back, roam.road, roam.side) if roam else Route.new(career.way_back(road), road)
 	_turning = false
 	_build_world()
 	if trip:
@@ -164,7 +173,9 @@ func _new_trip(conducting := false) -> void:
 		trip.seats = int(info.seats)
 		trip.more_waiting = career.level(car, "sound")
 		trip.comfort_factor = career.comfort_factor(car)
-		trip.free_drive = not career.is_psv(car)
+		trip.free_drive = roam != null or not career.is_psv(car)
+		if roam:
+			trip.last_stage = 99
 	if not conducting and not trip.free_drive:
 		career.standing.fill(trip)
 		trip.riders = Riders.new()
@@ -176,12 +187,19 @@ func _new_trip(conducting := false) -> void:
 	trip.finished.connect(_on_finished)
 	player.use_car(CarData.FIRST if car.is_empty() else car.id, career.mods(car))
 	player.setup(route, route.stage_name(4))
+	if roam and roam.at > 0.0:
+		player.turn_into(route, roam.at)
+		player.d = Route.LANE_INNER if Route.on_back(player.s) else Route.LANE_OUTER
+		player.position = route.point(player.s, player.d)
+		rules.reroute(route, world.signs, roam.at)
 	_dress()
 	jams.route = route
 	jams.plan(conducting or career.trips < 2, route.reversed_trip)
 	_fill_road()
 	_cam_yaw = player.yaw
-	_light(route.reversed_trip)
+	_light(is_evening())
+	hud.show_roam(roam != null)
+	weather.begin()
 	_camera(1.0)
 
 
@@ -191,6 +209,7 @@ func _build_world() -> void:
 	world = WorldBuilder.new()
 	add_child(world)
 	world.build(route)
+	world.add_child(Walkers.new(route, player))
 	hud.new_road()
 
 
@@ -203,6 +222,8 @@ func _fill_road() -> void:
 
 ## Offers the back road between a stage and its turning, and takes it when asked.
 func _junction() -> void:
+	if roam and _ways_on():
+		return
 	var from := trip.next_stage - 1
 	var back := route.back_road(from) if route.detour < 0 and from < Route.STAGE_S.size() - 1 else []
 	if back.is_empty() or player.s > Route.turn_off(from) or player.s < Route.STAGE_S[from] - 12.0:
@@ -211,10 +232,67 @@ func _junction() -> void:
 		return
 	if take_turns:
 		_turning = true
-	hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
-		"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
+	if roam:
+		hud.offer("You can turn off here.", "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
+	else:
+		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
+			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	if _turning and player.s > Route.turn_off(from) - 2.0:
 		_take_back_road(from, back[0])
+
+
+## Free roam: asks where to go at the end of the road, and goes there. True while it asks.
+func _ways_on() -> bool:
+	var end := Route.STAGE_S[-1]
+	if player.s < end - Roam.WARN:
+		_choice = -1
+		return false
+	var ways := Roam.ways(route)
+	hud.choose("You are reaching %s. Where to?" % route.stage_name(Route.STAGE_S.size() - 1), ways.map(func(w: Dictionary) -> String: return w.text), _choice)
+	if _choice >= 0 and player.s > end + 20.0 or player.s > end + 60.0:
+		roam.take(ways[maxi(_choice, 0)])
+		_next_road("%s, to %s" % [Route.ALL[roam.road].road, Route.ALL[roam.road].names[0 if roam.back else -1]])
+	return true
+
+
+func _turn_round() -> void:
+	if state != DRIVING or roam == null:
+		return
+	if player.kmh() > 25.0:
+		hud.say("Slow down to turn round", false)
+		return
+	roam.turn_round(route, player.s)
+	_next_road("Turning round")
+
+
+func _next_road(label: String) -> void:
+	state = TURNING
+	sfx.engine(false)
+	hud.offer("")
+	roam.note(trip, weather.damage)
+	await hud.fade(true, label)
+	var speed := clampf(player.speed, 0.0, 8.0)
+	_choice = -1
+	_new_trip()
+	player.locked = false
+	player.speed = speed
+	await get_tree().process_frame
+	if state == TURNING:
+		state = DRIVING
+	hud.fade(false)
+
+
+## Ends a free roam and pays for it.
+func _go_home() -> void:
+	if roam == null:
+		return
+	state = RESULT
+	player.locked = true
+	roam.note(trip, weather.damage)
+	var bill := career.finish_roam(roam)
+	roam = null
+	hud.panel("Home again", [["Distance", "%.1f km" % bill.km], ["Fuel", "- KSh " + Career.cash(bill.fuel)], ["Fines", "- KSh " + Career.cash(bill.fines)],
+		["You spent", "KSh " + Career.cash(bill.fuel + bill.fines), true], ["Your savings", CareerUi.ksh(career.money)]], "Carry on")
 
 
 func _take_back_road(from: int, label: String) -> void:
@@ -234,6 +312,10 @@ func _take_back_road(from: int, label: String) -> void:
 	if state == TURNING:
 		state = DRIVING
 	hud.fade(false)
+
+
+func is_evening() -> bool:
+	return roam.is_evening() if roam else route.reversed_trip
 
 
 ## Trips out of town run in daylight, trips back in the golden evening.
@@ -317,6 +399,7 @@ func _panel_pressed() -> void:
 
 func _on_work(kind: String) -> void:
 	career_ui.close()
+	roam = Roam.new() if kind == "roam" else null
 	# The garage may hold another car than the one standing at the stage.
 	_new_trip(kind == "conduct")
 	if kind == "conduct":
@@ -347,7 +430,7 @@ func _pause() -> void:
 		conductor.visible = false
 		sfx.engine(false)
 		hud.panel("Paused", ["Steer with the arrows on the left. The green button drives, the red one brakes, and holding red when stopped reverses.",
-			"Pull into the marked bay on the left at each stage to load passengers."], "Carry on")
+			"The arrow button turns you round. At the end of a road you choose where to go next." if roam else "Pull into the marked bay on the left at each stage to load passengers."], "Carry on", "Go home" if roam else "")
 
 
 func _open_map() -> void:
@@ -390,6 +473,7 @@ func _on_finished(r: Dictionary) -> void:
 	sfx.play("win")
 	if trip.riders:
 		r.merge(trip.riders.result())
+	r["damage"] = weather.damage
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
@@ -427,6 +511,9 @@ func _physics_process(dt: float) -> void:
 		if state == DRIVING:
 			sfx.engine(true, absf(player.speed), player.in_gas)
 			hud.refresh(dt, trip, player)
+			if roam:
+				roam.step(dt, player)
+				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
 			mini.show_drive(route, player, traffic, jams, trip)
 			_junction()
 	_camera(dt)
