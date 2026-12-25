@@ -1,0 +1,105 @@
+class_name HelpUi
+extends CanvasLayer
+## The page with the driving help. Its button stands on the menu and beside the pause screen.
+
+signal changed
+
+var main: Node
+var _open: Button
+var _root: Control
+var _list: VBoxContainer
+
+
+func setup(m: Node) -> void:
+	main = m
+	layer = 4
+	_open = CareerUi.button(self, "Driving help", func() -> void: open(), false, 24)
+	_open.anchor_left = 1.0
+	_open.anchor_right = 1.0
+	_open.offset_left = -204.0
+	_open.offset_right = -24.0
+	_open.offset_top = 94.0
+	_open.offset_bottom = 158.0
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_root)
+	var dark := ColorRect.new()
+	dark.color = Color(0, 0, 0, 0.55)
+	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(dark)
+	var middle := CenterContainer.new()
+	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.add_child(middle)
+	var pc := PanelContainer.new()
+	var st := CareerUi.box(Color(CareerUi.INK, 0.97), 10)
+	st.set_content_margin_all(24)
+	pc.add_theme_stylebox_override("panel", st)
+	middle.add_child(pc)
+	_list = VBoxContainer.new()
+	_list.custom_minimum_size.x = 860.0
+	_list.add_theme_constant_override("separation", 10)
+	pc.add_child(_list)
+	_root.visible = false
+
+
+func _process(_dt: float) -> void:
+	_open.visible = not is_open() and not main.area.is_open() and (main.career_ui.visible or (main.state == main.PAUSED and main.hud._panel.visible))
+
+
+func is_open() -> bool:
+	return _root.visible
+
+
+func open() -> void:
+	_root.visible = true
+	_draw_page()
+
+
+func close() -> void:
+	_root.visible = false
+
+
+func _draw_page() -> void:
+	for n in _list.get_children():
+		_list.remove_child(n)
+		n.queue_free()
+	CareerUi.text(_list, "Driving help", 34, Color.WHITE)
+	var row := _row("Steering", "How hard the arrows turn the wheel.")
+	for id: String in Help.STEERING:
+		CareerUi.button(row, Help.STEERING[id][0], func() -> void: _pick("steering", id), Help.steering == id)
+	_switch("brakes", "Braking help", "Brakes gently, and in time for vehicles, red lights and bumps. You still stop at the stages yourself.", Help.brakes)
+	_switch("big", "Larger text", "Bigger words on the menus and while you drive.", Help.big)
+	_switch("safe", "Colour-safe signs", "Blue and orange in place of green and red, on the lights, the maps and the screen.", Help.safe)
+	_switch("shake", "Vibration", "The phone shakes on bumps, crashes and the conductor's slap.", Help.shake)
+	CareerUi.button(_list, "Done", close, true, 28)
+	Help.grow(_list, 650.0)
+
+
+func _row(head: String, about: String) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	_list.add_child(h)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(words)
+	CareerUi.text(words, head, 25, Color.WHITE)
+	CareerUi.text(words, about, 19, CareerUi.SOFT, true)
+	return h
+
+
+func _switch(what: String, head: String, about: String, on: bool) -> void:
+	var b := CareerUi.button(_row(head, about), "On" if on else "Off", func() -> void: _pick(what, not on), on)
+	b.custom_minimum_size.x = 130.0
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
+func _pick(what: String, value: Variant) -> void:
+	match what:
+		"steering": Help.steering = value
+		"brakes": Help.brakes = value
+		"big": Help.big = value
+		"safe": Help.safe = value
+		"shake": Help.shake = value
+	Help.store()
+	_draw_page()
+	changed.emit()

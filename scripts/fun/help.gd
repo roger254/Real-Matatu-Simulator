@@ -1,0 +1,106 @@
+class_name Help
+## How the player likes the game: steering, braking help, bigger text, colours that everyone can tell apart, vibration.
+## These belong to the phone and not to the career, so they are kept in a file of their own.
+
+const STEERING := {"gentle": ["Gentle", 0.7], "normal": ["Normal", 1.0], "quick": ["Quick", 1.35]}
+const BIGGER := 1.2
+const CALM := 5.8             # braking that nobody on board complains about, m/s2
+const EARLY := 3.0            # the help starts to brake when this much is needed
+const NOW := 5.5              # and stops being gentle when this much is
+const BUMP_KMH := 28.0
+# What each colour turns into: greens become blue, reds become orange, and the two worst jams differ in brightness too.
+const SAFE := {"9df5b5": "8fd0ff", "8fe0ae": "8fd0ff", "62bd84": "4aa8f0", "4fdc83": "4ab4ff", "ffb3a8": "ffc27a", "ff9a8f": "ffb35c", "ff8a7e": "ffa54a",
+	"ff8f84": "ffa54a", "ff6a5e": "ff9a2e", "ef4b3f": "e8730a", "ff5a4d": "ff7a1a", "ffb03a": "ffe26a", "f08a32": "ffe26a", "e8483c": "d4490c"}
+const SAFE_LIGHTS := {"red": Color(1.0, 0.24, 0.0), "amber": Color(1.0, 0.85, 0.2), "green": Color(0.1, 0.62, 1.0)}
+
+static var steering := "normal"
+static var brakes := false
+static var big := false
+static var safe := false
+static var shake := true
+
+
+static func _path() -> String:
+	return "user://help.cfg" if Career.test_path == "" else Career.test_path.replace(".json", "_help.cfg")
+
+
+static func load_all() -> void:
+	var f := ConfigFile.new()
+	f.load(_path())           # without a file, everything keeps its first value
+	var s: Variant = f.get_value("help", "steering", "normal")
+	steering = s if STEERING.has(s) else "normal"
+	brakes = f.get_value("help", "brakes", false) == true
+	big = f.get_value("help", "big", false) == true
+	safe = f.get_value("help", "safe", false) == true
+	shake = f.get_value("help", "shake", true) == true
+
+
+static func store() -> void:
+	var f := ConfigFile.new()
+	for k: String in ["steering", "brakes", "big", "safe", "shake"]:
+		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake}[k])
+	f.save(_path())
+
+
+static func turn() -> float:
+	return STEERING[steering][1]
+
+
+## A colour of the game, or its stand-in when the safe colours are on.
+static func c(hex: String) -> Color:
+	return Color(SAFE.get(hex, hex) if safe else hex)
+
+
+static func light(colour: String) -> Color:
+	return SAFE_LIGHTS[colour] if safe else RoadSigns.COLOURS[colour]
+
+
+## Makes every text under a node bigger, or puts it back. Where there is a tallest height, it grows only as far as it fits.
+## Numbers that are large already, like the speed, stay as they are.
+static func grow(node: Control, tallest := 0.0) -> void:
+	for k: float in [BIGGER, 1.1, 1.0] if big else [1.0]:
+		for t: Control in node.find_children("*", "Control", true, false):
+			if not (t is Label or t is Button):
+				continue
+			if not t.has_meta("text_size"):
+				t.set_meta("text_size", t.get_theme_font_size("font_size"))
+			if t.get_meta("text_size") >= 50:
+				continue
+			t.add_theme_font_size_override("font_size", roundi(t.get_meta("text_size") * k))
+		if tallest <= 0.0 or not big:
+			return
+		# Wrapped lines only know their height once they have been laid out.
+		await node.get_tree().process_frame
+		if not is_instance_valid(node) or node.get_combined_minimum_size().y <= tallest:
+			return
+
+
+## Changes what the driver's thumbs asked for: gentle braking, and braking in time for what lies ahead.
+static func assist(p: Player, traffic: Traffic, signs: RoadSigns) -> void:
+	p.brake_cap = INF
+	if not brakes:
+		return
+	var need := 0.0
+	var nose := p.s + p.length * 0.5
+	for c: Dictionary in traffic.cars:
+		if c.dir == 1 and c.s > p.s and absf(c.d + c.push - p.d) < (p.width + c.width) * 0.5 + 0.2:
+			need = maxf(need, _need(p.speed, maxf(c.v, 0.0), c.s - c.length * 0.5 - nose - 2.0))
+	var stop: float = signs.stop_in(nose, 1, p.speed)
+	if stop < INF and stop > 0.0:
+		need = maxf(need, _need(p.speed, 0.0, stop - 1.0))
+	for b in Route.BUMPS:
+		if b > p.s and b - p.s < 60.0:
+			need = maxf(need, _need(p.speed, BUMP_KMH / 3.6, b - p.s - 1.0))
+	if need < NOW:
+		p.brake_cap = CALM
+	if need > EARLY and p.speed > 0.3:
+		p.in_brake = true
+	if need > 0.8:
+		p.in_gas = false
+
+
+## The braking that brings the speed down to `to` within `gap` metres.
+static func _need(speed: float, to: float, gap: float) -> float:
+	if gap < 0.5 and to < 0.5:
+		return maxf(1.0, speed * speed / 0.6)      # there: do not creep into it
+	return maxf(speed * speed - to * to, 0.0) / (2.0 * maxf(gap, 0.3))
