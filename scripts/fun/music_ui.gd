@@ -19,8 +19,7 @@ func setup(m: Node) -> void:
 	_open.anchor_right = 1.0
 	_open.offset_left = -204.0
 	_open.offset_right = -24.0
-	# The tester menu has its button in this place when it is there.
-	_open.offset_top = 242.0 if ResourceLoader.exists(main.TESTER) else 168.0
+	_open.offset_top = 168.0
 	_open.offset_bottom = _open.offset_top + 64.0
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)

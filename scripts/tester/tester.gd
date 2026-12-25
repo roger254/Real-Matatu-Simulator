@@ -1,19 +1,22 @@
 extends CanvasLayer
 ## The tester menu: start anywhere in the career, set up any drive, or open a scene. Only in tester versions; the
 ## public build leaves this folder out. Test play has a career file of its own, so the real one is never touched.
-## Add scenes in scenes.gd and career points in points.gd.
+## It is reached from Settings, and asks for a code once each time the game is started. Without the code a tester version
+## plays like the public one. Add scenes in scenes.gd and career points in points.gd.
 
 const Points := preload("points.gd")
 const Scenes := preload("scenes.gd")
 const Restart := preload("restart.gd")
+const Keypad := preload("keypad.gd")
 const FILE := "user://tester.json"
 
 # The Drive page: what is chosen, kept while you jump about.
 static var drive := {"kind": "drive", "point": "driver", "car": "", "city": "nairobi", "route": "kasarani", "back": false, "stage": 0, "rain": -1, "roads": -1}
 static var page := "Career"
+static var unlocked := false    # until the game is closed
 
 var main: Node
-var _open: Button
+var _keys: Control
 var _root: Control
 var _tabs: HFlowContainer
 var _list: VBoxContainer
@@ -34,13 +37,6 @@ static func testing() -> bool:
 func setup(m: Node) -> void:
 	main = m
 	layer = 6
-	_open = CareerUi.button(self, "Tester menu", open, testing(), 24)
-	_open.anchor_left = 1.0
-	_open.anchor_right = 1.0
-	_open.offset_left = -240.0
-	_open.offset_right = -40.0
-	_open.offset_top = 160.0
-	_open.offset_bottom = 214.0
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
@@ -84,6 +80,12 @@ func setup(m: Node) -> void:
 		plan.name = Route.CITIES[plan.city][1][plan.route].road
 		go(plan), true, 28)
 	_root.visible = false
+	_keys = Keypad.new()
+	_keys.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_keys)
+	_keys.opened.connect(_unlock)
+	if unlocked:
+		main.shop.try_pretend()
 	if testing():
 		var mark := CareerUi.text(self, "TEST PLAY", 18, CareerUi.YELLOW)
 		mark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
@@ -95,13 +97,22 @@ func setup(m: Node) -> void:
 		add_child(one)
 
 
-func _process(_dt: float) -> void:
-	_open.visible = not is_open() and not main.shop.is_open() and not main.area.is_open() and not main.help_ui.is_open() and not main.controls_ui.is_open() and not main.garage.visible \
-		and not main.menu.is_open() and main.career_ui.in_lobby()
-
-
 func is_open() -> bool:
-	return _root.visible
+	return _root.visible or _keys.visible
+
+
+## The button in Settings.
+func ask() -> void:
+	if unlocked:
+		open()
+	else:
+		_keys.ask()
+
+
+func _unlock() -> void:
+	unlocked = true
+	main.shop.try_pretend()
+	open()
 
 
 func open() -> void:
@@ -113,6 +124,7 @@ func open() -> void:
 
 func close() -> void:
 	_root.visible = false
+	_keys.visible = false
 
 
 # ---- Going somewhere
@@ -267,6 +279,7 @@ func _career() -> void:
 		if main.state == main.PAUSED and not main.conductor.visible and main._paused_from == main.DRIVING and main.roam == null and main.opening == null:
 			_change(r, "End this trip now", func() -> void:
 				close()
+				main.help_ui.close()
 				Scenes.finish(main))
 	for id: String in Points.ALL:
 		_line(Points.ALL[id][0], Points.ALL[id][1], "Start", go.bind({"point": id, "name": Points.ALL[id][0]}))
