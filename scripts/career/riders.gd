@@ -116,6 +116,7 @@ func _build_panel() -> void:
 		return
 	var box := hud._card(Vector2(0, 0), Vector2(24, 190), Vector2(300, 0))
 	_panel = box.get_parent()
+	_panel.add_to_group("cards")
 	_words = hud._label(box, 19, Color.WHITE)
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_words.custom_minimum_size = Vector2(272, 0)

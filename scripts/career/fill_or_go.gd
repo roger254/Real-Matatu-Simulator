@@ -129,13 +129,16 @@ func _show(filling: bool) -> void:
 	_card_box.get_parent().visible = filling
 	if not filling:
 		return
-	# Beside the card about people for other routes when that is up, so neither covers the steering.
-	var beside: bool = trip.riders != null and trip.riders._panel != null and trip.riders._panel.visible
-	_card_box.get_parent().position = Vector2(LEFT + (WIDE + 16.0 if beside else 0.0), hud.left_bottom() + 10.0)
 	var free := trip.seats - trip.aboard.size()
 	_free.text = "%d seat%s free. %s" % [free, "" if free == 1 else "s", "Nobody else is coming." if _came >= MOST else "Wait for more, or go?"]
 	_rival.visible = _has_rival
 	_rival.text = "It left before you!" if _gone else "Matatu behind: %d of %d" % [mini(int(behind), RIVAL_SEATS), RIVAL_SEATS]
+	# Other cards matter more, so this one takes what room is left.
+	var card: Control = _card_box.get_parent()
+	var spot := hud.free_spot(card)
+	card.visible = spot != Vector2.INF
+	if card.visible:
+		card.position = spot
 
 
 func result() -> Dictionary:

@@ -59,6 +59,7 @@ func setup(m: Node) -> void:
 		return sin(TAU * f * t) * exp(-maxf(0.0, t - 0.22) * 11.0) * 0.5 + (randf() - 0.5) * 0.12 * exp(-t * 12.0))
 	var card: VBoxContainer = main.hud._card(Vector2(0, 0), Vector2(24, 200), Vector2(300, 0))
 	_box = card.get_parent()
+	_box.add_to_group("cards")
 	main.hud._label(card, 17, Hud.YELLOW).text = NAME
 	_words = main.hud._label(card, 19, Color.WHITE)
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -106,7 +106,8 @@ func _play() -> void:
 	ok(run.result().overpriced, "and it counts as too much")
 	t._finish()
 	await frames(2)
-	ok(c.fares.grudge == 2 and c.comments.count == 3, "the trip leaves a grudge and comments")
+	# Now and then all nine walk away, and an empty trip leaves neither.
+	ok(c.fares.grudge == (2 if t.carried > 0 else 0) and c.comments.count == (3 if t.carried > 0 else 0), "the trip leaves a grudge and comments")
 	main._panel_pressed()
 	FareBoard.force = 1
 	c.pick_fare(2)

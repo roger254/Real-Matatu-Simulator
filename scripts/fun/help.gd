@@ -4,6 +4,8 @@ class_name Help
 
 const STEERING := {"gentle": ["Gentle", 0.7], "normal": ["Normal", 1.0], "quick": ["Quick", 1.35]}
 const BIGGER := 1.2
+# How long questions wait for an answer, as a multiple of the shortest time, and how long messages stay.
+const WAITS := {"short": ["Short", 1.0, 1.0], "normal": ["Normal", 1.8, 1.25], "long": ["Long", 3.6, 2.0], "none": ["No limit", INF, 2.0]}
 const CALM := 5.8             # braking that nobody on board complains about, m/s2
 const EARLY := 3.0            # the help starts to brake when this much is needed
 const NOW := 5.5              # and stops being gentle when this much is
@@ -18,6 +20,9 @@ static var brakes := false
 static var big := false
 static var safe := false
 static var shake := true
+static var wait := "normal"
+static var change := false    # the game counts the change
+static var calls := true      # passengers call out while you drive
 
 
 static func _path() -> String:
@@ -33,17 +38,36 @@ static func load_all() -> void:
 	big = f.get_value("help", "big", false) == true
 	safe = f.get_value("help", "safe", false) == true
 	shake = f.get_value("help", "shake", true) == true
+	s = f.get_value("help", "wait", "normal")
+	wait = s if WAITS.has(s) else "normal"
+	change = f.get_value("help", "change", false) == true
+	calls = f.get_value("help", "calls", true) == true
 
 
 static func store() -> void:
 	var f := ConfigFile.new()
-	for k: String in ["steering", "brakes", "big", "safe", "shake"]:
-		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake}[k])
+	for k: String in ["steering", "brakes", "big", "safe", "shake", "wait", "change", "calls"]:
+		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake, "wait": wait, "change": change, "calls": calls}[k])
 	f.save(_path())
 
 
 static func turn() -> float:
 	return STEERING[steering][1]
+
+
+## Seconds that a question waits. Without a limit this is endless.
+static func patience(shortest: float) -> float:
+	return shortest * WAITS[wait][1]
+
+
+## Seconds that a message stays on the screen.
+static func reading(usual: float) -> float:
+	return usual * WAITS[wait][2]
+
+
+## The size for words that are drawn straight on a map.
+static func size(usual: int) -> int:
+	return roundi(usual * BIGGER) if big else usual
 
 
 ## A colour of the game, or its stand-in when the safe colours are on.

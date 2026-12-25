@@ -54,6 +54,11 @@ func result() -> Dictionary:
 	return {}
 
 
+## The names of what must survive when a trip is stopped and carried on with later.
+func kept() -> Array:
+	return ["arrived", "lost", "helped", "ignored", "argued", "tired", "teas", "sick", "pleased"].filter(func(k: String) -> bool: return k in self)
+
+
 func comfort(by: float) -> void:
 	trip.comfort = clampf(trip.comfort + by, 0.0, 100.0)
 
@@ -61,6 +66,7 @@ func comfort(by: float) -> void:
 ## A card on the left of the driving screen. Returns the box to fill; the card starts hidden.
 func card(y: float) -> VBoxContainer:
 	var box := hud._card(Vector2(0, 0), Vector2(LEFT, y), Vector2(WIDE, 0))
+	box.get_parent().add_to_group("cards")
 	box.get_parent().visible = false
 	_cards.append(box.get_parent())
 	return box

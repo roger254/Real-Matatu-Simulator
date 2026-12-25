@@ -1,6 +1,6 @@
 class_name HelpUi
 extends CanvasLayer
-## The page with the driving help. Its button stands on the menu and beside the pause screen.
+## The page with everything that makes the game easier to play. Its button stands on the menu and beside the pause screen.
 
 signal changed
 
@@ -8,12 +8,13 @@ var main: Node
 var _open: Button
 var _root: Control
 var _list: VBoxContainer
+var _tab := "driving"
 
 
 func setup(m: Node) -> void:
 	main = m
 	layer = 4
-	_open = CareerUi.button(self, "Driving help", func() -> void: open(), false, 24)
+	_open = CareerUi.button(self, "Help options", func() -> void: open(), false, 24)
 	_open.anchor_left = 1.0
 	_open.anchor_right = 1.0
 	_open.offset_left = -204.0
@@ -63,16 +64,44 @@ func _draw_page() -> void:
 	for n in _list.get_children():
 		_list.remove_child(n)
 		n.queue_free()
-	CareerUi.text(_list, "Driving help", 34, Color.WHITE)
+	CareerUi.text(_list, "Help options", 34, Color.WHITE)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 10)
+	_list.add_child(tabs)
+	for t: Array in [["driving", "Driving"], ["fares", "Fares and questions"], ["screen", "Screen"]]:
+		CareerUi.button(tabs, t[1], func() -> void: show_tab(t[0]), t[0] == _tab).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	match _tab:
+		"fares": _fares()
+		"screen": _screen()
+		_: _driving()
+	CareerUi.button(_list, "Done", close, true, 28)
+	Help.grow(_list, 650.0)
+
+
+func show_tab(id: String) -> void:
+	_tab = id
+	_draw_page()
+
+
+func _driving() -> void:
 	var row := _row("Steering", "How hard the arrows turn the wheel.")
 	for id: String in Help.STEERING:
 		CareerUi.button(row, Help.STEERING[id][0], func() -> void: _pick("steering", id), Help.steering == id)
 	_switch("brakes", "Braking help", "Brakes gently, and in time for vehicles, red lights and bumps. You still stop at the stages yourself.", Help.brakes)
-	_switch("big", "Larger text", "Bigger words on the menus and while you drive.", Help.big)
+
+
+func _fares() -> void:
+	_switch("change", "Give change for me", "The game counts the right change. You still take the fare from everyone.", Help.change)
+	var row := _row("Time to answer", "How long passengers wait for you. Messages stay longer too.")
+	for id: String in Help.WAITS:
+		CareerUi.button(row, Help.WAITS[id][0], func() -> void: _pick("wait", id), Help.wait == id)
+	_switch("calls", "Passengers call out", "They ask for change, music or a stop while you drive.", Help.calls)
+
+
+func _screen() -> void:
+	_switch("big", "Larger text", "Bigger words on the menus, the maps, and while you work.", Help.big)
 	_switch("safe", "Colour-safe signs", "Blue and orange in place of green and red, on the lights, the maps and the screen.", Help.safe)
 	_switch("shake", "Vibration", "The phone shakes on bumps, crashes and the conductor's slap.", Help.shake)
-	CareerUi.button(_list, "Done", close, true, 28)
-	Help.grow(_list, 650.0)
 
 
 func _row(head: String, about: String) -> HBoxContainer:
@@ -100,6 +129,9 @@ func _pick(what: String, value: Variant) -> void:
 		"big": Help.big = value
 		"safe": Help.safe = value
 		"shake": Help.shake = value
+		"wait": Help.wait = value
+		"change": Help.change = value
+		"calls": Help.calls = value
 	Help.store()
 	_draw_page()
 	changed.emit()

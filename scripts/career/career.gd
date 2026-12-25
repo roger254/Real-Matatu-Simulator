@@ -66,6 +66,7 @@ const HABITS := {
 
 const STAGES := ["conductor", "driver", "owner"]
 
+static var slot := PATH      # which career main opens; the tester menu has one of its own
 static var test_path := ""   # tests set this, so they never touch a real save
 
 var path := PATH
@@ -123,7 +124,7 @@ var fuel_card := 0.0                # fuel already paid for, in shillings at the
 
 
 func _init(save_path := PATH) -> void:
-	path = save_path if test_path == "" else test_path
+	path = save_path if test_path == "" or save_path != PATH else test_path
 	rng.randomize()
 	workshop.earned = story.chapters.has_paint
 	workshop.art = nganya.art
