@@ -19,6 +19,7 @@ const LATE_FEE := 50
 const FUEL := 300
 const SACCO_FEE := 150
 const REPAIR_PER_POINT := 50
+const FIRST_REPAIR := 0.5      # the first full repair costs this share, so a rough start is no dead end
 const DAMAGE_SHARE := 15
 # For each passenger too many who rides the whole way: more fuel, as a share, and more wear, in percent.
 const HEAVY_FUEL := 0.05
@@ -125,6 +126,7 @@ var record: Array = []              # latest offences: [label, fine]
 var waiting_money := 0              # earned by crews and property, not yet collected
 var news: Array = []
 var next_uid := 1
+var repairs := 0                    # full repairs paid for
 var last_seen := 0
 var roadside := {}                  # what the features in scripts/places/ save, one key each
 var fuel_price := 1.0               # today's price against the normal one
@@ -730,6 +732,8 @@ func fuel_cost(car: Dictionary, set_up := {}) -> int:
 
 func repair_cost(car: Dictionary) -> int:
 	var per := REPAIR_PER_POINT * (0.8 if "car_wash" in property else 1.0)
+	if repairs == 0:
+		per *= FIRST_REPAIR
 	return int(ceilf(car.wear) * per)
 
 
@@ -742,6 +746,7 @@ func repair(uid: int) -> bool:
 	var paid := mini(full, money)
 	car.wear = 0.0 if paid == full else car.wear * (1.0 - paid / float(full))
 	money -= paid
+	repairs += int(paid == full)
 	_done()
 	return true
 
@@ -994,7 +999,7 @@ func _done() -> void:
 	changed.emit()
 
 
-const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "trust", "home", "points", "clean_trips", "suspended", "served", "waiting_money", "next_uid", "last_seen", "active"]
+const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "trust", "home", "points", "clean_trips", "suspended", "served", "waiting_money", "next_uid", "repairs", "last_seen", "active"]
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:

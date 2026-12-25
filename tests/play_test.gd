@@ -218,6 +218,7 @@ func _rain() -> void:
 	await frames(90)
 	ok(main.weather._water != water and main.weather._route == main.route, "a back road gets its own puddles")
 	var wear: float = c.cars[0].wear
+	c.repairs = 1
 	var cost := c.repair_cost(c.cars[0])
 	main.trip._finish()
 	ok(c.cars[0].wear > wear + 20.0 and c.repair_cost(c.cars[0]) > cost + 1000, "the car needs a repair")

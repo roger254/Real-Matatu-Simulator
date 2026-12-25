@@ -390,6 +390,8 @@ func _garage() -> void:
 		_card(CarData.CARS[id].name, "Otis is keeping it for you. Free or buy a parking place.", "Waiting")
 	if c.cars.is_empty():
 		_card("Empty for now", "Your first matatu will stand here. Look under Buy.")
+	if c.repairs == 0 and c.cars.any(func(x: Dictionary) -> bool: return x.wear >= 1.0):
+		text(_list, "Otis knows a mechanic. Your first full repair is half price.", 20, GOOD, true)
 	for car in c.cars:
 		var open_now: bool = car.uid == _open_car
 		var v := _card(c.title(car), _where(car), "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
