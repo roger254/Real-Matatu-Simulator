@@ -3,7 +3,7 @@ extends RefCounted
 ## Puts paint, wheels, lights and body parts from the Workshop on the player's car.
 ## Parts find their own place by feeling for the bodywork, so they fit every model.
 
-const DESIGNS := ["factory", "plain", "stripes", "band", "sweep", "twotone", "flames", "zebra", "beads", "checks", "bolt", "splash"]
+const DESIGNS := ["factory", "plain", "stripes", "band", "sweep", "twotone", "flames", "zebra", "beads", "checks", "bolt", "splash", "skyline", "rays", "tiger"]
 # roughness, metal, clear coat, flakes, pearl
 const FINISHES := {"gloss": [0.3, 0.12, 0.7, 0.0, 0.0], "satin": [0.5, 0.1, 0.15, 0.0, 0.0], "matte": [0.85, 0.0, 0.0, 0.0, 0.0],
 	"metallic": [0.34, 0.6, 0.8, 0.5, 0.0], "pearl": [0.25, 0.35, 1.0, 0.15, 0.85], "mirror": [0.06, 1.0, 0.6, 0.0, 0.0]}
@@ -43,6 +43,7 @@ func dress(p: Player, car: Dictionary, set_up: Dictionary) -> void:
 	_name(p._body, car, info, ride)
 	_wheels(p, set_up)
 	_words(parts, info, set_up)
+	OwnPicture.draw(parts, info, set_up, colour(set_up.accent, Color.WHITE))
 	var pit: Cockpit = p.get_node_or_null("cockpit")
 	var inside := pit != null and pit.visible
 	if pit:
@@ -360,6 +361,9 @@ func _body_parts(root: Node3D, info: Dictionary, f: Dictionary) -> void:
 			for sg: float in [-1.0, 1.0]:
 				var z: float = axles[1] - axles[3] - 0.3
 				_pipe(k, chrome, Vector3(sg * (flank(id, z, 0.42) - 0.02), 0.27, z), Vector3(sg, 0, 0.35).normalized(), 0.045)
+	var built: Dictionary = f.get("build", {})
+	if not built.is_empty():
+		_nganya(k, id, w, ledge, built, axles, gloss, black, chrome, second)
 	if f.strips != "none":
 		var m := light(GLOW[f.strips])
 		var y := top(id, 0.0, (ledge.x + ledge.y) * 0.5) - 0.17
@@ -386,6 +390,82 @@ func _body_parts(root: Node3D, info: Dictionary, f: Dictionary) -> void:
 				var g := glow_sheet(GLOW[f.lamps], Vector2.ONE * size * 2.6, 1.0, true)
 				g.position = Vector3(c.x, c.y, l.position.z - 0.1)
 				root.add_child(g)
+
+
+static var _chaser: ShaderMaterial
+
+## What the artisans built. Better work adds more.
+func _nganya(k: Kit, id: String, w: float, ledge: Vector2, q: Dictionary, axles: Array, gloss: Material, black: Material, chrome: Material, col: Color) -> void:
+	var dark := Color("15161a")
+	var body: int = q.get("body", 0)
+	var roof_y := top(id, 0.0, (ledge.x + ledge.y) * 0.5)
+	var last: float = flank(id, axles[1], 0.8)
+	if body > 0:
+		# A visor over the windscreen, three slats deep.
+		for i in 3:
+			_bar(k, gloss, Vector3(-w * 0.72, roof_y + 0.05 + i * 0.035, ledge.x - 0.02 - i * 0.07), Vector3(w * 0.72, roof_y + 0.05 + i * 0.035, ledge.x - 0.02 - i * 0.07), 0.02, 0.13, col if i != 1 else dark)
+		for sg: float in [-1.0, 1.0]:
+			k.box(black, Vector3(sg * w * 0.72, roof_y + 0.05, ledge.x - 0.04), Vector3(0.03, 0.14, 0.28), Basis.IDENTITY, 0.5, dark, false)
+	if body >= 4:
+		# Flares over the wheels.
+		for z: float in [axles[0], axles[1]]:
+			for sg: float in [-1.0, 1.0]:
+				var prev := Vector3.INF
+				for i in 11:
+					var a := lerpf(-0.1, PI + 0.1, i / 10.0)
+					var y: float = axles[3] + sin(a) * (axles[3] + 0.09)
+					var p := Vector3(sg * (flank(id, z, 0.8) + 0.02), y, z + cos(a) * (axles[3] + 0.09))
+					if prev != Vector3.INF:
+						_bar(k, gloss, prev, p, 0.07, 0.07, col)
+					prev = p
+	if body >= 7:
+		# Tall fins at the back corners of the roof.
+		for sg: float in [-1.0, 1.0]:
+			var x := sg * w * 0.62
+			var y := top(id, x, ledge.y - 0.25) - 0.02
+			var pts := [Vector3(x, y, ledge.y - 1.05), Vector3(x, y, ledge.y - 0.05), Vector3(x + sg * 0.05, y + 0.34, ledge.y + 0.1)]
+			for side: float in [-1.0, 1.0]:
+				k.tri(gloss, pts.map(func(v: Vector3) -> Vector3: return v + Vector3(side * 0.018, 0, 0)), [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO], Vector3(side, 0, 0), [col, col, col])
+	var sound: int = q.get("sound", 0)
+	if sound > 0:
+		# Horn speakers on the roof, and from there on cones let into the sides behind the back wheel.
+		for i in (1 if sound < 4 else 2):
+			for sg: float in [-1.0, 1.0]:
+				var c := Vector3(sg * w * (0.28 + i * 0.26), roof_y + 0.22, ledge.x + 0.42)
+				k.cyl(gloss, c + Vector3(0, 0, 0.16), c + Vector3(0, 0, -0.14), 0.035, 0.115, 14, Color("d9d6cc"), 0.5, false)
+				k.cyl(black, c + Vector3(0, 0, -0.10), c + Vector3(0, 0, -0.105), 0.1, 0.1, 14, dark)
+				k.box(black, c + Vector3(0, -0.12, 0.05), Vector3(0.03, 0.16, 0.05), Basis.IDENTITY, 0.5, dark, false)
+		var n := clampi((sound - 1) / 2, 0, 3)
+		for i in n:
+			for sg: float in [-1.0, 1.0]:
+				var z: float = axles[1] - axles[3] - 0.42 - i * 0.36
+				var c := Vector3(sg * flank(id, z, 0.72), 0.72, z)
+				var out := Vector3(sg, 0, 0)
+				k.cyl(chrome, c - out * 0.02, c + out * 0.025, 0.155, 0.15, 20, Color("cfd2d6"))
+				k.cyl(black, c + out * 0.026, c + out * 0.028, 0.132, 0.132, 20, Color("0b0b0d"))
+				k.cyl(gloss, c + out * 0.028, c + out * 0.045, 0.075, 0.03, 16, col)
+	if q.get("lights", 0) > 0:
+		if _chaser == null:
+			_chaser = ShaderMaterial.new()
+			_chaser.shader = load("res://scripts/career/chaser.gdshader")
+			_chaser.resource_name = "chaser"
+		var rows := [roof_y - 0.12]
+		if q.lights >= 4:
+			rows.append(0.92 if id == "matatu" else 1.2)
+		if q.lights >= 7:
+			rows.append(0.36)
+		for y: float in rows:
+			for sg: float in [-1.0, 1.0]:
+				var prev := Vector3.INF
+				var a: float = ledge.x + 0.05 if y > 1.0 or y > roof_y - 0.2 else axles[0] + axles[3] + 0.14
+				var b: float = ledge.y - 0.04 if y > 0.5 else axles[1] - axles[3] - 0.14
+				for i in 13:
+					var z := lerpf(a, b, i / 12.0)
+					var p := Vector3(sg * (flank(id, z, y) + 0.014), y, z)
+					if prev != Vector3.INF and absf(p.x) > last * 0.7 and absf(prev.x) > last * 0.7:
+						_bar(k, _chaser, prev, p, 0.024, 0.02, Color.WHITE)
+					prev = p
+		_bar(k, _chaser, Vector3(-w * 0.6, roof_y - 0.1, tail(id, 0.0, roof_y - 0.12) + 0.02), Vector3(w * 0.6, roof_y - 0.1, tail(id, 0.0, roof_y - 0.12) + 0.02), 0.026, 0.02, Color.WHITE)
 
 
 func _on_the_roof(k: Kit, id: String, w: float, ledge: Vector2, f: Dictionary, black: Material, chrome: Material, gloss: Material) -> void:

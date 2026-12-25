@@ -20,9 +20,10 @@ func setup(route: Route, trips: int, found: Array) -> void:
 	_held = 0.0
 	for id: String in CarData.SPOTS:
 		var spot: Dictionary = CarData.SPOTS[id]
-		if spot.get("route", Route.FIRST) != route.id or id in found or trips < spot.trips or spot.evening != route.reversed_trip:
+		var road: String = spot.get("route", Route.FIRST)
+		if (road if Route.ALL.has(road) else Route.FIRST) != route.id or id in found or trips < spot.trips or spot.evening != route.reversed_trip:
 			continue
-		var s: float = Route.STAGE_S[spot.stage] + PAST_STAGE
+		var s: float = Route.STAGE_S[spot.stage + int(not Route.ALL.has(road))] + PAST_STAGE
 		var car := Vehicles.player_car(id)
 		car.name = id
 		car.position = route.point(s, SIDE)

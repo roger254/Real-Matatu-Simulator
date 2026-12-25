@@ -4,7 +4,7 @@ extends Place
 ## Three of them can be worn on the back of the matatu.
 
 const WORN := 3
-const LANDMARKS := {"park": "Nairobi National Park", "tea": "Tea Hills", "dry": "Rift Valley"}
+const LANDMARKS := {"park": "Nairobi National Park", "tea": "Tea Hills", "dry": "Rift Valley", "sea": "Indian Ocean", "lake": "Lake Victoria"}
 const PAPER := ["c8402f", "1f6fb2", "2e8b57", "d9a21b", "7a3fa0", "d4611f"]
 const HOLD := 6.0            # seconds inside a landmark
 
@@ -15,6 +15,11 @@ var _inside := 0.0
 static var _papers := {}
 
 
+## The landmark a kind of land stands for on a route, or nothing.
+static func sight(id: String, land: String) -> String:
+	return Route.ALL[id].get("sights", {}).get(land, LANDMARKS.get(land, ""))
+
+
 static func everything() -> Array[String]:
 	var out: Array[String] = []
 	for id: String in Route.ALL:
@@ -22,7 +27,7 @@ static func everything() -> Array[String]:
 			if not n in out:
 				out.append(n)
 		for tile: String in Route.ALL[id].layout:
-			var n: String = LANDMARKS.get(tile.get_slice("_", 0), "")
+			var n: String = sight(id, tile.get_slice("_", 0))
 			if n != "" and not n in out:
 				out.append(n)
 	return out
@@ -57,7 +62,7 @@ func step(dt: float) -> void:
 	var p: Player = hub.main.player
 	if t.at_stage >= 0 and p.kmh() < 1.5:
 		_collect(hub.main.route.stage_name(t.at_stage))
-	var place: String = LANDMARKS.get(StreetSet.kind(hub.main.route, p.s), "")
+	var place: String = sight(hub.main.route.id, StreetSet.kind(hub.main.route, p.s))
 	_inside = _inside + dt if place != "" and p.kmh() > 5.0 else 0.0
 	if _inside > HOLD:
 		_collect(place)

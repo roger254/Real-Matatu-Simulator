@@ -3,7 +3,11 @@ extends Node3D
 ## People at the stages whose stop is not on today's route. They pay well for a seat, stay in it to the end,
 ## and get off angry. Trip owns one on passenger trips and calls it from a few places.
 
-const ELSEWHERE := ["Westlands", "Embakasi", "Karen", "Kikuyu", "Ngong", "Ruiru"]
+const ELSEWHERE := {
+	"nairobi": ["Westlands", "Embakasi", "Karen", "Kikuyu", "Ngong", "Ruiru"],
+	"mombasa": ["Tudor", "Kisauni", "Magongo", "Nyali", "Kilifi", "Diani"],
+	"kisumu": ["Nyalenda", "Mamboleo", "Ahero", "Bondo", "Siaya", "Luanda"],
+}
 const EXTRA := 30            # what they pay on top of the fare to the last stage
 const NAME_COLOUR := Color("ffb066")
 
@@ -49,7 +53,7 @@ func setup(t: Trip) -> void:
 ## Places a passenger may ask for that this route never reaches.
 static func off_route(id: String) -> Array:
 	var names: Array = Route.ALL[id].names
-	var out: Array = ELSEWHERE.duplicate()
+	var out: Array = ELSEWHERE[Route.city].duplicate()
 	for other: String in Route.ALL:
 		out.append(Route.ALL[other].name)
 	return out.filter(func(n: String) -> bool: return not n in names)

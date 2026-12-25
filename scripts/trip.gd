@@ -26,6 +26,7 @@ var target := TARGET
 var last_stage := 4
 var more_waiting := 0
 var comfort_factor := 1.0
+var slack := 0.0              # more seconds to reach each stage
 var board_time := 1.0         # less when people trust the driver
 var riders: Riders            # people for other routes, or null
 var extras: Array[TripExtra] = []   # passenger features, set by main before setup()
@@ -65,6 +66,8 @@ func setup(r: Route) -> void:
 	rng.randomize()
 	if rules and not free_drive:
 		due = timetable(route.STAGE_S)
+		for i in range(1, due.size()):
+			due[i] += slack * i
 	for i in Route.STAGE_S.size():
 		var list: Array[Dictionary] = []
 		if i < Route.STAGE_S.size() - 1 and not free_drive:

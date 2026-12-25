@@ -21,6 +21,10 @@ const TEA_SLOPE := 0.15
 
 var route: Route
 var signs: RoadSigns
+var _road := 0
+
+static var _kept := {}         # road -> {place: [what stands there, the next chance]}
+
 var rng := RandomNumberGenerator.new()
 var steel := Mats.plain("steel", 0.42, 0.75)
 var painted := Mats.plain("painted", 0.55)
@@ -30,6 +34,7 @@ var plastic := Mats.plain("plastic", 0.4)
 func build(r: Route) -> void:
 	route = r
 	rng.seed = 254
+	_road = hash([r.id, r.reversed_trip, r.detour, r._pos, r._yaw, Route.LAYOUT, Route.BUMPS, Route.POTHOLES, Route.STAGE_S, Route.LIGHTS, Route.BACK, Route.LENGTH])
 	var street := StreetSet.new()
 	add_child(street)
 	street.build(route)
@@ -37,7 +42,7 @@ func build(r: Route) -> void:
 		var s0 := Route.START + i * Route.TILE
 		street.dress(self, rng, s0)
 		for half in 2:
-			_chunk(s0 + half * Route.TILE * 0.5, s0 + (half + 1) * Route.TILE * 0.5)
+			_ready_chunk(s0 + half * Route.TILE * 0.5, s0 + (half + 1) * Route.TILE * 0.5)
 	signs = RoadSigns.new()
 	add_child(signs)
 	signs.build(route)
@@ -73,13 +78,50 @@ func _strip(k: Kit, m: Material, s0: float, s1: float, d0: float, d1: float, y: 
 		s = e
 
 
+## The same road is built again before every trip, and working out these shapes is most of the wait. So the last two roads are kept.
+func _ready_chunk(s0: float, s1: float) -> void:
+	var key := "%d %d" % [s0, rng.state]
+	if not _kept.has(_road):
+		while _kept.size() > 1:
+			_kept.erase(_kept.keys()[0])
+		_kept[_road] = {}
+	var known: Dictionary = _kept[_road]
+	if not known.has(key):
+		var first := get_child_count()
+		_chunk(s0, s1)
+		var parts := []
+		for i in range(first, get_child_count()):
+			var n := get_child(i)
+			parts.append([n.mesh, n.cast_shadow] if n is MeshInstance3D else [n.text, n.transform.origin, n.transform.basis, n.font_size, n.modulate])
+		known[key] = [parts, rng.state]
+		return
+	for p: Array in known[key][0]:
+		if p[0] is Mesh:
+			var mi := MeshInstance3D.new()
+			mi.mesh = p[0]
+			mi.cast_shadow = p[1]
+			add_child(mi)
+		else:
+			_sign(p[0], p[1], p[2], p[3], p[4])
+	rng.state = known[key][1]
+
+
+## Lets go of the roads that are kept, when the phone is short of memory.
+static func forget() -> void:
+	_kept.clear()
+
+
 ## What the ready-made stretches leave out: road paint and patches, speed bumps, lamps, poles and the land behind the buildings.
 func _chunk(s0: float, s1: float) -> void:
 	var g := Kit.new()
 	var grass := Mats.surface("grass")
 	var kind := StreetSet.kind(route, (s0 + s1) * 0.5)
 	var tar := Mats.surface("asphalt", 0.55)
+	var water := StreetSet.water_side(route, (s0 + s1) * 0.5)
 	for side: float in [-1.0, 1.0]:
+		if side == water:
+			_shore(g, s0, s1, side)
+			continue
 		var land: Color = LANDS[kind][0] if kind in LANDS else LAWN
 		if kind == "tea":
 			_strip(g, grass, s0, s1, side * 39.5, side * 150.0, _tea(39.5) - 0.05, 0.12, 25.0, land, land, _tea(150.0))
@@ -107,11 +149,29 @@ func _chunk(s0: float, s1: float) -> void:
 	if kind != "city":
 		s = ceilf(s0 / 50.0) * 50.0
 		while s < s1:
-			_power_pole(k, s, {"back": 9.4, "dry": 13.0}.get(kind, 17.6))
+			_power_pole(k, s, {"back": 9.4, "dry": 13.0}.get(kind, 17.6) * (-1.0 if water > 0.0 else 1.0))
 			s += 50.0
 	for side: float in [-1.0, 1.0]:
-		_behind(k, s0, s1, side, kind)
+		if side != water:
+			_behind(k, s0, s1, side, kind)
 	add_child(k.node())
+
+
+## Where the water meets the next stretch, the land slopes down into it.
+func _shore(g: Kit, s0: float, s1: float, side: float) -> void:
+	var sand := Color(0.95, 0.85, 0.68) if StreetSet.kind(route, s0 + 1.0) == "sea" else Color(0.6, 0.56, 0.4)
+	for end: Array in [[s0, 1.0], [s1, -1.0]]:
+		if StreetSet.water_side(route, end[0] - end[1]) == side:
+			continue
+		var from := 25.0
+		while from < 150.0:
+			var reach := func(d: float) -> float: return 9.0 + 5.0 * sin(d * 0.13) + 2.0 * sin(d * 0.41)
+			var a := route.point(end[0], side * from, -0.06)
+			var b := route.point(end[0], side * (from + 6.25), -0.06)
+			var c := route.point(end[0] + end[1] * reach.call(from + 6.25), side * (from + 6.25), -1.0)
+			var d := route.point(end[0] + end[1] * reach.call(from), side * from, -1.0)
+			g.quad(Mats.surface("grass"), a, b, c, d, Vector3.UP, Rect2(from * 0.1, 0, 0.6, 1.2), sand, sand)
+			from += 6.25
 
 
 func _road_lines(g: Kit, s0: float, s1: float) -> void:
@@ -207,7 +267,7 @@ func _behind(k: Kit, s0: float, s1: float, side: float, kind: String) -> void:
 		var city := route.city_amount(s) if kind != "park" else 0.0
 		var width := 12.8 if rng.randf() < 0.7 else 19.2
 		var mid := s + width * 0.5
-		if rng.randf() < (0.3 + 0.6 * city if kind != "park" else 0.12):
+		if rng.randf() < (0.12 if kind in ["park", "sea", "lake"] else 0.3 + 0.6 * city):
 			_building(k, mid, side * rng.randf_range(46.0, 62.0), width, 3 + int(rng.randf() * (2.0 + 15.0 * city)), 13.0, -side, city)
 		if kind != "city":
 			_tree(k, route.point(s + rng.randf() * width, side * rng.randf_range(39.0, 45.0), -0.1), city)

@@ -26,7 +26,7 @@ static func day(ui: CareerUi) -> void:
 	var own := not c.active_car().is_empty()
 	var about: String = Route.ALL[now].about
 	if not own:
-		about = "Otis's boss sends his matatu to Kasarani."
+		about = "The owner sends his matatu to %s." % Route.ALL[Route.FIRST].name
 	elif back:
 		about = "Drive back to town to end the day. Tomorrow you can pick another route."
 	var v := ui._card("Day %d, %s" % [c.standing.days + 1, "evening" if back else "morning"], about, "Back to town" if back else "To %s" % Route.ALL[now].name, CareerUi.SOFT)
