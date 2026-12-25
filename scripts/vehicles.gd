@@ -133,20 +133,23 @@ static func wheel() -> MeshInstance3D:
 	return mi
 
 
-## kind: car, suv, lorry, boda, matatu, nganya, bus. Returns {node, length, width}.
+## kind: car, suv, lorry, boda, matatu, nganya, bus. Returns {node, length, width, model}.
 static func traffic(kind: String, rng: RandomNumberGenerator) -> Dictionary:
 	var tint: Color = PAINTS[rng.randi() % PAINTS.size()]
 	var pick := rng.randi() % 3
 	var root := Node3D.new()
 	var size := Vector2(4.5, 1.8)
+	var shape := kind
 	match kind:
 		"matatu":
+			shape = "matatu_lite"
 			root.add_child(model("matatu_lite", Mats.paint(["livery_a", "livery_b", "livery_c"][pick])))
 			size = Vector2(4.8, 1.8)
 		"nganya":              # the loud ones on the Rongai road, each in turn
 			_loud = (_loud + 1) % 3
 			pick = _loud
 			if pick == 2:
+				shape = "matatu_lite"
 				root.add_child(model("matatu_lite", Mats.paint("livery_tufani")))
 				size = Vector2(4.8, 1.8)
 			else:
@@ -175,10 +178,11 @@ static func traffic(kind: String, rng: RandomNumberGenerator) -> Dictionary:
 			size = Vector2(4.6, 1.9)
 		_:
 			var body: String = ["car", "hatch", "wagon"][pick]
+			shape = body
 			root.add_child(model(body, body_paint("pan_" + body, tint)))
 			size = Vector2([4.5, 3.7, 4.3][pick], 1.75)
 	root.add_child(ground_shadow(size.x, size.y))
-	return {"node": root, "length": size.x, "width": size.y}
+	return {"node": root, "length": size.x, "width": size.y, "model": shape}
 
 
 ## An animal for the roadside, standing at the ground: one of ANIMALS.

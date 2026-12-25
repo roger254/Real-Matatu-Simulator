@@ -250,6 +250,7 @@ func spot(what: String) -> Rect2:
 		"gas", "brake", "horn", "radio", "pause", "more", "round": return _of(h._pads[what])
 		"steer":
 			return Rect2() if Controls.working() == "tilt" else _of(h._pads["wheel"]) if Controls.working() == "wheel" else _of(h._pads["left"]).merge(_of(h._pads["right"]))
+		"signals": return _of(h._pads["signal_l"]).merge(_of(h._pads["signal_r"]))
 		"seats": return _of(h._seats)
 		"money": return _of(h._target).merge(_of(h._money))
 		"next": return _of(h._next.get_parent())

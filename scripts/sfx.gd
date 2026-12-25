@@ -37,6 +37,7 @@ func _ready() -> void:
 		return (randf() - 0.5) * 0.7 * sin(PI * minf(1.0, t / 0.36)) + (sin(TAU * 95.0 * t) * exp(-(t - 0.36) * 40.0) if t > 0.36 else 0.0))
 	_make("lose", 0.5, -13.0, func(t: float) -> float: return sin(TAU * (330.0 if t < 0.2 else 247.0) * t) * exp(-fmod(t, 0.2 if t < 0.2 else 1.0) * 5.0) * 0.6)
 	_make("tick", 0.05, -18.0, func(t: float) -> float: return sin(TAU * 1500.0 * t) * exp(-t * 90.0))
+	_make("blink", 0.04, -20.0, func(t: float) -> float: return (sin(TAU * 900.0 * t) * 0.6 + (randf() - 0.5) * 0.5) * exp(-t * 130.0))
 	# One note higher for every step of the smooth driving streak.
 	for i in Streak.MOST:
 		var note: float = 523.25 * pow(2.0, [0, 2, 4, 7, 12][i] / 12.0)

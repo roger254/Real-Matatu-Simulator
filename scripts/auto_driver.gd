@@ -48,9 +48,9 @@ func _ready() -> void:
 
 func _clear(lane: float, p: Player) -> bool:
 	for c in main.traffic.cars:
-		if c.dir == 1 and absf(c.d - p.d) > 0.9 and signf(c.d - p.d) == signf(lane - p.d) and absf(c.d - lane) < 3.4:
+		if c.dir == 1 and (absf(c.d - p.d) > 0.9 or absf(c.lane - p.d) > 0.9) and signf(c.d - p.d) == signf(lane - p.d) and (absf(c.lane - lane) < 3.4 or absf(c.d - p.d) < absf(lane - p.d) + 1.9):
 			var ahead: float = c.s - p.s
-			if ahead < (c.length + p.length) * 0.5 + 2.0 and ahead > -(c.length + p.length) * 0.5 - 2.0 - maxf(0.0, c.v - p.speed) * 2.5:
+			if ahead < (c.length + p.length) * 0.5 + 2.0 + maxf(0.0, p.speed - c.v) * 1.5 and ahead > -(c.length + p.length) * 0.5 - 2.0 - maxf(0.0, c.v - p.speed) * 2.5:
 				return false
 	return true
 
@@ -76,11 +76,15 @@ func drive() -> void:
 	if Route.on_back(p.s):
 		lane = Route.LANE_INNER
 	var wait := false
-	if not rude and absf(lane - p.d) > 0.9 and not _clear(lane, p) and (dist > 30.0 or p.d < -8.8):
+	var held := false
+	# Shows where it wants to go, so that others can make a place.
+	p.signals.put(0 if absf(lane - p.d) < 1.2 or busy or rude or Route.on_back(p.s) else int(signf(lane - p.d)), p)
+	if not rude and absf(lane - p.d) > 0.5 and not _clear(lane, p) and (dist > 30.0 or p.d < -8.8):
 		# Never cut in: stay put until there is a gap.
+		held = true
 		wait = p.d < -8.8 and p.kmh() < 8.0
-		lane = p.d if p.d > -8.8 else Route.BAY_D
-		if not wait and dist > 62.0:
+		lane = Route.BAY_D
+		if p.d > -8.8:
 			lane = Route.LANE_INNER if p.d > -4.5 else Route.LANE_OUTER
 	var top := 26.5 if rude else 17.0
 	if not rude:
@@ -97,10 +101,13 @@ func drive() -> void:
 	if p.d > -8.3 and dist < 30.0:
 		top = maxf(top, 3.0)      # a stopped car cannot steer into the bay
 	for c in main.traffic.cars:
-		if c.dir == 1 and absf(c.d - p.d) < 1.9:
+		# Whoever is in front, also in the lane it is moving to.
+		if c.dir == 1 and (absf(c.d - p.d) < 1.9 or not rude and absf(lane - p.d) > 0.5 and absf(c.d - lane) < 1.6):
 			var gap: float = c.s - p.s - (c.length + p.length) * 0.5
 			if gap > 0.0 and gap < (12.0 if rude else 40.0):
 				top = minf(top, maxf(0.0, c.v + (gap - 6.0) * 0.5))
+	if held and dist < 90.0 and p.d > -8.8:
+		top = minf(top, 5.0)      # let them go by, or the bay is behind before there is a gap
 	if busy or wait:
 		top = 0.0
 	var aim := clampf((lane - p.d) * 0.09, -0.3, 0.3) - wrapf(main.route.yaw_at(p.s) - p.yaw, -PI, PI)

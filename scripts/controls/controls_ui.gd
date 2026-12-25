@@ -109,7 +109,9 @@ func _draw_page() -> void:
 		_keys()
 	else:
 		_steer()
-	CareerUi.button(_list, "Done", close, true, 28)
+	# The keys fill the page, so there "Done" shares its line with the way back.
+	var last: Control = _list.get_child(-1) if _tab == "keys" and _list.get_child(-1) is HBoxContainer else _list
+	CareerUi.button(last, "Done", close, true, 28).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Help.grow(_list, 660.0)
 
 
@@ -219,7 +221,10 @@ func _keys() -> void:
 			_key(h, a, false)
 		if not pads.is_empty():
 			_key(h, a, true)
-	CareerUi.button(_list, "Back to the usual keys and buttons", func() -> void:
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 10)
+	_list.add_child(foot)
+	CareerUi.button(foot, "Back to the usual keys and buttons", func() -> void:
 		Controls.keys = Controls.first(1)
 		Controls.joy = Controls.first(2)
 		_asked = ""
