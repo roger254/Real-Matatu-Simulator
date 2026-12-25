@@ -196,6 +196,8 @@ func _tab_list() -> Array:
 	if career.licensed:
 		out.append(["property", "Property"])
 		out.append(["record", "Record"])
+	if not PhoneUi.tab(career).is_empty():
+		out.append(PhoneUi.tab(career))
 	return out
 
 
@@ -227,6 +229,7 @@ func _draw_page() -> void:
 		"staff": _staff()
 		"property": _property()
 		"record": _record()
+		"phone": PhoneUi.page(self)
 		_: _work()
 	_footer()
 	_scroll.set_deferred("scroll_vertical", at)

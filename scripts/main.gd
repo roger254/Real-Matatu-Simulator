@@ -482,6 +482,7 @@ func _on_finished(r: Dictionary) -> void:
 	lines.append(career.standing.line(done.standing))
 	if done.standing.note != "":
 		lines.append(done.standing.note)
+	lines.append_array(career.story.told)
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	if career.suspended > 0:
 		lines.append("Your licence is suspended. See your record.")
@@ -544,7 +545,7 @@ func _end_shift() -> void:
 	sfx.engine(false)
 	sfx.play("win")
 	var good := conductor.accuracy()
-	var pay := career.finish_shift(good, conductor.bonus)
+	var pay := career.finish_shift(good, conductor.bonus, conductor.right)
 	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
 	if conductor.bonus > 0:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
@@ -553,6 +554,7 @@ func _end_shift() -> void:
 	lines.append(career.standing.line(career.last_shift))
 	if career.last_shift.note != "":
 		lines.append(career.last_shift.note)
+	lines.append_array(career.story.told)
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	conductor.stop()
 	hud.panel("Shift done", lines, "Carry on")
