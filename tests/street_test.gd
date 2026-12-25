@@ -111,6 +111,8 @@ func _initialize() -> void:
 	await _cars(false, "kasarani", -1)
 	await _cars(true, "rongai", -1)
 	await _cars(false, "rongai", 1)
+	for kind: String in ["rongai", "magadi"]:
+		_herds(Route.new(false, kind))
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
 
@@ -172,3 +174,26 @@ func _cars(back: bool, id: String, turn: int) -> void:
 	ok(holes[2] * 10 <= holes[0] + holes[1], "%s: holes missed %d, taken slowly %d, taken fast %d" % [name, holes[0], holes[1], holes[2]])
 	t.queue_free()
 	p.free()
+
+
+## Animals stand clear of the road and of one another, on the stretches meant for them.
+func _herds(r: Route) -> void:
+	var h := Herds.new(r)
+	root.add_child(h)
+	var kinds := {}
+	var close := INF
+	var apart := INF
+	var before: Node3D = null
+	for n: MeshInstance3D in h.get_children():
+		var tall := roundi(n.get_aabb().size.y * 100.0)
+		kinds[tall] = kinds.get(tall, 0) + 1
+		var s := 0.0
+		for i in int(Route.LENGTH / 10.0) + 10:
+			if r.point(i * 10.0).distance_to(n.position) < r.point(s).distance_to(n.position):
+				s = i * 10.0
+		close = minf(close, absf(r.locate(n.position, s).y))
+		if before:
+			apart = minf(apart, before.position.distance_to(n.position))
+		before = n
+	ok(kinds.size() >= 3 and close > 20.0 and apart > 0.7, "%s: %d animals of %d kinds, nearest %.1f m from the middle of the road, %.1f m apart" % [r.id, h.get_child_count(), kinds.size(), close, apart])
+	h.free()

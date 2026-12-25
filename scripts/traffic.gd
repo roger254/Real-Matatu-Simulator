@@ -26,8 +26,8 @@ func setup(r: Route, player_s: float) -> void:
 	var same := ["car", "matatu", "lorry", "boda", "suv", "bus", "boda", "car", "matatu"]
 	var other := ["car", "matatu", "suv", "lorry", "boda", "car", "bus"]
 	if r.id == "rongai":
-		same = ["matatu", "car", "matatu", "boda", "lorry", "matatu", "boda", "suv", "matatu"]
-		other = ["matatu", "car", "matatu", "lorry", "boda", "suv", "matatu"]
+		same = ["nganya", "car", "matatu", "boda", "lorry", "nganya", "boda", "suv", "matatu"]
+		other = ["matatu", "car", "nganya", "lorry", "boda", "suv", "matatu"]
 	if r.id == "magadi":
 		same = ["lorry", "matatu", "boda", "suv", "boda"]
 		other = ["lorry", "boda", "matatu", "suv"]

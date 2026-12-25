@@ -4,6 +4,9 @@ extends CanvasLayer
 
 signal work_pressed(kind: String)   # "conduct" or "drive"
 
+## The web address of the privacy policy. Google Play wants a link to it in the game. Empty: no link is shown.
+const PRIVACY := ""
+
 const INK := Hud.INK
 const YELLOW := Hud.YELLOW
 const SOFT := Color("c3c7ce")
@@ -27,6 +30,7 @@ var _root: Control
 var _title: Label
 var _money: Label
 var _goal: Label
+var _picking := false         # choosing a side job before the trip
 var _bar: ProgressBar
 var _tabs: HBoxContainer
 var _scroll: ScrollContainer
@@ -137,9 +141,27 @@ static func button(parent: Node, words: String, action: Callable, main := false,
 
 func open(which := "work") -> void:
 	visible = true
+	_picking = false
 	tab = which
 	_note = ""
 	_draw_page()
+
+
+## Straight to the choice of side jobs, for one more trip.
+func open_offers() -> void:
+	open()
+	if career.can_drive() and not career.broken(career.active_car()):
+		_drive()
+
+
+func _drive() -> void:
+	career.hustle = ""
+	if Hustle.ready(career):
+		_picking = true
+		_scroll.scroll_vertical = 0
+		_draw_page()
+	else:
+		work_pressed.emit("drive")
 
 
 func close() -> void:
@@ -196,6 +218,8 @@ func _tab_list() -> Array:
 	if career.licensed:
 		out.append(["property", "Property"])
 		out.append(["record", "Record"])
+	if not PhoneUi.tab(career).is_empty():
+		out.append(PhoneUi.tab(career))
 	return out
 
 
@@ -205,10 +229,19 @@ func _draw_page() -> void:
 	_clear(_list)
 	_clear(_foot)
 	_money.text = ksh(career.money)
+	_goal.visible = true
 	_heading()
 	if not _quiz.is_empty():
 		_bar.visible = false
 		_quiz_page()
+		return
+	if _picking:
+		_bar.visible = false
+		_tabs.visible = false
+		_title.text = "Pick your hustle"
+		_goal.visible = false
+		HustleUi.page(self)
+		HustleUi.footer(self)
 		return
 	_bar.visible = true
 	for t: Array in _tab_list():
@@ -227,7 +260,11 @@ func _draw_page() -> void:
 		"staff": _staff()
 		"property": _property()
 		"record": _record()
-		_: _work()
+		"phone": PhoneUi.page(self)
+		_:
+			_work()
+			if PRIVACY != "":
+				button(_row(_list), "Privacy policy", func() -> void: OS.shell_open(PRIVACY))
 	_footer()
 	_scroll.set_deferred("scroll_vertical", at)
 
@@ -256,6 +293,7 @@ func _heading() -> void:
 
 func _work() -> void:
 	var c := career
+	PhoneUi.today(self)
 	for n: String in c.news:
 		text(_list, n, 21, Color("ffe2a0"), true)
 	if c.waiting_money != 0:
@@ -366,7 +404,9 @@ func _workshop(car: Dictionary, v: VBoxContainer) -> void:
 	text(v, "Paint, %s" % ksh(Career.PAINT_COST), 23, Color.WHITE)
 	var r := _row(v)
 	for p: String in Career.PAINTS:
-		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < Career.PAINT_COST
+		if not c.story.chapters.has_paint(p):
+			continue
+		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < c.paint_cost(p)
 	text(v, "Name on the back", 23, Color.WHITE)
 	var edit := LineEdit.new()
 	edit.text = car.name
@@ -472,7 +512,7 @@ func _footer() -> void:
 	if not career.can_drive():
 		return
 	var worn := career.broken(career.active_car())
-	var b := button(_foot, "Repair it before you drive" if worn else "Drive", func() -> void: work_pressed.emit("drive"), true, 26)
+	var b := button(_foot, "Repair it before you drive" if worn else "Drive", _drive, true, 26)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = worn
 
