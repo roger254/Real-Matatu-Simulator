@@ -14,6 +14,8 @@ func _ready() -> void:
 	if not PhoneLink.here():
 		return
 	await get_tree().create_timer(5.0).timeout
+	if not Words.asked:
+		Words.pick("en")          # the game stands still until somebody has chosen a language
 	_colours()
 	await _notice()
 	await _replay()
@@ -54,7 +56,11 @@ func _replay() -> void:
 		await get_tree().physics_frame
 	main._pause()
 	main.replay_ui.open()
-	say("reel of %.1f seconds" % Replay.length(main.replay_ui._reels[0][1]))
+	var long := Replay.length(main.replay_ui._reels[0][1])
+	say("reel of %.1f seconds" % long)
+	if long < 2.0:
+		say("replay FAILED, nothing was remembered")
+		return
 	var from := Time.get_ticks_msec()
 	await main.replay_ui.save()
 	say("replay %s in %.1f seconds, %s" % ["FAILED" if main.replay_ui._saved.is_empty() else "ok", (Time.get_ticks_msec() - from) / 1000.0, main.replay_ui._note])
