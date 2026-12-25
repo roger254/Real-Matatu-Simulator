@@ -103,6 +103,7 @@ var hustle := ""                  # the side job picked for the next trip
 var station := "gospel"           # the radio, as it was left
 var dream := ""                   # what the player saves for, see Dream
 var opened := false               # the opening has been played
+var journey := Journey.new()      # the first days, and what Otis has explained
 var city := Route.city
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
@@ -285,7 +286,7 @@ func finish_shift(accuracy: float, extra: int, right := 0, fined := false) -> in
 
 
 func pay_for_licence() -> bool:
-	if licensed or not _spend(LICENCE_COST):
+	if licensed or not _spend(Journey.licence_price(self)):
 		return false
 	licensed = true
 	stage = "driver"
@@ -1009,7 +1010,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "city": city, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
+	var data := {"version": VERSION, "city": city, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened, "journey": journey.save()}
 	data.merge({"fans": fans.save(), "logbook": logbook.save(), "nganya": nganya.save(), "yard": yard.save(), "roadworthy": roadworthy.save(), "restoring": restoring.save(), "picture": picture.save()})
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
@@ -1097,6 +1098,7 @@ func load_save() -> void:
 	roadworthy.restore(data.get("roadworthy"), cars)
 	restoring.restore(data.get("restoring"), cars, held)
 	picture.restore(data.get("picture"), cars)
+	journey.restore(data.get("journey"), self)
 	staff = _people(data.get("staff", []))
 	hopefuls = _people(data.get("hopefuls", []))
 	if hopefuls.is_empty():

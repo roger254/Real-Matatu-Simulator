@@ -23,6 +23,7 @@ static func make(c: Career, id: String) -> void:
 	c.opened = true
 	if id == "conductor":
 		return
+	c.journey.learn_all()        # Otis explains only in the first two points, and in scenes that ask for it
 	c.shifts = 6
 	c.money = Career.LICENCE_COST + 100
 	c.standing.xp = 6 * Standing.SHIFT_XP

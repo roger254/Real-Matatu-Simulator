@@ -54,6 +54,7 @@ var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
 var controls_ui: ControlsUi
+var coach: Coach
 var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
@@ -227,6 +228,9 @@ func _ready() -> void:
 	town = TownRadio.new()
 	add_child(town)
 	town.setup(self)
+	coach = Coach.new()
+	add_child(coach)
+	coach.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -898,6 +902,8 @@ func _music(riders: int) -> void:
 
 func _physics_process(dt: float) -> void:
 	radio.on_air(state in [DRIVING, CONDUCTING, TURNING])
+	if coach.holding():
+		return
 	if state == CONDUCTING:
 		_conduct(dt)
 	if state == DRIVING:
@@ -976,6 +982,7 @@ func _conduct(dt: float) -> void:
 		trip.step(dt, player)
 	if state == CONDUCTING:
 		sfx.engine(true, absf(player.speed), player.in_gas)
+		conductor.patient = coach.patient()
 		conductor.step(dt)
 
 

@@ -89,6 +89,16 @@ func show_tab(id: String) -> void:
 func _driving() -> void:
 	CareerUi.button(_row("Controls", "Now: %s. Tilt the phone, move the buttons, or choose keys." % Controls.WAYS[Controls.way].to_lower()), "Change", main.controls_ui.open, true).custom_minimum_size.x = 130.0
 	_switch("brakes", "Braking help", "Brakes gently, and in time for vehicles, red lights and bumps. You still stop at the stages yourself.", Help.brakes)
+	var tips := _row("Otis explains", "He shows you each new thing once, when it first matters.")
+	CareerUi.button(tips, "Start over", func() -> void:
+		main.career.journey.again()
+		main.career.store()
+		_draw_page()).disabled = main.career.journey.known.is_empty()
+	var on: bool = not main.career.journey.off
+	CareerUi.button(tips, "On" if on else "Off", func() -> void:
+		main.career.journey.off = on
+		main.career.store()
+		_draw_page(), on).custom_minimum_size.x = 130.0
 	_switch("music", "Music on the menus", "The radio in the matatu has its own button while you drive.", Help.music)
 
 

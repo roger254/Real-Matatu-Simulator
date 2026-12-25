@@ -5,7 +5,9 @@ class_name Goals
 ## {text, part, now}: what to say, how far along it is (0 to 1), and whether it can be had right now. Empty when there is nothing left.
 static func nearest(c: Career) -> Dictionary:
 	if not c.licensed:
-		return _money(c, "your driving licence", Career.LICENCE_COST)
+		if c.shifts < Journey.HELPS_AFTER and c.money < Career.LICENCE_COST:
+			return {"text": "One more shift, and Otis puts in the rest for your licence", "part": c.shifts / float(Journey.HELPS_AFTER), "now": false}
+		return {"text": "You can take the licence test now", "part": 1.0, "now": true}
 	if c.suspended > 0:
 		return {"text": "%d more shift%s and your licence is back" % [c.suspended, "" if c.suspended == 1 else "s"], "part": 0.0, "now": false}
 	# Any vehicle needs the SACCO's trust first; the dream decides what the money is for.
