@@ -30,7 +30,15 @@ for i in $(seq 1 36); do
 		sleep 3; "$ADB" exec-out screencap -p > "$OUT/question.png"
 		"$ADB" shell uiautomator dump /sdcard/view.xml > /dev/null 2>&1 || true
 		SPOT=$("$ADB" shell cat /sdcard/view.xml 2>/dev/null | grep -oE 'permission_allow_button"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '\[.*\]' | tr -c '0-9\n' ' ' || true)
-		[ -z "$SPOT" ] || { read -r A B C D <<< "$SPOT"; "$ADB" shell input tap $(((A + C) / 2)) $(((B + D) / 2)); TAPPED=1; echo "Said yes to notices"; }
+echo "On top: $("$ADB" shell dumpsys window | grep -m1 mCurrentFocus || true)"
+		if [ -n "$SPOT" ]; then
+			read -r A B C D <<< "$SPOT"; "$ADB" shell input tap $(((A + C) / 2)) $(((B + D) / 2))
+		else
+			# The dialog could not be read while the game moves behind it. Its first button is the yes.
+			"$ADB" shell input keyevent KEYCODE_TAB; "$ADB" shell input keyevent KEYCODE_ENTER
+		fi
+		sleep 2
+		if "$ADB" shell dumpsys package $ID | grep -q "POST_NOTIFICATIONS: granted=true"; then TAPPED=1; echo "Said yes to notices"; fi
 	fi
 	"$ADB" shell dumpsys notification --noredact 2>/dev/null | grep -q "Your earnings are full" && [ ! -f "$OUT/noticed" ] && { touch "$OUT/noticed"; echo "The notice is there"; } || true
 	"$ADB" logcat -d | grep -q "PHONE done" && [ "$i" -ge 6 ] && break
@@ -46,14 +54,14 @@ for i in $(seq 1 36); do
 done
 "$ADB" exec-out screencap -p > "$OUT/start.png"
 "$ADB" logcat -d > "$OUT/log.txt"
-grep -iE " godot +:" "$OUT/log.txt" | cut -c1-200 | head -40 || true
+grep -E " godot +:" "$OUT/log.txt" | grep -vE "Shader|uniform|_compile|_display_error|_version_bind|Method/function failed|: *$" | cut -c1-200 | head -60 || true
+"$ADB" pull "/sdcard/Movies/Real Matatu Simulator" "$OUT/videos" > /dev/null && ls -l "$OUT/videos" || true
 if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$OUT/log.txt"; then echo "The log has errors"; exit 1; fi
 grep -oE "PHONE .*" "$OUT/log.txt" | sort -u || true
 for want in "add-on here" "colours ok" "notices allowed" "replay ok" "done"; do
 	grep -q "PHONE $want" "$OUT/log.txt" || { echo "Missing from the log: $want"; grep -E "MatatuPhone" "$OUT/log.txt" | head -40; exit 1; }
 done
 [ -f "$OUT/noticed" ] || { echo "The notice never came"; exit 1; }
-"$ADB" pull "/sdcard/Movies/Real Matatu Simulator" "$OUT/videos" > /dev/null
 python3 -I - "$OUT"/videos/*.mp4 <<'P'
 # The boxes of an MP4 file say how long it is and what is in it.
 import struct, sys

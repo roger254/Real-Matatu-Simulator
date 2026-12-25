@@ -123,7 +123,7 @@ func _draw_page() -> void:
 			main.cam_mode = (main.cam_mode + 1) % 4
 			_draw_page())
 	if not main.replay.reels().is_empty():
-		_item(v, "Replay", "Watch the last seconds, or save a video", main.replay_ui.open)
+		_item(v, "Replay", "Watch the last seconds, or save a video" if PhoneLink.can_save_video() else "Watch the last seconds again", main.replay_ui.open)
 	_item(v, {"trip": "Save and leave", "roam": "End the free roam", "test": "Give up the test"}.get(kind(), "Leave"), "The trip waits for you" if _loss() == "" else "See what it costs first", func() -> void: _leave_for(Callable()))
 	if not OS.has_feature("web"):
 		_item(v, "Close the game", "The trip is saved" if _loss() == "" else "See what it costs first", func() -> void: _leave_for(func() -> void:

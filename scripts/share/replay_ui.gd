@@ -20,6 +20,7 @@ var _reels: Array = []
 var _shown := 0
 var _at := 0.0
 var _stop := false
+var _away := false           # the phone shows something else, so nothing is drawn
 var _saved := {}             # number of a reel: its address in the gallery
 var _note := ""
 
@@ -153,6 +154,12 @@ func _draw_side() -> void:
 	Help.grow(_side, 640.0)
 
 
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED: _away = true
+		NOTIFICATION_APPLICATION_RESUMED: _away = false
+
+
 func _process(dt: float) -> void:
 	if not is_open() or busy:
 		return
@@ -175,6 +182,8 @@ func save() -> void:
 		if not good or _stop:
 			break
 		await get_tree().process_frame
+		while _away and not _stop:
+			await get_tree().process_frame
 		main.replay.pose(float(i) / FPS, _cam)
 		_bar.value = 100.0 * i / count
 		await RenderingServer.frame_post_draw

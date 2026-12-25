@@ -52,6 +52,7 @@ func _replay() -> void:
 		await get_tree().physics_frame
 	main._pause()
 	main.replay_ui.open()
+	say("reel of %.1f seconds" % Replay.length(main.replay_ui._reels[0][1]))
 	var from := Time.get_ticks_msec()
 	await main.replay_ui.save()
 	say("replay %s in %.1f seconds, %s" % ["FAILED" if main.replay_ui._saved.is_empty() else "ok", (Time.get_ticks_msec() - from) / 1000.0, main.replay_ui._note])
