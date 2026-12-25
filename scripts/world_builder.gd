@@ -21,6 +21,10 @@ const TEA_SLOPE := 0.15
 
 var route: Route
 var signs: RoadSigns
+var _road := 0
+
+static var _kept := {}         # road -> {place: [what stands there, the next chance]}
+
 var rng := RandomNumberGenerator.new()
 var steel := Mats.plain("steel", 0.42, 0.75)
 var painted := Mats.plain("painted", 0.55)
@@ -30,6 +34,7 @@ var plastic := Mats.plain("plastic", 0.4)
 func build(r: Route) -> void:
 	route = r
 	rng.seed = 254
+	_road = hash([r.id, r.reversed_trip, r.detour, r._pos, r._yaw, Route.LAYOUT, Route.BUMPS, Route.POTHOLES, Route.STAGE_S, Route.LIGHTS, Route.BACK, Route.LENGTH])
 	var street := StreetSet.new()
 	add_child(street)
 	street.build(route)
@@ -37,7 +42,7 @@ func build(r: Route) -> void:
 		var s0 := Route.START + i * Route.TILE
 		street.dress(self, rng, s0)
 		for half in 2:
-			_chunk(s0 + half * Route.TILE * 0.5, s0 + (half + 1) * Route.TILE * 0.5)
+			_ready_chunk(s0 + half * Route.TILE * 0.5, s0 + (half + 1) * Route.TILE * 0.5)
 	signs = RoadSigns.new()
 	add_child(signs)
 	signs.build(route)
@@ -71,6 +76,39 @@ func _strip(k: Kit, m: Material, s0: float, s1: float, d0: float, d1: float, y: 
 			n = -n
 		k.quad(m, a, b, c, d, n, Rect2(d0 * scale, -s * scale, (d1 - d0) * scale if far == y else 0.4 * scale, -(e - s) * scale), c0, c1)
 		s = e
+
+
+## The same road is built again before every trip, and working out these shapes is most of the wait. So the last two roads are kept.
+func _ready_chunk(s0: float, s1: float) -> void:
+	var key := "%d %d" % [s0, rng.state]
+	if not _kept.has(_road):
+		while _kept.size() > 1:
+			_kept.erase(_kept.keys()[0])
+		_kept[_road] = {}
+	var known: Dictionary = _kept[_road]
+	if not known.has(key):
+		var first := get_child_count()
+		_chunk(s0, s1)
+		var parts := []
+		for i in range(first, get_child_count()):
+			var n := get_child(i)
+			parts.append([n.mesh, n.cast_shadow] if n is MeshInstance3D else [n.text, n.transform.origin, n.transform.basis, n.font_size, n.modulate])
+		known[key] = [parts, rng.state]
+		return
+	for p: Array in known[key][0]:
+		if p[0] is Mesh:
+			var mi := MeshInstance3D.new()
+			mi.mesh = p[0]
+			mi.cast_shadow = p[1]
+			add_child(mi)
+		else:
+			_sign(p[0], p[1], p[2], p[3], p[4])
+	rng.state = known[key][1]
+
+
+## Lets go of the roads that are kept, when the phone is short of memory.
+static func forget() -> void:
+	_kept.clear()
 
 
 ## What the ready-made stretches leave out: road paint and patches, speed bumps, lamps, poles and the land behind the buildings.

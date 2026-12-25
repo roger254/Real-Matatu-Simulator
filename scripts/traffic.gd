@@ -6,6 +6,7 @@ signal crashed(strength: float)
 
 const AHEAD := 230.0
 const BEHIND := 90.0
+const ROCKS := 90.0           # further off than this nobody sees a car rock on a bump
 const GHOST := 0.14           # how much of a vehicle is left when it hides the player's car
 
 var route: Route
@@ -102,18 +103,38 @@ func _free_spot(s: float, d: float, me: Dictionary) -> bool:
 func step(dt: float, p: Player) -> void:
 	_cooldown = maxf(0.0, _cooldown - dt)
 	time += dt
-	for c in cars:
+	# Every car looks at every other one, so the numbers it needs lie in plain lists, which are much quicker to read.
+	var at := PackedFloat64Array()
+	var across := PackedFloat64Array()
+	var pace := PackedFloat64Array()
+	var size := PackedFloat64Array()
+	var wide := PackedFloat64Array()
+	var same := {1: PackedInt32Array(), -1: PackedInt32Array()}
+	for i in cars.size():
+		var c := cars[i]
+		at.append(c.s)
+		across.append(c.d)
+		pace.append(c.v)
+		size.append(c.length)
+		wide.append(c.width)
+		same[c.dir].append(i)
+	for me in cars.size():
+		var c := cars[me]
 		if c.s < -9000.0:
 			continue
 		var gap := 999.0
 		var lead := 99.0
-		for o in cars:
-			if is_same(o, c) or o.dir != c.dir or absf(o.d - c.d) > (o.width + c.width) * 0.5 + 0.1:
-				continue
-			var g: float = (o.s - c.s) * c.dir - (o.length + c.length) * 0.5
-			if g > -1.0 and g < gap:
+		var way := float(c.dir)
+		var here: float = c.s
+		var line: float = c.d
+		var long: float = c.length
+		var girth: float = c.width
+		var near: PackedInt32Array = same[c.dir]
+		for i in near:
+			var g := (at[i] - here) * way - (size[i] + long) * 0.5
+			if g > -1.0 and g < gap and i != me and absf(across[i] - line) <= (wide[i] + girth) * 0.5 + 0.1:
 				gap = g
-				lead = o.v
+				lead = pace[i]
 		if c.dir == 1 and absf(p.d - c.d) < (p.width + c.width) * 0.5 + 0.25:
 			var g2: float = p.s - c.s - (p.length + c.length) * 0.5
 			if g2 > -1.0 and g2 < gap:
@@ -154,9 +175,13 @@ func step(dt: float, p: Player) -> void:
 			var yaw := route.yaw_at(c.s)
 			c.node.position = route.point(c.s, c.d + c.push)
 			c.node.rotation = Vector3(atan(route.slope_at(c.s)) * c.dir, yaw if c.dir == 1 else yaw + PI, 0.0)
-			RoadFeel.ride(c, dt)  # road feel
+			if absf(rel) < ROCKS:
+				RoadFeel.ride(c, dt)  # road feel
 		if c.dir == 1 and c.node.visible:
 			_touch(c, p)
+		at[me] = c.s
+		across[me] = c.d
+		pace[me] = c.v
 
 
 func _bounds(n: Node3D) -> AABB:

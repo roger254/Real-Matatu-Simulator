@@ -964,13 +964,19 @@ func store() -> void:
 		data[k] = get(k)
 	data.merge(story.save())
 	data.merge(empire.save())
-	# Written beside the old file first, so a phone dying mid-save can't lose the career.
-	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
-	if not f:
-		return
-	f.store_string(JSON.stringify(data))
-	f.close()
-	DirAccess.rename_absolute(path + ".new", path)
+	SafeFile.put(path, JSON.stringify(data).to_utf8_buffer())
+
+
+## The newest save that can be read: the file itself, or the one before it when the file is damaged.
+func _read() -> Dictionary:
+	for from in SafeFile.copies(path):
+		var json := JSON.new()
+		if json.parse(FileAccess.get_file_as_string(from)) == OK and json.data is Dictionary and not json.data.is_empty():
+			return json.data
+	if FileAccess.file_exists(path):
+		# Nothing can be read. Keep the file out of the way of the new career, in case somebody can mend it.
+		DirAccess.copy_absolute(path, path + ".broken")
+	return {}
 
 
 ## The roads and the map belong to one city at a time.
@@ -981,14 +987,9 @@ func _in_city(where: String) -> void:
 
 
 func load_save() -> void:
-	if not FileAccess.file_exists(path):
+	var data := _read()
+	if data.is_empty():
 		_in_city("nairobi")
-		new_hopefuls()
-		return
-	var json := JSON.new()
-	json.parse(FileAccess.get_file_as_string(path))
-	var data: Variant = json.data
-	if not data is Dictionary:
 		new_hopefuls()
 		return
 	_in_city(data.city if data.get("city") is String and Route.CITIES.has(data.city) else "nairobi")
@@ -999,7 +1000,7 @@ func load_save() -> void:
 		if data.get(k) is Array:
 			set(k, data[k])
 	far_trips.clear()
-	for id: String in data.get("far_trips", {}):
+	for id: String in data.far_trips if data.get("far_trips") is Dictionary else {}:
 		if Route.ALL.has(id) and data.far_trips[id] is float:
 			far_trips[id] = maxi(0, int(data.far_trips[id]))
 	fares.restore(data.get("fares"))
@@ -1012,7 +1013,7 @@ func load_save() -> void:
 	station = data.station if data.get("station") in Radio.ORDER else "gospel"
 	roadside = data.roadside if data.get("roadside") is Dictionary else {}
 	dream = data.dream if Dream.valid(data.get("dream")) else ""
-	opened = data.get("opened") == true
+	opened = Story.flag(data, "opened")
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
@@ -1022,20 +1023,20 @@ func load_save() -> void:
 	record = record.filter(func(o: Variant) -> bool: return o is Array and o.size() == 2)
 	if data.has("version"):
 		stage = data.get("stage", "conductor") if data.get("stage") in STAGES else "conductor"
-		licensed = data.get("licensed") == true
+		licensed = Story.flag(data, "licensed")
 	elif trips > 0:
 		# Saves from the first test builds: that player was already a hired driver.
 		stage = "driver"
 		licensed = true
 	cars.clear()
-	for c: Variant in data.get("cars", []):
+	for c: Variant in data.cars if data.get("cars") is Array else []:
 		if c is Dictionary and CarData.CARS.has(c.get("id")) and c.get("uid") is float:
 			var up := {}
-			for u: Variant in c.get("up", {}):
-				if UPGRADES.has(u):
+			for u: Variant in c.up if c.get("up") is Dictionary else {}:
+				if UPGRADES.has(u) and c.up[u] is float:
 					up[u] = clampi(int(c.up[u]), 0, MAX_LEVEL)
-			cars.append({"uid": int(c.uid), "id": c.id, "up": up, "wear": clampf(c.get("wear", 0.0), 0.0, 100.0), "name": str(c.get("name", "")).left(16),
-				"paint": c.get("paint") if Workshop.COLOURS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
+			cars.append({"uid": int(c.uid), "id": c.id, "up": up, "wear": clampf(_num(c, "wear", 0.0), 0.0, 100.0), "name": str(c.get("name", "")).left(16),
+				"paint": c.get("paint") if Workshop.COLOURS.has(c.get("paint")) else "original", "loan": maxi(0, int(_num(c, "loan", 0.0))), "pay": int(_num(c, "pay", 0.0)), "missed": int(_num(c, "missed", 0.0))})
 	workshop.restore(data.get("workshop"), cars)
 	fans.restore(data.get("fans"), cars)
 	logbook.restore(data.get("logbook"), cars)
@@ -1050,13 +1051,18 @@ func load_save() -> void:
 		active = -1
 
 
+## A number from a save, which may be damaged.
+static func _num(d: Dictionary, key: String, other: float) -> float:
+	return d[key] if d.get(key) is float else other
+
+
 func _people(list: Variant) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if list is Array:
 		for p: Variant in list:
 			if p is Dictionary and p.get("uid") is float and HABITS.has(p.get("habit")) and p.get("role") in ["driver", "conductor", "manager"]:
-				var ask := maxi(50, int(p.get("ask", 200)))
-				out.append({"uid": int(p.uid), "name": str(p.get("name", "?")), "role": p.role, "skill": clampi(int(p.get("skill", 1)), 1, 5), "habit": p.habit,
-					"ask": ask, "wage": int(p.get("wage", ask)), "mood": clampf(p.get("mood", 70.0), 0.0, 100.0), "car": int(p.get("car", -1)),
+				var ask := maxi(50, int(_num(p, "ask", 200.0)))
+				out.append({"uid": int(p.uid), "name": str(p.get("name", "?")), "role": p.role, "skill": clampi(int(_num(p, "skill", 1.0)), 1, 5), "habit": p.habit,
+					"ask": ask, "wage": int(_num(p, "wage", ask)), "mood": clampf(_num(p, "mood", 70.0), 0.0, 100.0), "car": int(_num(p, "car", -1.0)),
 					"done": Story.number(p, "done", 0), "lessons": Story.number(p, "lessons", 0, 0, 9)})
 	return out

@@ -51,7 +51,7 @@ func begin(night: bool) -> void:
 	_route = null
 	RenderingServer.global_shader_parameter_set("night", 1.0 if on else 0.0)
 	Mats.plain("hills", 1.0).albedo_color = Color(0.05, 0.06, 0.09) if on else Color.WHITE
-	main.sun.shadow_enabled = not on and main._detail > 0
+	main.sun.shadow_enabled = not on and main.quality.shadows()
 	if not on:
 		return
 	main.env.sky.sky_material.panorama = _dark_sky()
@@ -206,7 +206,7 @@ func _follow() -> void:
 	var first := roundf(p.s / LAMP_EVERY)
 	for i in _lamps.size():
 		var s: float = (first + i - 1) * LAMP_EVERY
-		_lamps[i].visible = lit(s)
+		_lamps[i].visible = lit(s) and i < main.quality.look.lamps
 		_lamps[i].position = _route.point(s, -LAMP_OUT, LAMP_UP)
 
 

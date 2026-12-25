@@ -34,14 +34,19 @@ static func load_all() -> void:
 	f.load(_path())           # without a file, everything keeps its first value
 	var s: Variant = f.get_value("help", "steering", "normal")
 	steering = s if STEERING.has(s) else "normal"
-	brakes = f.get_value("help", "brakes", false) == true
-	big = f.get_value("help", "big", false) == true
-	safe = f.get_value("help", "safe", false) == true
-	shake = f.get_value("help", "shake", true) == true
+	brakes = _flag(f, "brakes", false)
+	big = _flag(f, "big", false)
+	safe = _flag(f, "safe", false)
+	shake = _flag(f, "shake", true)
 	s = f.get_value("help", "wait", "normal")
 	wait = s if WAITS.has(s) else "normal"
-	change = f.get_value("help", "change", false) == true
-	calls = f.get_value("help", "calls", true) == true
+	change = _flag(f, "change", false)
+	calls = _flag(f, "calls", true)
+
+
+static func _flag(f: ConfigFile, key: String, other: bool) -> bool:
+	var v: Variant = f.get_value("help", key, other)
+	return v if v is bool else other
 
 
 static func store() -> void:

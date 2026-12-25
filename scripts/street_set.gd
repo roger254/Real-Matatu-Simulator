@@ -25,6 +25,8 @@ var _route: Route
 var _curve: ImageTexture
 var _materials := {}
 
+static var _marks: StandardMaterial3D
+
 
 static func stretch(_r: Route, s: float) -> String:
 	var i := clampi(int((s - Route.START) / Route.TILE), 0, Route.LAYOUT.size() - 1)
@@ -96,6 +98,14 @@ func dark_water() -> void:
 			_materials[key].set_shader_parameter("rough", 1.0)
 
 
+## Swaps every street surface to the simple version for weak phones, or back.
+func simple(on: bool) -> void:
+	var s: Shader = load("res://shaders/street_plain.gdshader" if on else "res://shaders/street.gdshader")
+	for m: ShaderMaterial in _materials.values():
+		if m.shader.resource_path.get_file().begins_with("street"):
+			m.shader = s
+
+
 func build(route: Route) -> void:
 	_route = route
 	var img := Image.create_empty(int((Route.LENGTH + 280.0) / 4.0), 1, false, Image.FORMAT_RGBAF)
@@ -136,11 +146,13 @@ func _bent_box(b: AABB) -> AABB:
 
 ## Tar patches, sealed cracks, stains, manholes and litter laid on the road.
 static func decals(k: Kit, route: Route, rng: RandomNumberGenerator, s0: float, s1: float) -> void:
-	var m := StandardMaterial3D.new()
-	m.albedo_texture = _tex("decals")
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.85
+	if _marks == null:
+		_marks = StandardMaterial3D.new()
+		_marks.albedo_texture = _tex("decals")
+		_marks.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_marks.vertex_color_use_as_albedo = true
+		_marks.roughness = 0.85
+	var m := _marks
 	var put := func(cell: int, s: float, d: float, w: float, l: float, y: float) -> void:
 		var c := Vector2(cell % 4, cell / 4) * 0.25
 		k.quad(m, route.point(s, d - w * 0.5, y), route.point(s, d + w * 0.5, y), route.point(s + l, d + w * 0.5, y), route.point(s + l, d - w * 0.5, y), Vector3.UP, Rect2(c.x + 0.003, c.y + 0.247, 0.244, -0.244), Color(0.8, 0.8, 0.8))

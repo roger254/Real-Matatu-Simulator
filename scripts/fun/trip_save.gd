@@ -36,13 +36,13 @@ static func put(main: Node) -> void:
 		return own)
 	if t.rules:
 		data["rules"] = [t.rules.caught.duplicate(true), t.rules._police_done, t.rules._cameras.duplicate()]
-	# Written beside the old file first, like the career.
-	var to := path(main.career)
-	var f := FileAccess.open(to + ".new", FileAccess.WRITE)
-	if f:
-		f.store_var(data)
-		f.close()
-		DirAccess.rename_absolute(to + ".new", to)
+	# In the form that FileAccess.get_var() reads: the length first.
+	var bytes := var_to_bytes(data)
+	var whole := PackedByteArray()
+	whole.resize(4)
+	whole.encode_u32(0, bytes.size())
+	whole.append_array(bytes)
+	SafeFile.put(path(main.career), whole)
 
 
 ## Everything about a passenger except how they look.
@@ -71,8 +71,7 @@ static func fits(c: Career, data: Dictionary) -> bool:
 
 
 static func drop(c: Career) -> void:
-	if FileAccess.file_exists(path(c)):
-		DirAccess.remove_absolute(path(c))
+	SafeFile.drop(path(c))
 
 
 static func fines(data: Dictionary) -> int:

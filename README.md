@@ -23,6 +23,9 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/trip_extra.gd` the base for passenger features that live for one trip: `fill_or_go.gd`, `requests.gd`, `fare_run.gd` and `night_run.gd` in `scripts/career/`. `scripts/night.gd` draws the dark, `lost_found.gd` holds the lost property stories
 - `assets/music/` radio tracks, one folder for each time of day. Its README says how to add one and which licences are allowed
 - A trip's result may hold `extra`, a list of `[label, amount]` lines that `Career.finish_trip` adds to the bill
+- `scripts/quality.gd` picture levels, Low to Ultra: `LOOK` says what each one draws, `STEPS` what automatic picks from. New scenery needs nothing special: anything with a `visibility_range_end` follows the level. `shaders/street_plain.gdshader` is the simple street for Low
+- `WorldBuilder` keeps the shapes of the last two roads, so `_chunk()` may only add `MeshInstance3D` and signs
+- `scripts/career/safe_file.gd` writes every save, and keeps the one before it
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts
 - `scripts/story/` the player's phone and reasons to come back. `story.gd` holds the parts and is told about every trip and shift: crew jobs, family, chama, weekly challenge, welcome back, titles, monthly chapters, town radio, and `kenya_calendar.gd` with its street decorations. Add new chapters in `chapters.gd` and new years of Idd in `kenya_calendar.gd`
 - `scripts/empire/` the long game. `empire.gd` holds the parts: driver skills, crew training, the newcomer, the morning board, shares of each route, convoys and moving to another city. The roads of Mombasa and Kisumu are in `route.gd`; `Route.ALL` and `Route.FIRST` always mean the city the career is in
