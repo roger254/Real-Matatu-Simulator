@@ -103,7 +103,7 @@ func setup(c: Career) -> void:
 	v.add_child(_foot)
 	career.changed.connect(func() -> void:
 		if visible:
-			_draw_page.call_deferred())
+			_draw_later.call_deferred())
 	visible = false
 
 
@@ -231,6 +231,12 @@ func _tab_list() -> Array:
 	if not PhoneUi.tab(career).is_empty():
 		out.append(PhoneUi.tab(career))
 	return out
+
+
+## Not after the tester menu has stopped this game for another city, whose roads this career does not know.
+func _draw_later() -> void:
+	if can_process():
+		_draw_page()
 
 
 func _draw_page() -> void:
