@@ -4,6 +4,9 @@ extends CanvasLayer
 
 signal work_pressed(kind: String)   # "conduct" or "drive"
 
+## The web address of the privacy policy. Google Play wants a link to it in the game. Empty: no link is shown.
+const PRIVACY := ""
+
 const INK := Hud.INK
 const YELLOW := Hud.YELLOW
 const SOFT := Color("c3c7ce")
@@ -272,7 +275,10 @@ func _draw_page() -> void:
 		"staff": _staff()
 		"property": _property()
 		"record": _record()
-		_: _work()
+		_:
+			_work()
+			if PRIVACY != "":
+				button(_row(_list), "Privacy policy", func() -> void: OS.shell_open(PRIVACY))
 	_footer()
 	Help.grow(_list)
 	_scroll.set_deferred("scroll_vertical", at)

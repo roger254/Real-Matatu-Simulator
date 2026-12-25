@@ -32,13 +32,13 @@ def pack(src, dst, name, parts=1):
     for i in range(parts):
         open(dst%i if parts>1 else dst,'w').write('(((window.PACKED = window.PACKED || {})["'+name+'"] ||= [])['+str(i)+']="'+data[i*step:(i+1)*step]+'");\n')
     os.remove(src)
-pack('build/pc.pck','build/web/data-pc-%d.js','index.pck',3)
-pack('build/phone.pck','build/web/data-phone-%d.js','index.pck',3)
+pack('build/pc.pck','build/web/data-pc-%d.js','index.pck',4)
+pack('build/phone.pck','build/web/data-phone-%d.js','index.pck',4)
 pack('build/web/index.wasm','build/web/engine.js','index.wasm')
 open('build/web/unpack.js','w').write("""(() => {
 	const gl = document.createElement('canvas').getContext('webgl2');
 	const pc = gl && gl.getExtension('WEBGL_compressed_texture_s3tc');
-	document.write('<script src="engine.js"><\\/script>' + [0, 1, 2].map(i => '<script src="data-' + (pc ? 'pc' : 'phone') + '-' + i + '.js"><\\/script>').join(''));
+	document.write('<script src="engine.js"><\\/script>' + [0, 1, 2, 3].map(i => '<script src="data-' + (pc ? 'pc' : 'phone') + '-' + i + '.js"><\\/script>').join(''));
 	const real = window.fetch;
 	window.fetch = (r, o) => {
 		const name = String(r && r.url || r).split(/[?#]/)[0].split('/').pop();
