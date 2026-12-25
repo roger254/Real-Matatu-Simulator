@@ -9,6 +9,8 @@ const ACTS := {
 	"idle": [0, 32, 0.12], "phone": [33, 32, 0.11], "talk": [66, 32, 0.2], "sell": [99, 24, 0.28],
 	"hail": [124, 16, 0.75], "walk": [141, 24, 0.9], "run": [166, 16, 1.6], "ride": [183, 1, 0.0], "sit": [185, 1, 0.0],
 }
+## Where each joint is in every act. An Image and not a texture: phones and browsers cannot read a texture back exactly.
+const MOVES: Image = preload("res://assets/models/people_moves.res")
 ## Rows for one person and joints in the picture of moves, as in shaders/people.gdshader.
 const ROWS := 187
 const JOINTS := 20
@@ -198,7 +200,6 @@ static func _rider() -> Mesh:
 
 ## A still copy of a person in the first moment of an act, with an ordinary mesh that any material can dress.
 static func posed(look: Mesh, what: String) -> Mesh:
-	var pic: Image = (load("res://assets/models/people_moves.res") as Texture2D).get_image()
 	var out := ArrayMesh.new()
 	for n in look.get_surface_count():
 		var a := look.surface_get_arrays(n)
@@ -211,7 +212,7 @@ static func posed(look: Mesh, what: String) -> Mesh:
 		var joints: Array[Transform3D] = []
 		for j in JOINTS:
 			var x := (who / 6) * JOINTS * 3 + j * 3
-			var r := [pic.get_pixel(x, row), pic.get_pixel(x + 1, row), pic.get_pixel(x + 2, row)]
+			var r := [MOVES.get_pixel(x, row), MOVES.get_pixel(x + 1, row), MOVES.get_pixel(x + 2, row)]
 			joints.append(Transform3D(Vector3(r[0].r, r[1].r, r[2].r), Vector3(r[0].g, r[1].g, r[2].g), Vector3(r[0].b, r[1].b, r[2].b), Vector3(r[0].a, r[1].a, r[2].a)))
 		for i in at.size():
 			var c := bones[i]
