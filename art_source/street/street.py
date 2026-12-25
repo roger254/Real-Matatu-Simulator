@@ -2,8 +2,9 @@
 Local axes: x = metres right of the road centre, y = metres along the road, z = up."""
 import numpy as np, random, math, pickle, sys
 # Also park_a, park_b (game fence and dry grass on the left, open plots on the right), rongai_a, rongai_b (packed town on dirt shoulders)
+# tea_a, tea_b (tea fields on slopes in the highlands), dry_a, dry_b (narrow dirt road through dry country)
 # Tile name: city_a, city_b (tall streets), town_a, town_b (low shop streets), estate_a, estate_b (dirt shoulders, walls, flats)
-NAME=sys.argv[1]; KIND=NAME[:-2]; random.seed(dict(city_a=11,city_b=23,town_a=31,town_b=47,estate_a=59,estate_b=71,park_a=83,park_b=97,rongai_a=101,rongai_b=113,back_a=131,back_b=149)[NAME]); LEN=160.0
+NAME=sys.argv[1]; KIND=NAME[:-2]; random.seed(dict(city_a=11,city_b=23,town_a=31,town_b=47,estate_a=59,estate_b=71,park_a=83,park_b=97,rongai_a=101,rongai_b=113,back_a=131,back_b=149,tea_a=163,tea_b=179,dry_a=191,dry_b=211)[NAME]); LEN=160.0
 Q=[]      # (material, 4 corner points, 4 uvs, 4 colours, lightmap rect id, 4 lightmap corner fractions, normal jitter)
 RECT=[]   # lightmap rectangles in metres
 def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
@@ -14,7 +15,7 @@ def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
     Q.append((m,p,np.array(uv,float),c,lm,lf,jit))
 def ruv(u0,v0,u1,v1): return [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]
 SC=dict(wall=.35,conc=.35,pave=.42,asph=.3,metal=.5,shut=.55,glass=.2,iron=.5,block=.45,soil=.3,veld=.3)
-ROUGH=KIND in('estate','park','rongai','back')   # dirt shoulders instead of a kerb and pavement
+ROUGH=KIND in('estate','park','rongai','back','tea','dry')   # dirt shoulders instead of a kerb and pavement
 class F:
     """A facade frame: u runs left to right as seen from the road, z up, o out towards the road."""
     def __init__(s,d,y,face): s.d,s.y,s.f=d,y,face
@@ -280,6 +281,13 @@ elif NAME=='park_a':
 elif NAME=='park_b':
     park_fence(-17.6,1)
     low_row(-1,18.4,[('open',34),('gap',28),('shops',14.8),('open',26),('gap',30),('yard',22,4,PALE),('open',20)])
+elif NAME=='tea_b':
+    low_row(-1,18.4,[('open',38),('kiosks',14),('open',30),('yard',22,3,CREAM),('gap',16),('open',40),('shops',14.8),('open',30)])
+elif NAME=='dry_a':
+    low_row(-1,16.4,[('open',62),('kiosks',9),('open',200)])
+elif NAME=='dry_b':
+    low_row(1,-16.4,[('open',88),('shops',11.1),('gap',12),('open',200)])
+elif NAME=='tea_a': pass
 elif NAME=='city_a':
     row(1,-18.4,-30,LEN,[(17.2,5,'bands',PALE),(12.9,3,'old',YEL),(20.4,6,'flats',WARM),(15,8,'fins',GREY),(18,9,'glass',GREY),(13.6,4,'flats',MINT),(17.2,6,'bands',CREAM),(12.9,2,'old',PINK),(20,7,'fins',PALE)])
     row(-1,18.4,-30,LEN,[(15,7,'fins',PALE),(20.4,5,'flats',CREAM),(12.9,2,'old',BLUE),(18.4,6,'bands',MINT),(20.4,7,'flats',PALE),(18,8,'glass',GREY),(12.9,3,'old',CREAM),(17.2,5,'bands',WARM),(17,6,'flats',YEL)])
@@ -309,7 +317,7 @@ def sheet(m,x0,x1,y0,y1,z,nx,ny,colf,scale,zf=None):
         for j in range(ny):
             c=[(X[i],Y[j]),(X[i+1],Y[j]),(X[i+1],Y[j+1]),(X[i],Y[j+1])]
             quad(m,[(a,b,z if zf is None else zf(a,b)) for a,b in c],[(a*scale,b*scale) for a,b in c],[colf(a,b) for a,b in c],r,[((a-x0)/(x1-x0),(b-y0)/(y1-y0)) for a,b in c])
-DIRT=dict(city=0,town=.3,estate=.75,park=.6,rongai=1.0,back=1.0)[KIND]
+DIRT=dict(city=0,town=.3,estate=.75,park=.6,rongai=1.0,back=1.0,tea=.45,dry=1.0)[KIND]
 def tar(x,y):
     if KIND=='back': # one lane each way with broken edges, dirt beyond
         a=abs(x); v=.9+.34*(noise(x,y)-.5)-.12*math.exp(-((a-2.15)/.35)**2)-.12*math.exp(-((a-3.65)/.35)**2); e=5.5+1.1*(noise(x*.2+31,y*2.1)-.5); dust=min(1,max(0,(a-e+.35)/.7)+.25*max(0,noise(x*1.4,y*1.2+77)-.5)); c=np.array([v,v,v]); return tuple(c*(1-dust)+np.array([1.18,.93,.7])*(.75+.3*noise(x,y))*dust)
@@ -317,21 +325,43 @@ def tar(x,y):
     for l in(2.9,6.2): v-=.13*math.exp(-((a-l-.75)/.32)**2)+.13*math.exp(-((a-l+.75)/.32)**2)+.09*math.exp(-((a-l)/.25)**2)*noise(x+9,y*.5)
     dust=np.clip((a-9.5)/2.9,0,1)**1.5*.75+(np.clip((a-(8.0 if ROUGH else 9)+noise(x+40,y*1.7)*1.6)/1.6,0,1)*DIRT)+np.clip((1.0-a)/.7,0,1)*.55+.12*max(0,noise(x*2,y+77)-.6)*2; dust=min(1,dust)
     c=np.array([v,v,v]); return tuple(c*(1-dust)+np.array([1.18,.93,.7])*(.75+.3*noise(x,y))*dust)
-sheet('asph',-12.4,12.4,-30,LEN,0,40 if KIND=='back' else 34,190,tar,.3)
+def murram(x,y):
+    # Red earth: pale, packed wheel tracks, loose gravel between them and on the edges, washboard in places.
+    a=abs(x); v=.86+.5*(noise(x*1.2,y*.8)-.5); track=sum(math.exp(-((a-l)/.38)**2) for l in(2.1,3.75)); v+=.2*track-.16*math.exp(-((a-5.5-.6*(noise(3,y)-.5))/.5)**2)
+    v*=1-.1*max(0,math.sin(y*7.9))*max(0,noise(5,y*.35)-.45)*3; g=min(1,max(0,(a-5.6-1.4*noise(x+20,y*1.1))/1.6)); v*=1-.22*g; return (v*(1.1-.18*g),v*(1.06-.0*g),v*(.92-.02*g))
+if KIND=='dry': sheet('soil',-12.4,12.4,-30,LEN,0,40,190,murram,.3)
+else: sheet('asph',-12.4,12.4,-30,LEN,0,40 if KIND=='back' else 34,190,tar,.3)
 def pav(x,y):
     a=abs(x); v=.8+.35*(noise(x*1.5,y*1.5)-.5); edge=np.clip((a-17.6)/.8,0,1)*.22+np.clip((13.2-a)/.6,0,1)*.15; v-=edge; return (v,v*.965,v*.92)
 def dirt(x,y):
     v=.62+.5*(noise(x*1.3,y*1.3)-.5); return (v*.92,v*1.12,v*.98)
 def veld(x,y):
     v=.8+.7*(noise(x*1.1,y*1.1)-.5); w=noise(x*.3+11,y*.3); return (v*(1.75+.35*w),v*(1.4+.15*w),v*1.0)
-if KIND=='park':
+def hill(x): return max(0,abs(x)-19)*.15
+def tea_ground(x,y): v=.45+.4*(noise(x*1.3,y*1.3)-.5); return (v*.95,v*1.0,v*.85)
+def tea_row(x):
+    # One hedge of tea bushes, plucked flat, running along the road.
+    prof=[(-.62,0),(-.66,.55),(-.36,.86),(.36,.86),(.66,.55),(.62,0)]; per=[0,.55,.98,1.7,2.13,2.68]; RECT.append((2.68,LEN+30)); r=len(RECT)-1; ny=76
+    def at(i,j):
+        a,z=prof[i]; y=-30+(LEN+30)*j/ny; n=noise(x*1.7+i,y*1.9); b=hill(x); return (x+a*(.86+.28*n),y,b+z*(.8+.4*n))
+    def col(i,j): y=-30+(LEN+30)*j/ny; v=(.42 if i in(0,5) else .8 if i in(1,4) else 1.05)*(.78+.5*noise(x*1.3+i,y*1.7)); return (v*.66,v*.95,v*.52)
+    for i in range(5):
+        for j in range(ny): quad('veld',[at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],[(per[i]*.5,j*1.25),(per[i+1]*.5,j*1.25),(per[i+1]*.5,(j+1)*1.25),(per[i]*.5,(j+1)*1.25)],[col(i,j),col(i+1,j),col(i+1,j+1),col(i,j+1)],r,[(per[i]/2.68,j/ny),(per[i+1]/2.68,j/ny),(per[i+1]/2.68,(j+1)/ny),(per[i]/2.68,(j+1)/ny)])
+if KIND=='tea':
+    for sx in(-1,1):
+        a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('soil',a,b,-30,LEN,0,8,30,tea_ground,.3,lambda x,y:-.02+hill(x)); k=0
+        while 20+k*1.75<39.5 and not(NAME=='tea_b' and sx>0): tea_row(sx*(20+k*1.75)); k+=1
+elif KIND=='dry':
+    def scrub(x,y): v=.85+.6*(noise(x*1.1,y*1.1)-.5); w=noise(x*.3+11,y*.3); return (v*(1.6+.3*w),v*(1.04+.1*w),v*(1.0-.2*w))
+    for sx in(-1,1): a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('veld',a,b,-30,LEN,-.02,8,60,scrub,.3)
+elif KIND=='park':
     for sx in(-1,1): a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('veld',a,b,-30,LEN,-.02,8,60,veld,.3)
 elif KIND!='city':
     for sx in(-1,1):
         a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('soil',a,b,-30,LEN,.02 if KIND=='town' else -.02,6,40,dirt,.3)
 for sx in(-1,1):
     if ROUGH:
-        a,b=(12.4,18.45) if sx>0 else (-18.45,-12.4); sheet('soil',a,b,-30,LEN,0,7,95,dirt,.3,lambda x,y:-.02+.05*noise(x*2,y*2)*min(1,(abs(x)-12.4)*2)*min(1,(18.45-abs(x))*2)); continue
+        a,b=(12.4,18.45) if sx>0 else (-18.45,-12.4); sheet('veld' if KIND=='dry' else 'soil',a,b,-30,LEN,0,7,95,scrub if KIND=='dry' else dirt,.3,lambda x,y:-.02+.05*noise(x*2,y*2)*min(1,(abs(x)-12.4)*2)*min(1,(18.45-abs(x))*2)); continue
     a,b=(12.62,18.45) if sx>0 else (-18.45,-12.62); sheet('pave',a,b,-30,LEN,.16,6,95,pav,.42)
     y=-30.
     while y<LEN:
@@ -341,7 +371,7 @@ for sx in(-1,1):
         quad('conc',[p(xa,yy[0],0),p(xa,yy[1],0),p(xa,yy[1],.17),p(xa,yy[0],.17)] if sx<0 else [p(xa,yy[1],0),p(xa,yy[0],0),p(xa,yy[0],.17),p(xa,yy[1],.17)],ruv(y*.35,0,y*.35+.35,.06),[tuple(k*.62 for k in c)]*2+[c]*2)
         quad('conc',[p(xa,yy[0],.17),p(xb,yy[0],.17),p(xb,yy[1],.17),p(xa,yy[1],.17)] if sx>0 else [p(xb,yy[0],.17),p(xa,yy[0],.17),p(xa,yy[1],.17),p(xb,yy[1],.17)],ruv(.3,y*.35,.38,y*.35+.35),c); y+=1
 # median barrier
-y=-30. if KIND!='back' else LEN
+y=-30. if KIND not in('back','dry') else LEN
 prof=[(.34,0),(.34,.09),(.2,.34),(.1,.86),(0,.88)]
 while y<LEN:
     v=random.uniform(.8,1)

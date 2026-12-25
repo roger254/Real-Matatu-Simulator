@@ -104,6 +104,7 @@ func begin() -> void:
 	raining = rolls_rain(main.career.trips, main.career.shifts)
 	damage = 0.0
 	bent = false
+	main.player.wet = raining
 	_route = null
 	_show(raining)
 	_wet_paint()

@@ -82,6 +82,7 @@ var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
+var far_trips := {}           # route -> trips, for the routes after Rongai
 var any_route := false             # the test driver may go anywhere
 var best_comfort := 0
 var stage := "conductor"
@@ -145,7 +146,14 @@ func route_now() -> String:
 
 ## Every route is driven out in the day and back in the evening. The two trips make one day.
 func way_back(id: String) -> bool:
-	return (rongai_trips if id == "rongai" else trips - rongai_trips) % 2 == 1
+	var n: int = far_trips.get(id, 0)
+	if id == "rongai":
+		n = rongai_trips
+	elif id == Route.FIRST:
+		n = trips - rongai_trips
+		for other: String in far_trips:
+			n -= far_trips[other]
+	return n % 2 == 1
 
 
 ## The route is chosen in the morning and kept until you are back in town.
@@ -211,6 +219,8 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	trips += 1
 	if route_now() == "rongai":
 		rongai_trips += 1
+	elif route_now() != Route.FIRST:
+		far_trips[route_now()] = far_trips.get(route_now(), 0) + 1
 	best_comfort = maxi(best_comfort, int(r.comfort))
 	var bill: Array = [["Fares collected", int(r.fares)]]
 	var net := int(r.fares)
@@ -737,7 +747,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "standing": standing.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -765,6 +775,10 @@ func load_save() -> void:
 	for k: String in LISTS:
 		if data.get(k) is Array:
 			set(k, data[k])
+	far_trips.clear()
+	for id: String in data.get("far_trips", {}):
+		if Route.ALL.has(id) and data.far_trips[id] is float:
+			far_trips[id] = maxi(0, int(data.far_trips[id]))
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
