@@ -10,6 +10,8 @@ const COLOURS := {
 	"yellow": ["Yellow", Color("eab308")], "gold": ["Gold", Color("b0852c")], "lime": ["Lime", Color("7fb51b")], "green": ["Green", Color("0f7040")],
 	"teal": ["Teal", Color("0c7f86")], "sky": ["Sky", Color("3f95d6")], "blue": ["Blue", Color("1b4fa8")], "navy": ["Navy", Color("14214a")],
 	"purple": ["Purple", Color("5a2a92")], "pink": ["Pink", Color("d23b86")], "bronze": ["Bronze", Color("6d4a2c")], "brown": ["Brown", Color("4a3020")],
+	# Earned in the story, never for sale: the third value is the chapter.
+	"golden": ["Golden hour", Color("c98a2c"), "photo"], "chalk": ["Chalkboard", Color("33514a"), "teacher"], "dusk": ["Last light", Color("8c3a58"), "oldroute"],
 }
 const GLOWS := {
 	"none": ["None", 0, ""], "white": ["White", 2500, ""], "blue": ["Blue", 2500, ""], "green": ["Green", 2500, ""],

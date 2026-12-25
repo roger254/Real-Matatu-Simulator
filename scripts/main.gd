@@ -20,12 +20,15 @@ var traffic: Traffic
 var trip: Trip
 var jams: Jams
 var weather: Weather
+var town: TownRadio
 var garage: WorkshopUi
 var look := CarLook.new()
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
+var places: Places
 var sfx: Sfx
+var radio: Radio
 var cam: Camera3D
 var sun: DirectionalLight3D
 var env: Environment
@@ -39,6 +42,8 @@ var take_turns := false       # the test driver takes every back road
 var roam: Roam                # set while driving freely
 var _choice := -1
 var _turning := false
+var _shift_next := false      # as the conductor, while you may not drive
+var _again := false           # the result screen offers one more trip
 
 
 func _ready() -> void:
@@ -49,7 +54,7 @@ func _ready() -> void:
 		career.stage = "driver"
 	else:
 		career.load_save()
-		career.catch_up(int(Time.get_unix_time_from_system()))
+		career.story.arrive(career, career.catch_up(int(Time.get_unix_time_from_system())))
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -86,22 +91,32 @@ func _ready() -> void:
 	traffic.jams = jams
 	sfx = Sfx.new()
 	add_child(sfx)
+	radio = Radio.new()
+	add_child(radio)
 	hud = Hud.new()
 	add_child(hud)
+	radio.station = career.station
+	radio.message.connect(hud.say)
+	hud.radio_pressed.connect(func() -> void:
+		radio.next()
+		career.station = radio.station)
+	hud.counted.connect(func() -> void: sfx.play("tick"))
 	hud.start_pressed.connect(_panel_pressed)
 	hud.squeeze_pressed.connect(func() -> void: trip.squeeze(player))
 	hud.turn_pressed.connect(func() -> void: _turning = not _turning)
 	hud.choice_pressed.connect(func(i: int) -> void: _choice = i)
 	hud.round_pressed.connect(_turn_round)
-	hud.home_pressed.connect(_go_home)
+	hud.home_pressed.connect(func() -> void: _panel_pressed(true) if state == RESULT else _go_home())
 	hud.horn_pressed.connect(_horn)
 	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 4)
 	hud.pause_pressed.connect(_pause)
 	player.bumped.connect(func(power: float, why: String) -> void:
 		sfx.play("crash" if why.contains("kerb") else "door")
+		sfx.buzz(90 if why.contains("othole") else 60, power / 6.0)
 		trip.jolt(power, why))
 	traffic.crashed.connect(func(power: float) -> void:
 		sfx.play("crash")
+		sfx.buzz(200, 1.0)
 		trip.jolt(power * 1.6, "Ouch! Keep your distance"))
 	weather = Weather.new()
 	add_child(weather)
@@ -133,8 +148,15 @@ func _ready() -> void:
 	garage = WorkshopUi.new()
 	add_child(garage)
 	garage.setup(self)
+	places = Places.new()
+	add_child(places)
+	places.setup(self)
+	area.places = places
 	career.changed.connect(_dress)
 	weather.setup(self)
+	town = TownRadio.new()
+	add_child(town)
+	town.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -145,6 +167,7 @@ func _ready() -> void:
 
 
 func _menu() -> void:
+	places.menu()
 	state = MENU
 	hud.show_game(false)
 	hud._panel.visible = false
@@ -182,15 +205,26 @@ func _new_trip(conducting := false) -> void:
 			trip.last_stage = 99
 	if not conducting and not trip.free_drive:
 		career.standing.fill(trip)
+		career.story.fill(trip)
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
+		trip.extras = _trip_extras()
+	var working := not conducting and not trip.free_drive
+	trip.hustle = Hustle.new(career.hustle, Hustle.unit_for(career)) if working and career.hustle != "" else null
+	if trip.hustle:
+		trip.hustle.prepare(trip)
 	trip.setup(route)
 	trip.message.connect(hud.say)
-	trip.sound.connect(sfx.play)
+	trip.sound.connect(func(id: String) -> void:
+		sfx.play(id)
+		if id == "slap":
+			sfx.buzz(35, 0.5))
 	trip.finished.connect(_on_finished)
 	player.use_car(CarData.FIRST if car.is_empty() else car.id, career.mods(car))
 	player.setup(route, route.stage_name(4))
+	if trip.hustle:
+		trip.hustle.start(trip, player)
 	if roam and roam.at > 0.0:
 		player.turn_into(route, roam.at)
 		player.d = Route.LANE_INNER if Route.on_back(player.s) else Route.LANE_OUTER
@@ -203,8 +237,27 @@ func _new_trip(conducting := false) -> void:
 	_cam_yaw = player.yaw
 	_light(is_evening())
 	hud.show_roam(roam != null)
+	places.begin(conducting)
 	weather.begin()
+	town.begin()
 	_camera(1.0)
+
+
+## Passenger features for a paid trip.
+func _trip_extras() -> Array[TripExtra]:
+	var fill := FillOrGo.new()
+	fill.traffic = traffic
+	var ask := Requests.new()
+	ask.raining = Weather.rolls_rain(career.trips, career.shifts)
+	var fares := FareRun.new()
+	fares.board = career.fares
+	var rush := FareBoard.rush(career.trips)
+	fares.value = FareBoard.worth(rush, ask.raining)
+	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
+	var out: Array[TripExtra] = [fill, ask, fares]
+	for x in out:
+		x.hud = hud
+	return out
 
 
 func _build_world() -> void:
@@ -213,7 +266,9 @@ func _build_world() -> void:
 	world = WorldBuilder.new()
 	add_child(world)
 	world.build(route)
+	Decorations.add(world, route, Story.today())
 	world.add_child(Walkers.new(route, player))
+	world.add_child(Herds.new(route))
 	hud.new_road()
 
 
@@ -238,6 +293,8 @@ func _junction() -> void:
 		_turning = true
 	if roam:
 		hud.offer("You can turn off here.", "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
+	elif route.is_panya(from):
+		hud.offer("%s is %s ahead. You know a short cut here." % [Route.ALL[route.id].road, jams.report(from)], "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	else:
 		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
 			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
@@ -310,6 +367,7 @@ func _take_back_road(from: int, label: String) -> void:
 	rules.reroute(route, world.signs, player.s)
 	trip.reroute(route)
 	_fill_road()
+	places.begin(false, false)
 	_cam_yaw = player.yaw
 	_camera(1.0)
 	await get_tree().process_frame
@@ -356,10 +414,16 @@ func _hide_cars() -> void:
 	hidden.setup(route, career.trips, skip)
 
 
-func _panel_pressed() -> void:
+func _panel_pressed(home := false) -> void:
 	if state == RESULT:
+		career.hustle = ""
+		var again := _again and not home
 		_new_trip()
 		_menu()
+		if again and _shift_next:
+			_on_work("conduct")
+		elif again:
+			career_ui.open_offers()
 	elif state == PAUSED:
 		state = _paused_from
 		hud.show_game(state == DRIVING)
@@ -444,7 +508,10 @@ func _on_finished(r: Dictionary) -> void:
 	sfx.play("win")
 	if trip.riders:
 		r.merge(trip.riders.result())
+	for x in trip.extras:
+		r.merge(x.result())
 	r["damage"] = weather.damage
+	places.finish(r)
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
@@ -454,15 +521,41 @@ func _on_finished(r: Dictionary) -> void:
 	lines.append(career.standing.line(done.standing))
 	if done.standing.note != "":
 		lines.append(done.standing.note)
+	lines.append_array(career.story.summary())
+	if not done.comment.is_empty():
+		lines.append(Comments.line(done.comment))
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	if career.suspended > 0:
 		lines.append("Your licence is suspended. See your record.")
 	elif r.target > 0 and r.fares < r.target:
 		lines.append("The target was not met. Fill more seats and drive gently for tips.")
-	hud.panel("Umefika! You made it", lines, "Carry on")
+	_result("Umefika! You made it", lines)
+
+
+## The bill, the nearest reward, and one more trip a tap away.
+func _result(title: String, lines: Array) -> void:
+	var goal := Goals.nearest(career)
+	if not goal.is_empty():
+		lines.append(goal)
+	_shift_next = not career.can_drive()
+	_again = not goal.get("now", false) and (_shift_next or not career.broken(career.active_car()))
+	if _again:
+		hud.panel(title, lines, "One more shift" if _shift_next else "One more trip", "Home")
+	else:
+		hud.panel(title, lines, "Carry on")
+
+
+## The time of day follows the way along the road.
+func _music(riders: int) -> void:
+	var part := (player.s - Route.STAGE_S[0]) / (Route.STAGE_S[-1] - Route.STAGE_S[0])
+	radio.step(Radio.clock(part, is_evening()), riders)
+	trip.music_fits = radio.fits() and not trip.free_drive
+	radio.auto = state == CONDUCTING
+	hud.show_radio(radio.label(), radio.fits())
 
 
 func _physics_process(dt: float) -> void:
+	radio.on_air(state in [DRIVING, CONDUCTING, TURNING])
 	if state == CONDUCTING:
 		_conduct(dt)
 	if state == DRIVING:
@@ -478,6 +571,7 @@ func _physics_process(dt: float) -> void:
 		jams.step(player)
 		traffic.step(dt, player)
 		hidden.step(dt, player)
+		_music(trip.aboard.size())
 		trip.step(dt, player)
 		if state == DRIVING:
 			sfx.engine(true, absf(player.speed), player.in_gas)
@@ -486,7 +580,10 @@ func _physics_process(dt: float) -> void:
 				roam.step(dt, player)
 				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
 			mini.show_drive(route, player, traffic, jams, trip)
+			if places.playing and _auto == null:
+				places.step(dt)
 			_junction()
+			town.step(dt)
 	_camera(dt)
 	if state != MENU:
 		traffic.clear_view(dt, cam.position, player)
@@ -504,6 +601,7 @@ func _conduct(dt: float) -> void:
 	player.step(dt)
 	_rules_of_the_road()
 	traffic.step(dt, player)
+	_music(0)
 	trip.step(dt, player)
 	if state == CONDUCTING:
 		sfx.engine(true, absf(player.speed), player.in_gas)
@@ -516,7 +614,7 @@ func _end_shift() -> void:
 	sfx.engine(false)
 	sfx.play("win")
 	var good := conductor.accuracy()
-	var pay := career.finish_shift(good, conductor.bonus)
+	var pay := career.finish_shift(good, conductor.bonus, conductor.right)
 	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
 	if conductor.bonus > 0:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
@@ -525,9 +623,10 @@ func _end_shift() -> void:
 	lines.append(career.standing.line(career.last_shift))
 	if career.last_shift.note != "":
 		lines.append(career.last_shift.note)
+	lines.append_array(career.story.summary())
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	conductor.stop()
-	hud.panel("Shift done", lines, "Carry on")
+	_result("Shift done", lines)
 
 
 ## Weaker phones get a slightly softer picture, then no moving shadows, instead of a jerky drive.

@@ -8,6 +8,9 @@ const SIDE := 360.0           # width of the panel on the right
 
 var career: Career
 var chosen := ""
+var places: Places
+var tab := "routes"
+var stage := 0               # chosen in the Places tab, counted from the start of the route
 var in_trip := false
 var _canvas: MapCanvas
 var _panel: PanelContainer
@@ -15,6 +18,8 @@ var _list: VBoxContainer
 var _open: Button
 var _menu: CareerUi
 var _traffic: VBoxContainer
+var _tabs: HBoxContainer
+var _scroll: ScrollContainer
 var _root: Control
 
 
@@ -44,12 +49,16 @@ func setup(c: Career, menu: CareerUi) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	_panel.add_child(v)
-	CareerUi.text(v, "Area map", 34, Color.WHITE)
+	CareerUi.text(v, "Area map", 30, Color.WHITE)
+	_tabs = HBoxContainer.new()
+	_tabs.add_theme_constant_override("separation", 6)
+	v.add_child(_tabs)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.scroll_deadzone = 12
 	v.add_child(scroll)
+	_scroll = scroll
 	_list = VBoxContainer.new()
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_list.add_theme_constant_override("separation", 10)
@@ -72,6 +81,10 @@ func setup(c: Career, menu: CareerUi) -> void:
 	_open.offset_bottom = 84.0
 	_open.visible = false
 	menu.visibility_changed.connect(_show_button)
+	career.changed.connect(func() -> void:
+		if is_open():
+			_canvas.queue_redraw()
+			_fill.call_deferred())
 
 
 func _show_button() -> void:
@@ -85,6 +98,7 @@ func is_open() -> bool:
 ## With a trip, shows where you are and the traffic on the way.
 func open(route: Route = null, player: Player = null, jams: Jams = null) -> void:
 	in_trip = route != null
+	stage = 0
 	_fit_notch()
 	chosen = route.id if in_trip else career.route_now()
 	_canvas.jams.clear()
@@ -116,7 +130,22 @@ func close() -> void:
 
 
 func choose(id: String) -> void:
+	if id != chosen:
+		stage = 0
 	chosen = id
+	_canvas.queue_redraw()
+	_fill()
+
+
+func pick_stage(i: int) -> void:
+	stage = i
+	_canvas.queue_redraw()
+	_fill()
+
+
+func show_tab(id: String) -> void:
+	tab = id
+	_scroll.scroll_vertical = 0
 	_canvas.queue_redraw()
 	_fill()
 
@@ -137,10 +166,21 @@ func _fit_notch() -> void:
 
 
 func _fill() -> void:
-	for box: Node in [_list, _traffic]:
+	var at := _scroll.scroll_vertical
+	for box: Node in [_list, _traffic, _tabs]:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
+	for t: Array in [["routes", "Routes"], ["places", "Places"], ["stickers", "Stickers"]]:
+		CareerUi.button(_tabs, t[1], func() -> void: show_tab(t[0]), t[0] == tab, 19).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	match tab:
+		"places": PlacesPage.stage(self, _list)
+		"stickers": PlacesPage.stickers(self, _list)
+		_: _routes()
+	_scroll.set_deferred("scroll_vertical", at)
+
+
+func _routes() -> void:
 	for id: String in Route.ALL:
 		var info: Dictionary = Route.ALL[id]
 		var here := id == chosen
@@ -271,6 +311,20 @@ class MapCanvas extends Control:
 	func _tap(p: Vector2) -> void:
 		var best := 44.0
 		var found := ""
+		if owner_map.tab == "places":
+			var at := -1
+			for r in MapData.roads():
+				for i in r.stages.size():
+					var far := _to_screen(r.stages[i]).distance_to(p)
+					# A stage shared by two roads stays with the road already chosen.
+					if far < best or (far < best + 1.0 and r.id == owner_map.chosen):
+						best = far
+						found = r.id
+						at = i
+			if at >= 0:
+				owner_map.choose(found)
+				owner_map.pick_stage(at)
+			return
 		for r in MapData.roads():
 			for q in r.line:
 				var far := _to_screen(q).distance_to(p)
@@ -334,16 +388,23 @@ class MapCanvas extends Control:
 		var line := _line(r.line)
 		var fast := line.slice(int(r.highway[0] / MapData.STEP), int(r.highway[1] / MapData.STEP) + 1)
 		draw_polyline(line, Hud.INK, 11.0, true)
-		draw_polyline(fast, Hud.INK, 15.0, true)
+		if fast.size() > 1:
+			draw_polyline(fast, Hud.INK, 15.0, true)
 		draw_polyline(line, colour, 6.0, true)
-		draw_polyline(fast, colour, 10.0, true)
+		if fast.size() > 1:
+			draw_polyline(fast, colour, 10.0, true)
 
 	func _stages(r: MapData.Road) -> void:
 		var names: Array = Route.ALL[r.id].names
 		for i in r.stages.size():
 			var p := _to_screen(r.stages[i])
+			if owner_map.tab == "places":
+				if r.id == owner_map.chosen and i == owner_map.stage:
+					draw_circle(p, 15.0, Hud.YELLOW)
+				if not FuelPrices.station(r.id, i, 0).is_empty():
+					_pump(p + Vector2(0, -21))
 			draw_circle(p, 9.0, Hud.INK)
-			draw_circle(p, 6.5, Color.WHITE)
+			draw_circle(p, 6.5, Color("62bd84") if owner_map.places.stages.built.has(names[i]) else Color.WHITE)
 			_taken.append(Rect2(p - Vector2(9, 9), Vector2(18, 18)))
 		for i in r.stages.size():
 			var at := r.stages[i]
@@ -353,6 +414,13 @@ class MapCanvas extends Control:
 			_named[names[i]] = at
 			var end := i == 0 or i == r.stages.size() - 1
 			_label(names[i], _to_screen(r.stages[i]), 24 if end else 20, Color.WHITE if r.id == owner_map.chosen or end else FREE, 21.0 if me.distance_to(at) * _scale < 20.0 else 15.0)
+
+	## A little fuel pump over the stages that sell fuel.
+	func _pump(p: Vector2) -> void:
+		draw_rect(Rect2(p - Vector2(8, 9), Vector2(16, 18)), Hud.INK)
+		draw_rect(Rect2(p - Vector2(5, 6), Vector2(8, 13)), Color("3fae7c"))
+		draw_rect(Rect2(p - Vector2(3.5, 4.5), Vector2(5, 4)), Hud.INK)
+		draw_polyline(PackedVector2Array([p + Vector2(3, -1), p + Vector2(5.5, -1), p + Vector2(5.5, 5), p + Vector2(3, 5)]), Color("3fae7c"), 1.5)
 
 	func _names(r: MapData.Road) -> void:
 		for b: Dictionary in r.backs.values():
