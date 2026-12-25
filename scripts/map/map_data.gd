@@ -36,6 +36,11 @@ static func roads() -> Array[Road]:
 	return _roads
 
 
+## After a move to another city.
+static func forget() -> void:
+	_roads.clear()
+
+
 static func road(id: String) -> Road:
 	for r in roads():
 		if r.id == id:

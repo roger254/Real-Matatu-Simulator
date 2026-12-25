@@ -55,7 +55,7 @@ func progress(c: Career, id: String) -> int:
 	var n := 0
 	match id:
 		"road":
-			n = c.trips - c.rongai_trips
+			n = c.trips - c.rongai_trips if c.city == "nairobi" else 0
 			for r: String in c.far_trips:
 				n -= int(c.far_trips[r])
 		"langata": n = c.rongai_trips

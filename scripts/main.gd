@@ -167,6 +167,7 @@ func _ready() -> void:
 	help_ui.changed.connect(_helped)
 	hud.helped()
 	career.changed.connect(_dress)
+	career.empire.cities.moved.connect(_new_city)
 	weather.setup(self)
 	night.setup(self)
 	town = TownRadio.new()
@@ -651,6 +652,14 @@ func _on_finished(r: Dictionary) -> void:
 	elif r.target > 0 and r.fares < r.target:
 		lines.append("The target was not met. Fill more seats and drive gently for tips.")
 	_result("Umefika! You made it", lines)
+
+
+## Another city means other roads, another map and an empty garage, so the whole game is set up afresh.
+func _new_city() -> void:
+	state = TURNING
+	await hud.fade(true, "Karibu %s" % Route.CITIES[career.city][0])
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene()
 
 
 ## Leading the crews to a wedding or a final has its own pay, and leaves the working day as it was.

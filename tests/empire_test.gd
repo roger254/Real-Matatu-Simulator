@@ -51,6 +51,7 @@ func _initialize() -> void:
 	_turf()
 	_damage()
 	await _screens()
+	await _cities()
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
 
@@ -219,6 +220,51 @@ func _damage() -> void:
 		f.close()
 		var c := again()
 		ok(c.empire.skills.of("hands") <= 3 and c.empire.ladder.rivals.is_empty() and c.empire.newcomer.state == "none" and c.empire.board.heard.is_empty() and c.empire.turf.share.is_empty(), "a damaged save does no harm")
+
+
+func _cities() -> void:
+	var c := owner_of(4)
+	c.trips = 90
+	c.standing.xp = Standing.xp_for(9)
+	c.story.family.step = 3
+	c.story.titles.earned.assign(["road"])
+	var t := c.empire.cities
+	ok(Cities.why_not(c).contains("5 matatus") and not t.move(c, "mombasa", "ear"), "nobody leaves before there is an empire")
+	c._add_car(CarData.FIRST, 0.0)
+	c.empire.turf.won = ["kasarani", "rongai"]
+	ok(Cities.why_not(c) == "" and not t.move(c, "nairobi", "ear") and not t.move(c, "moon", "ear"), "with one, another city can be chosen")
+	ok(t.move(c, "mombasa", "ear"), "the player begins again")
+	ok(c.city == "mombasa" and Route.FIRST == "mtwapa" and c.route_now() == "mtwapa" and not Route.ALL.has("kasarani"), "in Mombasa, on its own roads")
+	ok(c.cars.is_empty() and c.staff.is_empty() and c.money == Cities.POCKET and c.trips == 0 and c.standing.level() == 1 and c.can_drive() and not c.is_owner(), "with a licence and little else")
+	ok(c.empire.skills.of("ear") == DriverSkills.MOST and c.empire.skills.spare(c) == 0 and c.empire.turf.share.is_empty(), "and one skill mastered")
+	ok(c.story.family.step == 3 and "road" in c.story.titles.earned, "home and titles come along")
+	var had := c.waiting_money
+	c._round()
+	ok(c.waiting_money == had + Cities.SENDS, "Nairobi sends money")
+	var d := again()
+	ok(d.city == "mombasa" and d.empire.cities.behind == ["nairobi"] and d.empire.skills.kept == ["ear"] and d.route == "mtwapa", "all of it is saved")
+	MapData.forget()
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await physics_frame
+	ok(MapData.roads().size() == 3 and main.route.id == "mtwapa" and main.route.stage_name(0) == "Mombasa Town", "the streets and the map are Mombasa's")
+	for page: String in ["work", "record", "property", "phone"]:
+		main.career_ui.open(page)
+		await process_frame
+	main.career_ui.work_pressed.emit("drive")
+	for i in 30:
+		await physics_frame
+	ok(main.state == 1 and main.trip.waiting[0].size() > 5, "and people are waiting")
+	main.queue_free()
+	await process_frame
+	for i in 5:
+		d._add_car(CarData.FIRST, 0.0)
+	d.stage = "owner"
+	d.empire.turf.won = ["mtwapa", "ukunda"]
+	ok(d.empire.cities.move(d, "kisumu", "hands") and d.empire.skills.kept.size() == 2 and d.empire.cities.sends() == 2 * Cities.SENDS and Route.FIRST == "maseno", "a third city, a second skill")
+	DirAccess.remove_absolute(FILE)
+	var e := again()
+	ok(e.city == "nairobi" and Route.FIRST == "kasarani", "a new career starts in Nairobi")
 
 
 func _screens() -> void:

@@ -86,6 +86,7 @@ var hustle := ""                  # the side job picked for the next trip
 var station := "gospel"           # the radio, as it was left
 var dream := ""                   # what the player saves for, see Dream
 var opened := false               # the opening has been played
+var city := Route.city
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
 var far_trips := {}           # route -> trips, for the routes after Rongai
@@ -857,7 +858,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
+	var data := {"version": VERSION, "city": city, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -871,8 +872,16 @@ func store() -> void:
 	DirAccess.rename_absolute(path + ".new", path)
 
 
+## The roads and the map belong to one city at a time.
+func _in_city(where: String) -> void:
+	city = where
+	if Route.move_to(where):
+		MapData.forget()
+
+
 func load_save() -> void:
 	if not FileAccess.file_exists(path):
+		_in_city("nairobi")
 		new_hopefuls()
 		return
 	var json := JSON.new()
@@ -881,6 +890,7 @@ func load_save() -> void:
 	if not data is Dictionary:
 		new_hopefuls()
 		return
+	_in_city(data.city if data.get("city") is String and Route.CITIES.has(data.city) else "nairobi")
 	for k: String in NUMBERS:
 		if data.get(k) is float:
 			set(k, int(data[k]) if k in ["waiting_money", "active"] else maxi(0, int(data[k])))

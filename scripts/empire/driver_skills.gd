@@ -12,17 +12,18 @@ const ALL := {
 }
 
 var points := {}          # id -> points put in
+var kept: Array = []      # mastered for good in another city
 
 
 func of(id: String) -> int:
-	return points.get(id, 0)
+	return MOST if id in kept else int(points.get(id, 0))
 
 
 func spare(c: Career) -> int:
 	var used := 0
-	for id: String in points:
+	for id: String in points.keys().filter(func(i: String) -> bool: return not i in kept):
 		used += int(points[id])
-	return clampi(c.standing.level() - 1, 0, ALL.size() * MOST) - used
+	return clampi(c.standing.level() - 1, 0, (ALL.size() - kept.size()) * MOST) - used
 
 
 func learn(c: Career, id: String) -> bool:
@@ -57,7 +58,7 @@ func prepare(trip: Trip) -> void:
 
 
 func save() -> Dictionary:
-	return points
+	return points.merged({"kept": kept})
 
 
 func restore(data: Variant) -> void:
@@ -66,3 +67,4 @@ func restore(data: Variant) -> void:
 		var n := Story.number(data, id, 0, 0, MOST)
 		if n > 0:
 			points[id] = n
+	kept = ALL.keys().filter(func(id: String) -> bool: return data is Dictionary and data.get("kept") is Array and id in data.kept)

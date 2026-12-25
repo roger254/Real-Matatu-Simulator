@@ -71,7 +71,17 @@ func _initialize() -> void:
 	main.career_ui._scroll.scroll_vertical = 9999
 	await snap("board_2")
 	await crew_page("routes")
+	c.empire.turf.won = ["kasarani", "rongai"]
+	EmpireUi.moving = "mombasa"
+	EmpireUi.page = "routes"
+	main.career_ui.open("staff")
+	await process_frame
+	main.career_ui._scroll.scroll_vertical = 9999
+	await snap("cities")
+	main.career_ui._scroll.scroll_vertical = 0
 	main.career_ui.open("record")
+	await process_frame
+	main.career_ui._scroll.scroll_vertical = 0
 	main.career_ui._scroll.scroll_vertical = 0
 	await snap("skills")
 	main.career_ui.open("work")
@@ -102,4 +112,17 @@ func _initialize() -> void:
 	main.cam.look_at(main.player.position - Route.forward(main.player.yaw) * 14.0)
 	main.process_mode = Node.PROCESS_MODE_DISABLED
 	await snap("convoy_front")
+	main.queue_free()
+	await process_frame
+	c.empire.turf.won = ["kasarani", "rongai"]
+	EmpireUi.moving = "mombasa"
+	c.empire.cities.move(c, "mombasa", "hands")
+	EmpireUi.moving = ""
+	main = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	await play(5)
+	main.career_ui.open("work")
+	await snap("mombasa_menu")
+	main.area.open()
+	await snap("mombasa_map")
 	quit()

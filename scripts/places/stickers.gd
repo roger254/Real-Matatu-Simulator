@@ -15,6 +15,11 @@ var _inside := 0.0
 static var _papers := {}
 
 
+## The landmark a kind of land stands for on a route, or nothing.
+static func sight(id: String, land: String) -> String:
+	return Route.ALL[id].get("sights", {}).get(land, LANDMARKS.get(land, ""))
+
+
 static func everything() -> Array[String]:
 	var out: Array[String] = []
 	for id: String in Route.ALL:
@@ -22,7 +27,7 @@ static func everything() -> Array[String]:
 			if not n in out:
 				out.append(n)
 		for tile: String in Route.ALL[id].layout:
-			var n: String = LANDMARKS.get(tile.get_slice("_", 0), "")
+			var n: String = sight(id, tile.get_slice("_", 0))
 			if n != "" and not n in out:
 				out.append(n)
 	return out

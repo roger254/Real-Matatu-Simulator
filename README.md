@@ -22,6 +22,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - A trip's result may hold `extra`, a list of `[label, amount]` lines that `Career.finish_trip` adds to the bill
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts
 - `scripts/story/` the player's phone and reasons to come back. `story.gd` holds the parts and is told about every trip and shift: crew jobs, family, chama, weekly challenge, welcome back, titles, monthly chapters, town radio, and `kenya_calendar.gd` with its street decorations. Add new chapters in `chapters.gd` and new years of Idd in `kenya_calendar.gd`
+- `scripts/empire/` the long game. `empire.gd` holds the parts: driver skills, crew training, the newcomer, the morning board, shares of each route, convoys and moving to another city. The roads of Mombasa and Kisumu are in `route.gd`; `Route.ALL` and `Route.FIRST` always mean the city the career is in
 - `scripts/career/violations.gd` traffic offences. Fines are a tenth of the published Kenyan schedule; overloading, "more than 20 over" and the points per offence are our own values
 
 Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/test.sh map drive`.
@@ -37,6 +38,7 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --headless --fixed-fps 60 -s tests/fun_test.gd` checks side jobs, the streak, goals and the radio; `tests/fun_shots.gd` takes their pictures
 - `godot --headless --fixed-fps 60 -s tests/story_test.gd` checks the phone and the story on chosen dates; `tests/story_shots.gd -- DIR` takes pictures of them
+- `tests/empire_test.gd` checks the long game's rules and both new cities, `tests/convoy_test.gd` drives a convoy, and `tests/empire_shots.gd -- DIR` takes pictures
 - `godot --headless --fixed-fps 60 -s tests/start_test.gd` checks the opening, the pinned dream, the driving help and a stopped trip; `tests/start_shots.gd` takes their pictures
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
 - `godot --headless --fixed-fps 60 -- --autodrive --trips=2 [--style=rude]` drives whole trips by itself

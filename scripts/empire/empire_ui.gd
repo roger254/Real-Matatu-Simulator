@@ -2,6 +2,7 @@ class_name EmpireUi
 ## The long game's cards. CareerUi puts them on its pages.
 
 static var page := "people"
+static var moving := ""        # the city being looked at
 
 
 
@@ -159,11 +160,52 @@ static func _routes(ui: CareerUi) -> void:
 			if not r[2]:
 				hold.get_child(0).modulate = Color(0.55, 0.6, 0.7)
 			CareerUi.text(row, "%d%%" % int(round(r[1])), 21, CareerUi.SOFT).custom_minimum_size.x = 60.0
+	_cities(ui)
+
+
+## The way to another city, under the roads of this one.
+static func _cities(ui: CareerUi) -> void:
+	var c := ui.career
+	var t := c.empire.cities
+	CareerUi.text(ui._list, "Another city", 26, CareerUi.YELLOW)
+	if not t.behind.is_empty():
+		CareerUi.text(ui._list, "Your people in %s send you %s after every trip." % [" and ".join(t.behind.map(func(id: String) -> String: return Route.CITIES[id][0])), CareerUi.ksh(t.sends())], 20, CareerUi.GOOD, true)
+	var why := Cities.why_not(c)
+	if why != "":
+		ui._card("Start again somewhere new", "With a real empire behind you, you can begin again in Mombasa or Kisumu with one skill mastered for good. " + why)
+		return
+	for id: String in Route.CITIES:
+		if id == c.city:
+			continue
+		var v := ui._card(Route.CITIES[id][0], Route.CITIES[id][3])
+		if moving != id:
+			CareerUi.button(ui._row(v), "Begin again here", func() -> void:
+				moving = id
+				ui._draw_page(), true)
+			continue
+		CareerUi.text(v, "Your vehicles, money, homes, crew, level and roads here stay behind, and this can't be undone. Your people run it all and send %s after every trip. You arrive with a licence, %s, your phone and titles, and one skill mastered. Which one?" % [CareerUi.ksh(Cities.SENDS), CareerUi.ksh(Cities.POCKET)], 20, CareerUi.SOFT, true)
+		var row := ui._row(v)
+		for s: String in DriverSkills.ALL:
+			if s in c.empire.skills.kept:
+				continue
+			CareerUi.button(row, "Tap again to leave" if ui._confirm == "move" + s else DriverSkills.ALL[s][0], func() -> void:
+				if ui._confirm == "move" + s:
+					ui._confirm = ""
+					moving = ""
+					page = "people"
+					t.move(c, id, s)
+				else:
+					ui._confirm = "move" + s
+					ui._draw_page(), ui._confirm == "move" + s, 21)
+		CareerUi.button(row, "Stay in %s" % Route.CITIES[c.city][0], func() -> void:
+			moving = ""
+			ui._confirm = ""
+			ui._draw_page(), false, 21)
 
 
 ## The goal once the fleet has five matatus.
 static func goal(ui: CareerUi) -> void:
 	var t := ui.career.empire.turf
 	var all := Route.ALL.size()
-	ui._goal.text = "Goal: win every road (you hold %d of %d). See Crew, Routes" % [t.won.size(), all] if t.won.size() < all else "Every road in the city is yours."
+	ui._goal.text = "Goal: win every road (you hold %d of %d). See Crew, Routes" % [t.won.size(), all] if t.won.size() < all else "Every road is yours. Another city is calling. See Crew, Routes"
 	ui._bar.value = t.won.size() / float(all)

@@ -11,12 +11,11 @@ const ROAD_HALF := 8.2
 const BAY_D := -10.1
 const BAY_HALF_LEN := 17.0
 const CROSSING := 9.0         # metres between the two stop lines of a pedestrian crossing
-const FIRST := "kasarani"
 const START := -30.0          # where the first stretch of street begins
 const TILE := 190.0
 const BACK_HALF := 5.4        # half the width of a back road
 
-const ALL := {
+const NAIROBI := {
 	"kasarani": {
 		"name": "Kasarani", "about": "Thika Road. Wide, quick and busy at every stage.",
 		"length": 2300.0, "fare": [30, 20], "fuel": 1.0,
@@ -73,6 +72,64 @@ const ALL := {
 	},
 }
 
+## Other cities borrow the shape of a road from "like" and change what is listed. Their streets use the same stretches.
+const MOMBASA := {
+	"mtwapa": {"like": "rongai", "turned": true,
+		"name": "Mtwapa", "level": 1, "about": "Malindi Road along the coast. Flat, warm and full of people going to the beach.",
+		"fare": [30, 20], "fuel": 1.0, "potholes": 10, "road": "Malindi Road", "bearing": 30.0,
+		"names": ["Mombasa Town", "Kongowea", "Bombolulu", "Bamburi", "Mtwapa"],
+		"layout": ["city_a", "city_b~", "town_a", "town_b~", "estate_a", "estate_b~", "town_b", "estate_a~", "estate_b", "town_a~", "rongai_a", "rongai_b", "rongai_a~", "rongai_b~", "rongai_a"],
+		"past": "city_b", "back": {0: ["Nyali Road", 3], 1: ["Links Road", 2]}, "height": [[0.0, 0.0], [1.0, 0.0]],
+	},
+	"mariakani": {"like": "limuru", "turned": true,
+		"name": "Mariakani", "level": 4, "about": "The highway inland from the port. It climbs from the island, and the lorries climb with you.",
+		"fare": [40, 27], "fuel": 1.3, "potholes": 18, "road": "Mombasa Road", "bearing": 300.0,
+		"names": ["Mombasa Town", "Changamwe", "Miritini", "Mazeras", "Mariakani"],
+		"layout": ["city_b", "city_a~", "town_b", "town_a~", "estate_b", "rongai_b", "rongai_a", "estate_a~", "estate_b~", "estate_a", "rongai_b~", "estate_b", "rongai_a~", "rongai_b"],
+		"past": "city_a", "back": {1: ["Port Reitz Road", 2]},
+	},
+	"ukunda": {"like": "magadi", "turned": true,
+		"name": "Ukunda", "level": 6, "about": "From the Likoni ferry to the south coast beaches. Visitors pay well and hate being late.",
+		"fare": [50, 35], "fuel": 1.5, "potholes": 20, "road": "Ukunda Road", "bearing": 205.0,
+		"names": ["Likoni", "Shelly Beach", "Ngombeni", "Tiwi", "Ukunda"],
+		"layout": ["rongai_b", "rongai_a", "town_b~", "estate_a", "estate_b", "estate_a~", "rongai_b~", "estate_b~", "estate_a", "rongai_a", "estate_b", "estate_a~", "estate_b~", "rongai_b", "rongai_a~"],
+		"past": "rongai_a", "back": {}, "height": [[0.0, 0.0], [1.0, 0.0]],
+	},
+}
+const KISUMU := {
+	"maseno": {"like": "limuru", "turned": true,
+		"name": "Maseno", "level": 1, "about": "Busia Road from the lake up to the university. Students, traders and a gentle climb.",
+		"fare": [30, 20], "fuel": 1.0, "potholes": 9, "road": "Busia Road", "bearing": 290.0,
+		"names": ["Kisumu Town", "Otonglo", "Kisian", "Lela", "Maseno"],
+		"layout": ["city_b", "town_a", "town_b~", "estate_a", "town_b", "estate_b~", "rongai_a", "estate_a~", "estate_b", "estate_a", "estate_b~", "estate_a~", "rongai_b", "rongai_a~"],
+		"past": "city_a", "back": {1: ["Riat Hills Road", 2]},
+	},
+	"awasi": {"like": "rongai", "turned": true,
+		"name": "Awasi", "level": 4, "about": "Nairobi Road across the Kano plains. Flat rice country, long straights and market towns.",
+		"fare": [40, 27], "fuel": 1.3, "potholes": 20, "road": "Nairobi Road", "bearing": 120.0,
+		"names": ["Kisumu Town", "Nyamasaria", "Rabuor", "Ahero", "Awasi"],
+		"layout": ["city_a~", "town_b", "town_a~", "estate_b", "estate_a", "rongai_b~", "estate_a~", "estate_b~", "estate_a", "estate_b", "rongai_a", "rongai_b", "rongai_a~", "rongai_b~", "rongai_a"],
+		"past": "city_b", "back": {0: ["Ring Road", 3], 1: ["Kibos Road", 2]}, "height": [[0.0, 0.0], [1.0, 0.0]],
+	},
+	"kakamega": {"like": "magadi", "turned": true,
+		"name": "Kakamega", "level": 6, "about": "Over the Maragoli hills to the edge of the forest. Green, steep in places, and red dirt where the tar runs out.",
+		"fare": [55, 40], "fuel": 1.6, "potholes": 30, "road": "Kakamega Road", "bearing": 15.0,
+		"names": ["Kisumu Town", "Kondele", "Kiboswa", "Chavakali", "Kakamega"],
+		"layout": ["city_a", "town_a", "rongai_a~", "tea_a", "dry_b", "dry_a~", "rongai_b~", "dry_b~", "tea_a~", "rongai_a", "tea_b", "dry_a~", "tea_b~", "rongai_b", "tea_a"],
+		"past": "city_b~", "back": {}, "sights": {"tea": "Maragoli Hills", "dry": "Kakamega Forest"},
+	},
+}
+# id -> [name, its roads, the first road, what waits there]
+const CITIES := {
+	"nairobi": ["Nairobi", NAIROBI, "kasarani", "Where it all began."],
+	"mombasa": ["Mombasa", MOMBASA, "mtwapa", "The island, the port and the long road up the coast."],
+	"kisumu": ["Kisumu", KISUMU, "maseno", "The lake, the plains and the hills behind."],
+}
+
+static var city := "nairobi"
+## The roads of the city the career is in. Everything that lists routes reads this.
+static var ALL: Dictionary = NAIROBI
+static var FIRST := "kasarani"
 static var current := FIRST
 static var LENGTH := 2300.0
 static var STAGE_S: Array[float] = []
@@ -101,6 +158,30 @@ var detour := -1              # the stage after which this trip left the main ro
 var _shift := 0.0             # how much later everything past the back road comes
 var _pos := PackedVector3Array()
 var _yaw := PackedFloat32Array()
+
+
+## Changes the city. True when that changed anything.
+static func move_to(where: String) -> bool:
+	if where == city or not CITIES.has(where):
+		return false
+	city = where
+	FIRST = CITIES[where][2]
+	ALL = {}
+	for id: String in CITIES[where][1]:
+		ALL[id] = _filled(CITIES[where][1][id])
+	use(FIRST, false)
+	return true
+
+
+## A road with everything it borrows. "turned" bends it the other way.
+static func _filled(road: Dictionary) -> Dictionary:
+	if not road.has("like"):
+		return road
+	var out: Dictionary = NAIROBI[road.like].duplicate(true)
+	if road.get("turned", false):
+		out.heading = out.heading.map(func(p: Array) -> Array: return [p[0], -p[1]])
+	out.merge(road, true)
+	return out
 
 
 func _init(is_reversed: bool, which := current, turned_off := -1) -> void:
@@ -345,7 +426,7 @@ func stage_name(i: int) -> String:
 
 ## 1 in the city centre, 0 out in the estates.
 func city_amount(s: float) -> float:
-	if ALL[id].names[0] != "City Centre":
+	if not ALL[id].layout[0].begins_with("city"):
 		return 0.0
 	var t := clampf(s / LENGTH, 0.0, 1.0)
 	return t if reversed_trip else 1.0 - t

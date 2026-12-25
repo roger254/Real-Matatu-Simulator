@@ -9,6 +9,7 @@ var newcomer := Newcomer.new()
 var board := FleetBoard.new()
 var turf := Turf.new()
 var convoy := Convoy.new()
+var cities := Cities.new()
 var _here := ""               # the route the player just drove
 
 
@@ -38,7 +39,7 @@ func after_round(c: Career) -> void:
 ## After the crews have worked one trip and earned `total`. Returns what changes in the sum.
 func after_crews(c: Career, total: int) -> int:
 	turf.after_crews(c, crew_roads(c))
-	return ladder.after_crews(c, total, newcomer)
+	return ladder.after_crews(c, total, newcomer) + cities.sends()
 
 
 ## What a crew's fares are multiplied by today.
@@ -62,7 +63,7 @@ func crew_roads(c: Career) -> Dictionary:
 
 
 func save() -> Dictionary:
-	return {"skills": skills.save(), "ladder": ladder.save(), "newcomer": newcomer.save(), "board": board.save(), "turf": turf.save(), "convoy": convoy.save()}
+	return {"skills": skills.save(), "ladder": ladder.save(), "newcomer": newcomer.save(), "board": board.save(), "turf": turf.save(), "convoy": convoy.save(), "cities": cities.save()}
 
 
 func restore(data: Dictionary) -> void:
@@ -72,3 +73,4 @@ func restore(data: Dictionary) -> void:
 	board.restore(data.get("board"))
 	turf.restore(data.get("turf"))
 	convoy.restore(data.get("convoy"))
+	cities.restore(data.get("cities"))
