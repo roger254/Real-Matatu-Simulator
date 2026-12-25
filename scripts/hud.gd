@@ -84,7 +84,7 @@ class Pad extends Control:
 			draw_style_box(Board.box(YELLOW.darkened(0.2) if down else YELLOW, int(r * 0.22)), Rect2(Vector2.ZERO, size).grow(-r * 0.08))
 			for g: float in [-1.0, 1.0]:
 				draw_rect(Rect2(c + Vector2(g * r * 0.19 - r * 0.085, -r * 0.5), Vector2(r * 0.17, r * 0.55)), INK)
-			draw_string(Board.HEAD, Vector2(0.0, c.y + r * 0.56), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.5), INK)
+			draw_string(Board.HEAD, Vector2(0.0, c.y + r * 0.56), tr("Menu"), HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.5), INK)
 			return
 		if kind.begins_with("signal"):
 			_draw_signal(r, c)
@@ -119,7 +119,7 @@ class Pad extends Control:
 			var wait := way == GivingWay.WAIT
 			var bar := Rect2(0.0, size.y - r * 0.62, size.x, r * 0.62)
 			draw_style_box(Board.box(Help.c("ff8f84") if wait else Help.c("8fe0ae"), int(r * 0.22)), bar)
-			draw_string(Board.HEAD, Vector2(0.0, size.y - r * 0.14), tr("Wait") if wait else tr("Go"), HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.52), INK)
+			draw_string(Board.HEAD, Vector2(0.0, size.y - r * 0.14), tr("Wait") if wait else tr("Go", "indicator"), HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.52), INK)
 
 
 ## The round red speed limit sign beside the speed.

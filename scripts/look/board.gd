@@ -157,6 +157,18 @@ static func words(parent: Node, text: String, size: int, col: Color, heading := 
 	return l
 
 
+## Makes the letters of one line smaller until it fits its place. Swahili is often longer than English.
+static func fit(l: Label, smallest := 24) -> void:
+	await l.get_tree().process_frame
+	if not is_instance_valid(l) or l.size.x <= 0.0:
+		return
+	var font := l.get_theme_font("font")
+	var size := l.get_theme_font_size("font_size")
+	while size > smallest and font.get_string_size(l.atr(l.text), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > l.size.x:
+		size -= 1
+	l.add_theme_font_size_override("font_size", size)
+
+
 static func sign_of(id: String) -> Texture2D:
 	if not _signs.has(id):
 		_signs[id] = load(ICONS + id + ".svg")

@@ -210,7 +210,7 @@ static func _week(ui: CareerUi) -> void:
 	if w.best > 0:
 		var share := CareerUi.button(ui._row(v), "Copy my result for a friend", func() -> void: pass, false, 21)
 		share.pressed.connect(func() -> void:
-			DisplayServer.clipboard_set(w.share_text())
+			DisplayServer.clipboard_set(TranslationServer.translate(w.share_text()))
 			share.text = "Copied. Paste it in any chat")
 	CareerUi.text(ui._list, "Any trip on %s with 14 seats or fewer counts, and only your best one matters. Each new star also brings %d minutes of double XP. Every phone has the same challenge this week. Stars won so far: %d." % [Route.ALL[Route.FIRST].road, Boost.WEEK_STAR, w.total], 20, CareerUi.SOFT, true)
 

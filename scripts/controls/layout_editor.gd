@@ -193,7 +193,7 @@ func _draw_others() -> void:
 	var font := get_theme_default_font()
 	for i in _others.size():
 		_board.draw_rect(_others[i], Color(1, 1, 1, 0.07))
-		_board.draw_string(font, _others[i].position + Vector2(12, 28), _names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, Help.size(18), Color(1, 1, 1, 0.45))
+		_board.draw_string(font, _others[i].position + Vector2(12, 28), tr(_names[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, Help.size(18), Color(1, 1, 1, 0.45))
 
 
 func _draw_rings(over: Control) -> void:
@@ -206,7 +206,7 @@ func _draw_rings(over: Control) -> void:
 		over.draw_arc(r.get_center(), r.size.x * 0.5 + 9.0, 0, TAU, 48, CareerUi.YELLOW, 4.0, true)
 	if Controls.shows("gas"):
 		var e := rect("more")
-		over.draw_string(get_theme_default_font(), Vector2(e.position.x - 40.0, e.position.y - 12.0), "Extra", HORIZONTAL_ALIGNMENT_CENTER, e.size.x + 80.0, Help.size(17), Color(1, 1, 1, 0.7))
+		over.draw_string(get_theme_default_font(), Vector2(e.position.x - 40.0, e.position.y - 12.0), tr("Extra"), HORIZONTAL_ALIGNMENT_CENTER, e.size.x + 80.0, Help.size(17), Color(1, 1, 1, 0.7))
 
 
 func _input(e: InputEvent) -> void:

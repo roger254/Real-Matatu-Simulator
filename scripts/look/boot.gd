@@ -20,6 +20,8 @@ func _ready() -> void:
 	tree.current_scene = main
 	if main.state == main.LOADING or not main.is_started:
 		await main.started
+	if not Words.asked and main.opening:
+		await Words.ask(screen)
 	get_viewport().disable_3d = false
 	screen.show_part(1.0)
 	for i in 2:

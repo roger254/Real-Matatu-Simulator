@@ -32,7 +32,7 @@ static func leave(c: Career) -> void:
 		return
 	var wait := due(c, int(Time.get_unix_time_from_system()), int(Time.get_time_zone_from_system().bias) * 60)
 	if wait > 0:
-		PhoneLink.notice_in(wait, "Your earnings are full", "Collect them to put your crews back to work.")
+		PhoneLink.notice_in(wait, TranslationServer.translate("Your earnings are full"), TranslationServer.translate("Collect them to put your crews back to work."))
 
 
 static func back() -> void:
