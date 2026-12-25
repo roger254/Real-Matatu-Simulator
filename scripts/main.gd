@@ -20,6 +20,7 @@ var traffic: Traffic
 var trip: Trip
 var jams: Jams
 var weather: Weather
+var radio: TownRadio
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
@@ -131,6 +132,9 @@ func _ready() -> void:
 	area.closed.connect(_map_closed)
 	career.changed.connect(_dress)
 	weather.setup(self)
+	radio = TownRadio.new()
+	add_child(radio)
+	radio.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -201,6 +205,7 @@ func _new_trip(conducting := false) -> void:
 	_light(is_evening())
 	hud.show_roam(roam != null)
 	weather.begin()
+	radio.begin()
 	_camera(1.0)
 
 
@@ -519,6 +524,7 @@ func _physics_process(dt: float) -> void:
 				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
 			mini.show_drive(route, player, traffic, jams, trip)
 			_junction()
+			radio.step(dt)
 	_camera(dt)
 	if state != MENU:
 		traffic.clear_view(dt, cam.position, player)

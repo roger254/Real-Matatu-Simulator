@@ -35,6 +35,8 @@ const UPGRADES := {
 const PAINTS := {
 	"original": ["Original", Color.WHITE], "blue": ["Blue", Color("1b4fa8")], "green": ["Green", Color("0f7040")],
 	"cream": ["Cream", Color("e6e0cf")], "purple": ["Purple", Color("5a2a92")], "night": ["Night", Color("24272e")],
+	# Earned in the story, never for sale: the third value is the chapter.
+	"golden": ["Golden hour", Color("c98a2c"), "photo"], "chalk": ["Chalkboard", Color("33514a"), "teacher"], "dusk": ["Last light", Color("8c3a58"), "oldroute"],
 }
 const PAINT_COST := 800
 
@@ -453,9 +455,13 @@ func upgrade(uid: int, what: String) -> bool:
 	return true
 
 
+func paint_cost(colour: String) -> int:
+	return 0 if PAINTS[colour].size() > 2 else PAINT_COST
+
+
 func paint(uid: int, colour: String) -> bool:
 	var car := car_by(uid)
-	if car.is_empty() or car.paint == colour or not PAINTS.has(colour) or not _spend(PAINT_COST):
+	if car.is_empty() or car.paint == colour or not PAINTS.has(colour) or not story.chapters.has_paint(colour) or not _spend(paint_cost(colour)):
 		return false
 	car.paint = colour
 	_done()

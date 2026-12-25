@@ -370,7 +370,9 @@ func _workshop(car: Dictionary, v: VBoxContainer) -> void:
 	text(v, "Paint, %s" % ksh(Career.PAINT_COST), 23, Color.WHITE)
 	var r := _row(v)
 	for p: String in Career.PAINTS:
-		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < Career.PAINT_COST
+		if not c.story.chapters.has_paint(p):
+			continue
+		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < c.paint_cost(p)
 	text(v, "Name on the back", 23, Color.WHITE)
 	var edit := LineEdit.new()
 	edit.text = car.name
