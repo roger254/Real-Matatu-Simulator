@@ -9,6 +9,9 @@ static var test_now := 0      # tests set this to stand still in time
 var jobs := CrewJobs.new()
 var family := Family.new()
 var chama := Chama.new()
+var weekly := Weekly.new()
+var comeback := Comeback.new()
+var titles := Titles.new()
 var told: Array[String] = []  # what the latest trip or shift did, for the result screen
 
 
@@ -28,20 +31,59 @@ func after_trip(c: Career, r: Dictionary) -> Array:
 	var here := c.route_now()
 	var w := {"kind": "trip", "route": here, "evening": not c.way_back(here), "carried": int(r.get("carried", 0)), "comfort": float(r.comfort),
 		"clean": r.get("offences", []).is_empty(), "stages_on_time": int(r.get("stages_on_time", 0)), "stages": int(r.get("stages", 0)),
-		"tips": int(r.get("tips", 0)), "knocks": int(r.get("knocks", 0)), "right": 0, "accuracy": 0.0}
+		"tips": int(r.get("tips", 0)), "knocks": int(r.get("knocks", 0)), "right": 0, "accuracy": 0.0,
+		"time": float(r.get("time", 999.0)), "fined": r.get("offences", []).size(), "seats": Trip.SEATS if c.active_car().is_empty() else int(c.info(c.active_car()).seats)}
+	var bill: Array = []
+	var event := today()
+	if event != "" and w.carried > 0:
+		var day: Array = KenyaCalendar.DAYS[event]
+		bill.append(["%s, %d%% on fares" % [day[0], day[2]], int(r.fares * day[2] / 100.0)])
+	var extra := comeback.after_work(w)
+	if extra > 0:
+		bill.append(["Otis's welcome back job", extra])
+	var prize := weekly.after_work(w, told) if dated() else 0
+	if prize > 0:
+		bill.append(["Weekly challenge stars", prize])
 	_work(c, w)
-	return []
+	return bill
 
 
 func after_shift(c: Career, accuracy: float, right: int) -> void:
 	told.clear()
-	_work(c, {"kind": "shift", "route": Route.FIRST, "evening": false, "carried": 0, "comfort": 0.0, "clean": true, "stages_on_time": 0, "stages": 0,
-		"tips": 0, "knocks": 0, "right": right, "accuracy": accuracy})
+	var w := {"kind": "shift", "route": Route.FIRST, "evening": false, "carried": 0, "comfort": 0.0, "clean": true, "stages_on_time": 0, "stages": 0,
+		"tips": 0, "knocks": 0, "right": right, "accuracy": accuracy}
+	var extra := comeback.after_work(w)
+	if extra > 0:
+		c.money += extra
+		told.append("Otis's welcome back job: + KSh %d" % extra)
+	_work(c, w)
 
 
 func _work(c: Career, w: Dictionary) -> void:
 	jobs.after_work(c, w, told)
 	chama.after_work(c, told)
+	titles.after_work(w)
+	told.append_array(titles.check(c))
+
+
+## False in tests that did not pick a date, so that they pass on every day of the year.
+static func dated() -> bool:
+	return Career.test_path == "" or test_now > 0
+
+
+static func today() -> String:
+	return KenyaCalendar.today(now()) if dated() else ""
+
+
+## Called when the game opens, after the crews have been paid for the time away.
+func arrive(c: Career, earned: int) -> void:
+	comeback.arrive(c, earned)
+
+
+## More people wait on special days.
+func fill(trip: Trip) -> void:
+	if today() != "":
+		trip.more_waiting += int(KenyaCalendar.DAYS[today()][3])
 
 
 ## How much one trip or shift adds to a goal. Jobs and story chapters share these.
@@ -80,13 +122,16 @@ func unread(c: Career) -> int:
 
 
 func save() -> Dictionary:
-	return {"crew_jobs": jobs.save(), "family": family.save(), "chama": chama.save()}
+	return {"crew_jobs": jobs.save(), "family": family.save(), "chama": chama.save(), "weekly": weekly.save(), "comeback": comeback.save(), "titles": titles.save()}
 
 
 func restore(data: Dictionary) -> void:
 	jobs.restore(data.get("crew_jobs"))
 	family.restore(data.get("family"))
 	chama.restore(data.get("chama"))
+	weekly.restore(data.get("weekly"))
+	comeback.restore(data.get("comeback"))
+	titles.restore(data.get("titles"))
 
 
 ## A whole number from a save file, which may be damaged.

@@ -28,6 +28,7 @@ func app(id: String) -> void:
 
 func _initialize() -> void:
 	dir = OS.get_cmdline_user_args()[0]
+	Story.test_now = 1798185600      # Christmas Day 2026, 11:00 in Nairobi
 	Career.test_path = "user://story_shots.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
@@ -53,4 +54,27 @@ func _initialize() -> void:
 	await app("jobs")
 	await app("home")
 	await app("chama")
+	c.story.weekly.turn_page()
+	c.story.weekly.best = 41
+	c.story.weekly.tries = 1
+	await app("week")
+	c.trips = 55
+	c.story.titles.best_run = 7
+	await app("titles")
+	c.story.comeback.job = 1200
+	c.story.comeback.away = 6
+	main.career_ui.open("work")
+	await snap("work")
+	for day: Array in [["lights", 0], ["flags", 1811851200 - 1798185600]]:
+		Story.test_now = 1798185600 + int(day[1])
+		main.career_ui.work_pressed.emit("drive")
+		await play(20)
+		main.player.s = Route.STAGE_S[1] - 38.0
+		main.player.d = Route.LANE_OUTER
+		main.player.position = main.route.point(main.player.s, main.player.d)
+		main.player.yaw = main.route.yaw_at(main.player.s)
+		main._cam_yaw = main.player.yaw
+		await play(2)
+		await snap("street_" + day[0])
+		main._menu()
 	quit()

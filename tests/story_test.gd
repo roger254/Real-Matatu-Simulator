@@ -31,9 +31,14 @@ func again() -> Career:
 
 
 func _initialize() -> void:
+	Story.test_now = at(2027, 2, 10)
 	_jobs()
 	_family()
 	_chama()
+	_week()
+	_calendar()
+	_back()
+	_titles()
 	_damage()
 	await _screens()
 	print("%d failed" % bad)
@@ -128,10 +133,103 @@ func _chama() -> void:
 	ok(again().story.chama.save() == g.save(), "the group comes back after saving")
 
 
+
+## Noon in Nairobi.
+func at(y: int, m: int, d: int) -> int:
+	return int(Time.get_unix_time_from_datetime_dict({"year": y, "month": m, "day": d, "hour": 9, "minute": 0, "second": 0}))
+
+
+func _week() -> void:
+	var mon := at(2027, 2, 8)
+	ok(Weekly.number(mon) == Weekly.number(at(2027, 2, 14)) and Weekly.number(mon) == Weekly.number(at(2027, 2, 7)) + 1, "a week runs from Monday to Sunday")
+	ok(Weekly.days_left(mon) == 7 and Weekly.days_left(at(2027, 2, 14)) == 1, "and says how many days are left")
+	var seen := {}
+	for n in range(Weekly.number(mon), Weekly.number(mon) + 15):
+		seen["%d %d" % [n % 5, Weekly.direction(n)]] = true
+	ok(seen.size() == 15, "fifteen weeks without a repeat")
+	var c := fresh()
+	c.licensed = true
+	var w := c.story.weekly
+	while Weekly.number(Story.test_now) % 5 != 0 or Weekly.direction(Weekly.number(Story.test_now)) != 0:
+		Story.test_now += 7 * Weekly.DAY
+	c.finish_trip(trip({"comfort": 94.0}))
+	ok(w.best == 94 and w.stars == 2, "a gentle trip wins two stars")
+	var bill: Array = c.finish_trip(trip({"comfort": 100.0})).bill
+	ok(w.stars == 3 and bill.any(func(b: Array) -> bool: return b[0] == "Weekly challenge stars" and b[1] == 1200), "a better one wins and pays the third")
+	bill = c.finish_trip(trip({"comfort": 100.0})).bill
+	ok(not bill.any(func(b: Array) -> bool: return b[0] == "Weekly challenge stars"), "stars pay once")
+	ok(w.share_text().contains("100% comfort ★★★"), "the result can be shared")
+	ok(again().story.weekly.save() == w.save(), "it comes back after saving")
+	Story.test_now += 7 * Weekly.DAY
+	w.turn_page()
+	ok(w.best == 0 and w.stars == 0 and w.total == 3, "a new week starts fresh and won stars stay")
+	Story.test_now = at(2027, 2, 10)
+
+
+func _calendar() -> void:
+	var want := {[2026, 12, 25]: "christmas", [2026, 12, 18]: "home", [2027, 1, 1]: "new_year", [2027, 1, 4]: "school", [2027, 3, 9]: "idd", [2027, 3, 26]: "easter", [2027, 3, 29]: "easter",
+		[2027, 3, 30]: "payday", [2027, 5, 1]: "labour", [2027, 5, 3]: "school", [2027, 6, 1]: "madaraka", [2027, 8, 30]: "school", [2027, 10, 10]: "mazingira", [2027, 10, 20]: "mashujaa", [2027, 12, 12]: "jamhuri", [2027, 2, 10]: "", [2028, 4, 14]: "easter"}
+	for d: Array in want:
+		ok(KenyaCalendar.on(d[0], d[1], d[2]) == want[d], "%d-%02d-%02d is %s" % [d[0], d[1], d[2], want[d] if want[d] != "" else "an ordinary day"])
+	ok(KenyaCalendar.today(int(Time.get_unix_time_from_datetime_string("2027-05-31T21:30:00"))) == "madaraka", "the day begins at midnight in Nairobi")
+	Story.test_now = at(2027, 6, 1)
+	var c := fresh()
+	c.licensed = true
+	var bill: Array = c.finish_trip(trip()).bill
+	ok(bill.any(func(b: Array) -> bool: return b[0].begins_with("Madaraka Day") and b[1] == 255), "a holiday pays on the bill")
+	Story.test_now = at(2027, 2, 10)
+	ok(not c.finish_trip(trip()).bill.any(func(b: Array) -> bool: return b[0].begins_with("Madaraka Day")), "and an ordinary day does not")
+
+
+func _back() -> void:
+	var c := fresh()
+	c.licensed = true
+	c.finish_trip(trip())
+	Story.test_now += 2 * Weekly.DAY
+	var d := again()
+	d.story.arrive(d, 0)
+	ok(d.story.comeback.job == 0, "two days away is nothing special")
+	d.store()
+	Story.test_now += 9 * Weekly.DAY
+	d = again()
+	d.waiting_money = -500
+	d.story.arrive(d, -300)
+	ok(d.story.comeback.away == 9 and d.story.comeback.job > 0 and d.waiting_money == -200, "after nine days Otis has a job, and covers what the crews lost")
+	ok(again().story.comeback.job > 0, "the job waits if you close the game")
+	d.finish_trip(trip({"carried": 0}))
+	ok(d.story.comeback.job > 0, "an empty drive does not use it up")
+	ok(d.finish_trip(trip()).bill.any(func(b: Array) -> bool: return b[0] == "Otis's welcome back job"), "the next trip pays it")
+	ok(d.story.comeback.job == 0, "once")
+	var n := Career.new()
+	n.story.arrive(n, 0)
+	ok(n.story.comeback.job == 0, "a new player is not welcomed back")
+	Story.test_now = at(2027, 2, 10)
+
+
+func _titles() -> void:
+	var c := fresh()
+	c.licensed = true
+	var t := c.story.titles
+	for i in 9:
+		c.finish_trip(trip())
+	ok(t.earned.is_empty(), "nine clean trips earn nothing yet")
+	c.finish_trip(trip())
+	ok("clean" in t.earned and t.shown() == "Clean Sheet" and c.story.told.has("New title: Clean Sheet"), "the tenth earns a title, worn at once")
+	c.trips = 60
+	t.check(c)
+	t.wear(c, "road", 1)
+	ok(t.shown() == "Queen of Thika Road", "a title can have more than one form")
+	t.wear(c, "fleet")
+	ok(t.worn == "road", "only earned ones can be worn")
+	ok(again().story.titles.save() == t.save(), "titles come back after saving")
+	for id: String in Titles.ALL:
+		ok(Titles.need(id) > 0 and t.progress(c, id) >= 0, "%s can be earned" % Titles.forms(id)[0])
+
+
 func _damage() -> void:
 	for junk: String in ["7", "[]", "null", '{"slots":[{"id":"eggs","done":-9},{"id":"eggs"},{"id":3},4],"swaps":"x"}', '{"step":99,"saved":-4,"read":"a"}', '{"on":true,"stake":7,"order":[0,0,1,2],"turn":44,"trust":-1}']:
 		var f := FileAccess.open(Career.test_path, FileAccess.WRITE)
-		f.store_string('{"version":2,"trips":20,"shifts":6,"crew_jobs":%s,"family":%s,"chama":%s}' % [junk, junk, junk])
+		f.store_string('{"version":2,"trips":20,"shifts":6,"crew_jobs":%s,"family":%s,"chama":%s,"weekly":%s,"comeback":%s,"titles":%s}' % [junk, junk, junk, junk, junk, junk])
 		f.close()
 		var c := again()
 		c.licensed = true
@@ -161,3 +259,11 @@ func _screens() -> void:
 	ui.open("phone")
 	await process_frame
 	ok(ui._list.get_child_count() > 1, "and a running chama")
+	Story.test_now = at(2027, 6, 1)
+	c.story.comeback.job = 700
+	ui.open("work")
+	await process_frame
+	main.career_ui.work_pressed.emit("drive")
+	await process_frame
+	ok(main.world.get_children().any(func(n: Node) -> bool: return n is Decorations), "flags are up on Madaraka Day")
+	ok(main.trip.more_waiting == 2 + main.career.standing.tier()[3], "and more people wait")

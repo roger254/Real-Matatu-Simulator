@@ -1,7 +1,7 @@
 class_name PhoneUi
 ## The player's phone, on its own page of the career screen: a row of apps, and the open one below.
 
-const APPS := [["jobs", "Crew chat"], ["home", "Mum"], ["chama", "Chama"]]
+const APPS := [["jobs", "Crew chat"], ["home", "Mum"], ["chama", "Chama"], ["week", "This week"], ["titles", "Titles"]]
 
 static var app := "jobs"
 
@@ -10,7 +10,7 @@ static var app := "jobs"
 static func tab(c: Career) -> Array:
 	if Story.work_done(c) == 0:
 		return []
-	var n := c.story.unread(c)
+	var n := mini(c.story.unread(c), 9)
 	return ["phone", "Phone (%d)" % n if n > 0 else "Phone"]
 
 
@@ -30,7 +30,22 @@ static func page(ui: CareerUi) -> void:
 	match app:
 		"home": _home(ui)
 		"chama": _chama(ui)
+		"week": _week(ui)
+		"titles": _titles(ui)
 		_: _jobs(ui)
+
+
+## What is special today, at the top of the Work page.
+static func today(ui: CareerUi) -> void:
+	var back := ui.career.story.comeback
+	if back.job > 0:
+		var v := bubble(ui, "Otis", back.message(ui.career))
+		CareerUi.text(v, back.offer(), 21, CareerUi.SOFT, true)
+		CareerUi.text(v, "+ %s" % CareerUi.ksh(back.job), 23, CareerUi.GOOD)
+	var event := Story.today()
+	if event != "" and ui.career.licensed:
+		var d: Array = KenyaCalendar.DAYS[event]
+		ui._card(d[0], d[1], "Fares +%d%%" % d[2], CareerUi.GOOD)
 
 
 static func _count(c: Career, id: String) -> int:
@@ -165,3 +180,51 @@ static func _chama(ui: CareerUi) -> void:
 		CareerUi.text(v, ends + (" You owe %s from before." % CareerUi.ksh(g.owed) if g.owed > 0 else ""), 21, CareerUi.SOFT, true)
 		CareerUi.button(ui._row(v), "Pay %s" % CareerUi.ksh(g.bill()), func() -> void: g.pay(c), true).disabled = c.money < g.bill()
 	CareerUi.text(v, trust, 20, CareerUi.SOFT)
+
+
+static func _week(ui: CareerUi) -> void:
+	var c := ui.career
+	var w := c.story.weekly
+	w.turn_page()
+	var ch := Weekly.challenge(w.week)
+	var left := Weekly.days_left(Story.now())
+	var v := ui._card(ch[0], Weekly.about(w.week), "%d day%s left" % [left, "" if left == 1 else "s"], CareerUi.SOFT)
+	for i in 3:
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		var won := i < w.stars
+		CareerUi.text(row, "%s  %d%s" % ["★".repeat(i + 1) + "☆".repeat(2 - i), ch[3 + i], ch[2]], 24, Hud.YELLOW if won else Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		CareerUi.text(row, "Won" if won else CareerUi.ksh(Weekly.PAY[i]), 22, CareerUi.GOOD if won else CareerUi.SOFT)
+	CareerUi.text(v, "Your best: %d%s" % [w.best, ch[2]] if w.tries > 0 else "You have not tried it yet." if c.licensed else "You need a licence to take part.", 23, Color.WHITE)
+	if w.best > 0:
+		var share := CareerUi.button(ui._row(v), "Copy my result for a friend", func() -> void: pass, false, 21)
+		share.pressed.connect(func() -> void:
+			DisplayServer.clipboard_set(w.share_text())
+			share.text = "Copied. Paste it in any chat")
+	CareerUi.text(ui._list, "Any trip on Thika Road with 14 seats or fewer counts, and only your best one matters. Every phone has the same challenge this week. Stars won so far: %d." % w.total, 20, CareerUi.SOFT, true)
+
+
+static func _titles(ui: CareerUi) -> void:
+	var c := ui.career
+	var t := c.story.titles
+	if not t.check(c).is_empty():
+		c.store()
+	CareerUi.text(ui._list, "Earned %d of %d. The one you wear shows by your level." % [t.earned.size(), Titles.ALL.size()], 20, CareerUi.SOFT, true)
+	var ids: Array = Titles.ALL.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool:
+		if (a in t.earned) != (b in t.earned):
+			return a in t.earned
+		return t.progress(c, a) / float(Titles.need(a)) > t.progress(c, b) / float(Titles.need(b)))
+	for id: String in ids:
+		var have: bool = id in t.earned
+		var names := Titles.forms(id)
+		var v := ui._card(t.label(id) if t.worn == id else names[0], Titles.ALL[id][1], ("Wearing it" if t.worn == id else "Earned") if have else "%d of %d" % [t.progress(c, id), Titles.need(id)], CareerUi.GOOD if have else CareerUi.SOFT)
+		if not have:
+			bar(v, t.progress(c, id) / float(Titles.need(id)))
+			continue
+		var row := ui._row(v)
+		for i in names.size():
+			if t.worn != id or t.form % names.size() != i:
+				CareerUi.button(row, "Wear it" if names.size() == 1 else names[i].get_slice(" ", 0), func() -> void: t.wear(c, id, i), false, 20)
+		if t.worn == id:
+			CareerUi.button(row, "Take it off", func() -> void: t.wear(c, ""), false, 20)
