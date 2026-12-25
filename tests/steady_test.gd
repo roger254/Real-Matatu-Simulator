@@ -191,9 +191,8 @@ func _fingers(scenes: int, start: int) -> void:
 		await frames(3)
 		if OS.get_cmdline_user_args().size() > 0:
 			print("     %d %s" % [n, s.name])
-		main.tester._open.disabled = true       # it would start another game
 		for i in 30:
-			for b: Button in main.menu._box.find_children("*", "Button", true, false):
+			for b: Button in main.menu._box.find_children("*", "Button", true, false) + main.help_ui._list.find_children("*", "Button", true, false):
 				if b.name in ["Close the game", "Tester menu"]:
 					b.disabled = true      # these would end the test
 			var what := rng.randf()

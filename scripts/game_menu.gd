@@ -173,8 +173,6 @@ func _draw_page() -> void:
 	if main.shop.on():
 		_low(low, "Shop", "shop", "Shop", main.shop.open)
 	_low(low, "Settings and help", "gear", "Settings", main.help_ui.open)
-	if main.tester:
-		_low(low, "Tester menu", "plus", "Tester", main.tester.open)
 	if not OS.has_feature("web"):
 		_low(low, "Close the game", "power", "Close the game", func() -> void: _leave_for(func() -> void:
 			main.quality.driving(false)

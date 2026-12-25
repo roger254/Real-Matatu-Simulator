@@ -2,7 +2,8 @@ class_name ShopUi
 extends CanvasLayer
 ## The shop page, the question about age, and the ads a player may choose.
 ## The other end is Google's, in addons/matatu_shop. Without it, as in a public build made without Gradle, there is no shop and no
-## ad anywhere in the game. Testers get a pretend one from scripts/tester, where no money moves.
+## ad anywhere in the game. A tester version has a pretend one from scripts/tester, where no money moves, but only once the
+## testers' code has been typed.
 
 const LINK := "MatatuShop"
 const PRETEND := "res://scripts/tester/pretend_store.gd"
@@ -27,10 +28,6 @@ func setup(m: Node) -> void:
 	layer = 5
 	if Engine.has_singleton(LINK):
 		store = Engine.get_singleton(LINK)
-	elif ResourceLoader.exists(PRETEND) and (Career.test_path == "" or try_out) and not "--autodrive" in OS.get_cmdline_user_args():
-		store = load(PRETEND).new()
-		add_child(store)
-		Shop.pretend = true
 	Shop.load_all()
 	Ads.load_all()
 	_root = Control.new()
@@ -52,8 +49,24 @@ func setup(m: Node) -> void:
 	_list.add_theme_constant_override("separation", 10)
 	pc.add_child(_list)
 	_root.visible = false
-	if store == null:
+	if store != null:
+		_connect()
+	elif try_out:
+		try_pretend()
+
+
+## The tester menu calls this once it is unlocked. Google's own shop always goes first.
+func try_pretend() -> void:
+	if store != null or not ResourceLoader.exists(PRETEND) or Career.test_path != "" and not try_out:
 		return
+	store = load(PRETEND).new()
+	add_child(store)
+	Shop.pretend = true
+	Shop.load_all()
+	_connect()
+
+
+func _connect() -> void:
 	store.connect("goods_in", _goods_in)
 	store.connect("owned_in", _owned_in)
 	store.connect("shop_said", _shop_said)
