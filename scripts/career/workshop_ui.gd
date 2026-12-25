@@ -250,12 +250,22 @@ func _draw_page() -> void:
 	if group == "graphics" and OwnFiles.can_pick():
 		_picture(car)
 	var sum := career.workshop.total(car, trial)
+	var wants := ""
+	for slot: String in trial:
+		if career.workshop.locked(slot, trial[slot]) != "":
+			wants = career.workshop.locked(slot, trial[slot])
 	if trial.is_empty():
 		CareerUi.button(_foot, "Done", close, true, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	else:
-		var b := CareerUi.button(_foot, "Fit it all, %s" % (CareerUi.ksh(sum) if sum > 0 else "free"), func() -> void: buy(), true, 24)
+		var b := CareerUi.button(_foot, "Fit it all, %s" % (CareerUi.ksh(sum) if sum > 0 else "free"), func() -> void:
+			if wants == "":
+				buy()
+			else:
+				main.shop.open("You are trying something from: %s." % Shop.GOODS[wants][0]), true, 24)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if career.money < sum:
+		if wants != "":
+			b.text = "See it in the shop"
+		elif career.money < sum:
 			b.disabled = true
 			b.text = "%s, you need %s more" % [CareerUi.ksh(sum), CareerUi.ksh(sum - career.money)]
 		CareerUi.button(_foot, "Undo", func() -> void:
@@ -317,11 +327,14 @@ func _options(car: Dictionary, slot: String) -> void:
 	var on: String = shown(car)[slot]
 	var r := _head(Workshop.SLOTS[slot][1], Workshop.describe(slot, on))
 	for id: String in Workshop.SLOTS[slot][3]:
-		if not Workshop.fits(slot, id, car.id) or not career.workshop.may_use(car.uid, slot, id):
+		var good := career.workshop.locked(slot, id)
+		if not Workshop.fits(slot, id, car.id) or (good == "" and not career.workshop.may_use(car.uid, slot, id)) or (good != "" and not main.shop.on()):
 			continue
 		var words: String = Workshop.option(slot, id)[0]
 		var cost := career.workshop.cost(car, slot, id)
-		if cost > 0:
+		if good != "":
+			words += "\nIn the shop"
+		elif cost > 0:
 			words += "\n" + CareerUi.ksh(cost)
 		elif career.workshop.fit(car)[slot] == id:
 			words += "\nFitted"

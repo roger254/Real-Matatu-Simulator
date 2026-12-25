@@ -36,6 +36,7 @@ var _goal: Label
 var _picking := false         # choosing a side job before the trip
 var dreaming := false         # choosing what to save for
 var dreams := DreamUi.new()
+var shop: ShopUi
 var _bar: ProgressBar
 var _tabs: HBoxContainer
 var _scroll: ScrollContainer
@@ -404,6 +405,8 @@ func _garage() -> void:
 			_draw_page())
 		if car.wear >= 1.0:
 			button(r, "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+		if car.wear >= 50.0 and shop != null and shop.reward_ready():
+			button(r, "Watch an ad, free repair", func() -> void: shop.watch(func() -> void: c.mend(car.uid)))
 		if car.loan > 0:
 			button(r, "Clear loan", func() -> void: c.clear_loan(car.uid)).disabled = c.money < car.loan
 		var key := "sell%d" % car.uid

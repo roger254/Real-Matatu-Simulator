@@ -35,7 +35,7 @@ func makes_way(uid: int) -> bool:
 static func style(fit: Dictionary) -> float:
 	var n := 0
 	for slot: String in LOOKS:
-		if fit.has(slot) and fit[slot] != Workshop.first(slot):
+		if fit.has(slot) and fit[slot] != Workshop.first(slot) and not Workshop.PACKS.has("%s:%s" % [slot, fit[slot]]):
 			n += 1
 	return 1.0 + minf(n / 10.0, 1.0)
 

@@ -51,6 +51,8 @@ var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
 var music_ui: MusicUi
+var shop: ShopUi
+var _day_over := false       # the trip just driven ended a working day
 var tester: CanvasLayer       # the tester menu, null in the public version
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
@@ -176,6 +178,10 @@ func _ready() -> void:
 	music_ui = MusicUi.new()
 	add_child(music_ui)
 	music_ui.setup(self)
+	shop = ShopUi.new()
+	add_child(shop)
+	shop.setup(self)
+	career_ui.shop = shop
 	hud.helped()
 	career.changed.connect(_dress)
 	career.empire.cities.moved.connect(_new_city)
@@ -556,6 +562,9 @@ func _panel_pressed(home := false) -> void:
 		var again := _again and not home
 		_new_trip()
 		_menu()
+		if _day_over and not (again and _shift_next):
+			shop.day_break(career.standing.days)
+		_day_over = false
 		if again and _shift_next:
 			_on_work("conduct")
 		elif again:
@@ -665,7 +674,9 @@ func _notification(what: int) -> void:
 
 ## The back button of the phone closes whatever is open, and leaves the game only from the menu.
 func _back() -> void:
-	if help_ui.is_open():
+	if shop.is_open():
+		shop.close()
+	elif help_ui.is_open():
 		help_ui.close()
 	elif area.is_open():
 		area.close()
@@ -700,7 +711,9 @@ func _on_finished(r: Dictionary) -> void:
 		return
 	places.finish(r)
 	TripSave.drop(career)
+	var days := career.standing.days
 	var done := career.finish_trip(r)
+	_day_over = career.standing.days > days
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
 		if b[1] != 0 or b[0] == "Fares collected":
@@ -724,6 +737,7 @@ func _on_finished(r: Dictionary) -> void:
 	elif r.target > 0 and r.fares < r.target:
 		lines.append("The target was not met. Fill more seats and drive gently for tips.")
 	_result("Umefika! You made it", lines)
+	shop.offer(done.net, r.fines)
 
 
 ## Another city means other roads, another map and an empty garage, so the whole game is set up afresh.
@@ -854,6 +868,7 @@ func _end_shift() -> void:
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	conductor.stop()
 	_result("Shift done", lines)
+	shop.offer(pay)
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

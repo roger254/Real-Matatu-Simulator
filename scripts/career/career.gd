@@ -132,6 +132,7 @@ func _init(save_path := PATH) -> void:
 	rng.randomize()
 	workshop.earned = story.chapters.has_paint
 	workshop.art = nganya.art
+	workshop.bought = has_good
 
 
 # ---- Moving up
@@ -430,7 +431,7 @@ func places() -> int:
 	var n: int = 1 + HOMES[home][2]
 	for g: String in garages:
 		n += GARAGES[g][2]
-	return n
+	return n + (Shop.EXTRA_PLACES if Shop.has(Shop.PASS) else 0)
 
 
 func has_space() -> bool:
@@ -694,6 +695,24 @@ func fuel_cost(car: Dictionary, set_up := {}) -> int:
 func repair_cost(car: Dictionary) -> int:
 	var per := REPAIR_PER_POINT * (0.8 if "car_wash" in property else 1.0)
 	return int(ceilf(car.wear) * per)
+
+
+## Something from the shop: bought there, or earned by driving.
+func has_good(id: String) -> bool:
+	return Shop.has(id) or (id == Shop.LEGEND and trips >= Shop.LEGEND_TRIPS)
+
+
+## What an ad gives: money, or a car put right.
+func gift(sum: int) -> void:
+	money += maxi(0, sum)
+	_done()
+
+
+func mend(uid: int) -> void:
+	var car := car_by(uid)
+	if not car.is_empty():
+		car.wear = 0.0
+		_done()
 
 
 ## Mends as much as the player can pay for.
