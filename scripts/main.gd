@@ -491,6 +491,7 @@ func _wake_up() -> void:
 
 func _helped() -> void:
 	hud.helped()
+	conductor.helped()
 	world.signs.recolour()
 	if career_ui.visible:
 		career_ui._draw_page()
@@ -719,7 +720,8 @@ func _conduct(dt: float) -> void:
 	_rules_of_the_road()
 	traffic.step(dt, player)
 	_music(0)
-	trip.step(dt, player)
+	if not conductor.holding():
+		trip.step(dt, player)
 	if state == CONDUCTING:
 		sfx.engine(true, absf(player.speed), player.in_gas)
 		conductor.step(dt)

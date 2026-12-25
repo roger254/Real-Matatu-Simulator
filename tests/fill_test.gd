@@ -105,7 +105,7 @@ func _requests() -> void:
 	ok(t.aboard.size() == n - 1 and q.now.is_empty() and t.tips >= had + 50, "Shukisha hapo: stopping lets one off for a tip")
 	q.ask("quiet")
 	var was := q.ignored
-	for i in 800:
+	for i in 1250:
 		q.step(1.0 / 60.0, main.player)
 	ok(q.ignored == was + 1 and q.now.is_empty(), "no answer is an answer too")
 	ok(q.result().helped >= 5, "the trip knows how many were helped")
