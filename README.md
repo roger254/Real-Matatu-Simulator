@@ -5,7 +5,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 
 - `scripts/route.gd` road shape, stages, bumps, speed check
 - `scripts/world_builder.gd`, `vehicles.gd` scenery, vehicles, people; `mats.gd` all materials; `kit.gd` builds textured geometry
-- `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, their moves from `moves.py`, saved with `tools/moves.gd`
+- `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, then `bolder.py` gives them brighter outfits, hats, bags and livelier moves; the moves are saved with `tools/moves.gd`
 - `scripts/player.gd` driving feel; `traffic.gd` other vehicles; `road_feel.gd` how those take bumps and potholes
 - `scripts/herds.gd` animals beside the park and in dry country; their models come from `art_source/animals.py`. The loud matatus come from `art_source/nganya.py`
 - `scripts/walkers.gd` people who walk along and across the road. `Vehicles.act(person, "walk")` sets what anyone does; `shaders/people.gdshader` moves them
