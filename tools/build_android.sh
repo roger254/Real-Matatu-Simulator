@@ -1,6 +1,7 @@
 #!/bin/bash
 # Builds build/real-matatu-simulator-<version>.apk, and the .aab for Google Play when the upload key is given.
 # Usage: GODOT=... BUNDLETOOL=... [UPLOAD_KEY=key.keystore UPLOAD_PASS_FILE=password.txt] tools/build_android.sh
+# It has no add-ons: no saving of replay videos, no earnings reminder. tools/build_gradle.sh makes the files for testers and players.
 # Needs Godot 4.8 with its Android template, and an Android SDK with zipalign, apksigner and aapt2 on the PATH.
 # TESTER=1 keeps the tester menu in and puts "tester" in the name. Never send such a file to the public release.
 # Without the upload key the APK gets a throwaway key: fine for a try-out, but it cannot update an installed copy.
