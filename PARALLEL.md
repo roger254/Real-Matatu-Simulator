@@ -1,7 +1,20 @@
 # Working on this in parallel
 
-Start from the branch `realistic` in `/mnt/project-files/matatu-game/matatu-history.bundle`:
-`git clone -b realistic /mnt/project-files/matatu-game/matatu-history.bundle matatu && cd matatu && git checkout -b <your-branch>`
+Work moves in one direction: `feature/<name>` to `development` to `main` to a release.
+
+| Branch | Who it is for | How work gets in |
+| --- | --- | --- |
+| `feature/<name>` | One piece of work | Start it from the newest `development` |
+| `development` | Developers pull from here | Merge a feature when `tools/test.sh` passes |
+| `main` | Testers | Merge `development` when a version is ready to try |
+| tag `v0.7.0` on `main` | Players | A release. The tag must match the version in the game |
+
+Before merging a feature, merge `development` into it and run `tools/test.sh` again.
+Raise the version name and code (`project.godot`, `export_presets.cfg`) on `development` before each merge to `main`. Google Play never accepts a version code twice.
+An urgent fix starts from `main` as `feature/<name>`, and goes into both `main` and `development`.
+Never commit keys or passwords.
+
+GitHub cannot run the workflows until the account's billing is fixed. Until then whoever merges runs `tools/test.sh` before each merge, and `tools/build_android.sh` for each tester build and release.
 
 Who owns what:
 
@@ -11,9 +24,4 @@ Who owns what:
 
 Hidden cars: the model side supplies the look (`Vehicles`), the career side supplies stats, prices and saving. Agree on one id string per car.
 
-Handing over: commit on your branch, then write only your branch to a bundle in your own folder:
-`git bundle create /mnt/project-files/matatu-game/branches/<your-branch>.bundle realistic..<your-branch>`
-Then message the thread "Design matatu driving career game". Do not overwrite `matatu-history.bundle`; that thread merges and refreshes it.
-
-Before handing over, run `godot --headless --path . -s tests/touch_test.gd` and one full trip:
-`godot --headless --fixed-fps 60 --path . -- --autodrive --trips=1`
+Handing over: push your feature branch and tell whoever merges. Pictures and new models are easier to judge when you say which test or script shows them.

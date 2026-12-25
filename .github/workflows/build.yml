@@ -1,0 +1,76 @@
+name: Build
+# Started by hand: Actions > Build > Run workflow. On main it makes the tester build, on a tag such as v0.7.0 a release.
+# GitHub's account billing blocks runs for now. Once it works, start it by itself by adding under "on":
+#   push: {branches: [main], tags: ['v*']}
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+  android:
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the release tag
+        if: github.ref_type == 'tag'
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          [ "$GITHUB_REF_NAME" = "v$V" ] || { echo "The tag is $GITHUB_REF_NAME but the game says $V"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "Releases are cut from main only"; exit 1; }
+      - uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-android-${{ hashFiles('tools/ci_godot.sh') }}
+      - name: Get the tools
+        run: |
+          tools/ci_godot.sh ~/godot templates
+          T=~/.local/share/godot/export_templates/4.8.stable
+          mkdir -p "$T" ~/.config/godot; cp ~/godot/templates/* "$T/"
+          curl -fsSL --retry 3 -o ~/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $HOME/bundletool.jar" | sha256sum -c -
+          keytool -genkeypair -keystore ~/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 30 -dname CN=debug
+          cat > ~/.config/godot/editor_settings-4.8.tres <<S
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          S
+          ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1 >> "$GITHUB_PATH"
+      - name: Build
+        env:
+          KEY: ${{ secrets.UPLOAD_KEY_BASE64 }}
+          PASS: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ] && [ -n "$PASS" ]; then
+            printf %s "$KEY" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            printf %s "$PASS" > "$RUNNER_TEMP/upload.pass"
+            export UPLOAD_KEY=$RUNNER_TEMP/upload.keystore UPLOAD_PASS_FILE=$RUNNER_TEMP/upload.pass
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "A release needs the upload key in the repository's secrets"; exit 1
+          fi
+          GODOT=~/godot/godot BUNDLETOOL=~/bundletool.jar tools/build_android.sh
+          rm -f "$RUNNER_TEMP"/upload.*
+      - name: Publish the tester build
+        if: github.ref == 'refs/heads/main'
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+          gh release delete testers --cleanup-tag --yes 2>/dev/null || true
+          gh release create testers build/*.apk $(ls build/*.aab 2>/dev/null) --prerelease --target "$GITHUB_SHA" \
+            --title "Tester build $V" --notes "Latest build from main, commit $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
+      - name: Publish the release
+        if: github.ref_type == 'tag'
+        run: gh release create "$GITHUB_REF_NAME" build/*.apk build/*.aab --verify-tag --title "Real Matatu Simulator $GITHUB_REF_NAME" --generate-notes
