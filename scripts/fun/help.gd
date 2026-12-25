@@ -12,7 +12,8 @@ const NOW := 5.5              # and stops being gentle when this much is
 const BUMP_KMH := 28.0
 # What each colour turns into: greens become blue, reds become orange, and the two worst jams differ in brightness too.
 const SAFE := {"9df5b5": "8fd0ff", "8fe0ae": "8fd0ff", "62bd84": "4aa8f0", "4fdc83": "4ab4ff", "ffb3a8": "ffc27a", "ff9a8f": "ffb35c", "ff8a7e": "ffa54a",
-	"ff8f84": "ffa54a", "ff6a5e": "ff9a2e", "ef4b3f": "e8730a", "ff5a4d": "ff7a1a", "ffb03a": "ffe26a", "f08a32": "ffe26a", "e8483c": "d4490c"}
+	"ff8f84": "ffa54a", "ff6a5e": "ff9a2e", "ef4b3f": "e8730a", "ff5a4d": "ff7a1a", "ffb03a": "ffe26a", "f08a32": "ffe26a", "e8483c": "d4490c",
+	"1f7a45": "0b5fa5", "b3261d": "a34700"}
 const SAFE_LIGHTS := {"red": Color(1.0, 0.24, 0.0), "amber": Color(1.0, 0.85, 0.2), "green": Color(0.1, 0.62, 1.0)}
 
 static var steering := "normal"

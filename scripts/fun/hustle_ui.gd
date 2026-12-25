@@ -21,7 +21,7 @@ static func page(ui: CareerUi) -> void:
 
 
 static func footer(ui: CareerUi) -> void:
-	CareerUi.button(ui._foot, "Back", func() -> void: ui.open())
+	CareerUi.button(ui._foot, "Back", func() -> void: ui.open("lobby"))
 	CareerUi.button(ui._foot, "No extra job, just drive", func() -> void: go(ui, ""), false, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 

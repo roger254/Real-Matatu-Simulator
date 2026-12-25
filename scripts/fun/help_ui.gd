@@ -5,7 +5,6 @@ extends CanvasLayer
 signal changed
 
 var main: Node
-var _open: Button
 var _root: Control
 var _list: VBoxContainer
 var _tab := "driving"
@@ -15,13 +14,6 @@ var _refused := false        # the phone said no to notices
 func setup(m: Node) -> void:
 	main = m
 	layer = 4
-	_open = CareerUi.button(self, "Help options", func() -> void: open(), false, 24)
-	_open.anchor_left = 1.0
-	_open.anchor_right = 1.0
-	_open.offset_left = -204.0
-	_open.offset_right = -24.0
-	_open.offset_top = 94.0
-	_open.offset_bottom = 158.0
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
@@ -44,10 +36,6 @@ func setup(m: Node) -> void:
 	_root.visible = false
 
 
-func _process(_dt: float) -> void:
-	_open.visible = not is_open() and not main.area.is_open() and not main.menu.is_open() and main.career_ui.visible
-
-
 func is_open() -> bool:
 	return _root.visible
 
@@ -66,7 +54,7 @@ func _draw_page() -> void:
 	for n in _list.get_children():
 		_list.remove_child(n)
 		n.queue_free()
-	CareerUi.text(_list, "Help options", 34, Color.WHITE)
+	CareerUi.text(_list, "Settings", 40, Color.WHITE)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	_list.add_child(tabs)

@@ -31,7 +31,8 @@ var painted := Mats.plain("painted", 0.55)
 var plastic := Mats.plain("plastic", 0.4)
 
 
-func build(r: Route) -> void:
+## With "part" the work stops for breath now and then, and part is told how far it is, from 0 to 1.
+func build(r: Route, part := Callable()) -> void:
 	route = r
 	rng.seed = 254
 	_road = hash([r.id, r.reversed_trip, r.detour, r._pos, r._yaw, Route.LAYOUT, Route.BUMPS, Route.POTHOLES, Route.STAGE_S, Route.LIGHTS, Route.BACK, Route.LENGTH])
@@ -43,6 +44,8 @@ func build(r: Route) -> void:
 		street.dress(self, rng, s0)
 		for half in 2:
 			_ready_chunk(s0 + half * Route.TILE * 0.5, s0 + (half + 1) * Route.TILE * 0.5)
+			if part.is_valid():
+				await part.call((i + (half + 1) * 0.5) / Route.LAYOUT.size())
 	signs = RoadSigns.new()
 	add_child(signs)
 	signs.build(route)

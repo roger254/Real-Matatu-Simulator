@@ -31,7 +31,7 @@ func snap(id: String) -> void:
 
 func item(head: String) -> Button:
 	for b: Button in main.menu._box.find_children("*", "Button", true, false):
-		if b.text == head or b.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == head):
+		if b.name == head:
 			return b
 	return null
 
