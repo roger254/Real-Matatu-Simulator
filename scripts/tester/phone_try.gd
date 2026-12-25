@@ -44,7 +44,9 @@ func _notice() -> void:
 
 func _replay() -> void:
 	main.career.licensed = true
+	main.career.stage = "driver"
 	main.career.opened = true
+	main.opening = null           # nothing is remembered during the dream
 	main._new_trip()
 	main._on_start()
 	for i in 60 * 4:
