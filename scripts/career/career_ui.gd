@@ -319,6 +319,7 @@ func _work() -> void:
 		return
 	if c.suspended == 0:
 		var car := c.active_car()
+		EmpireUi.convoy(self)
 		StandingUi.day(self)
 		if car.is_empty():
 			_card("The owner's matatu", "Bring home the target of %s. What is left is yours, and so are the fines." % ksh(Trip.TARGET), "Good trips: %d" % c.trust)

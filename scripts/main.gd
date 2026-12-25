@@ -39,6 +39,7 @@ var _paused_from := MENU
 var _slow_time := 0.0
 var _detail := 2
 var take_turns := false       # the test driver takes every back road
+var _crews := 0              # vehicles following in a convoy, 0 on other drives
 var roam: Roam                # set while driving freely
 var _choice := -1
 var _turning := false
@@ -177,6 +178,10 @@ func _menu() -> void:
 func _new_trip(conducting := false) -> void:
 	var road := Route.FIRST if conducting else career.route_now()
 	route = Route.new(roam.back, roam.road, roam.side) if roam else Route.new(career.way_back(road), road)
+	var convoy := career.empire.convoy
+	convoy.on = false
+	if _crews > 0:
+		route = Route.new(false, convoy.road)
 	_turning = false
 	_build_world()
 	if trip:
@@ -200,7 +205,7 @@ func _new_trip(conducting := false) -> void:
 		trip.seats = int(info.seats)
 		trip.more_waiting = career.level(car, "sound")
 		trip.comfort_factor = career.comfort_factor(car)
-		trip.free_drive = roam != null or not career.is_psv(car)
+		trip.free_drive = roam != null or _crews > 0 or not career.is_psv(car)
 		if roam:
 			trip.last_stage = 99
 	if not conducting and not trip.free_drive:
@@ -233,8 +238,10 @@ func _new_trip(conducting := false) -> void:
 		rules.reroute(route, world.signs, roam.at)
 	_dress()
 	jams.route = route
-	jams.plan(conducting or career.trips < 2, route.reversed_trip)
+	jams.plan(conducting or _crews > 0 or career.trips < 2, route.reversed_trip)
 	_fill_road()
+	if _crews > 0:
+		convoy.begin(career, traffic, player, _crews, garage.shown)
 	_cam_yaw = player.yaw
 	_light(is_evening())
 	hud.show_roam(roam != null)
@@ -284,6 +291,8 @@ func _fill_road() -> void:
 
 ## Offers the back road between a stage and its turning, and takes it when asked.
 func _junction() -> void:
+	if _crews > 0:
+		return
 	if roam and _ways_on():
 		return
 	var from := trip.next_stage - 1
@@ -438,6 +447,7 @@ func _panel_pressed(home := false) -> void:
 func _on_work(kind: String) -> void:
 	career_ui.close()
 	roam = Roam.new() if kind == "roam" else null
+	_crews = int(kind.trim_prefix("convoy")) if kind.begins_with("convoy") else 0
 	# The garage may hold another car than the one standing at the stage.
 	_new_trip(kind == "conduct")
 	if kind == "conduct":
@@ -449,6 +459,8 @@ func _on_work(kind: String) -> void:
 	else:
 		state = MENU
 		_on_start()
+		if _crews > 0:
+			hud.say(Convoy.EVENTS[career.empire.convoy.kind()][3], true)
 
 
 func _on_start() -> void:
@@ -514,6 +526,9 @@ func _on_finished(r: Dictionary) -> void:
 	for x in trip.extras:
 		r.merge(x.result())
 	r["damage"] = weather.damage
+	if _crews > 0:
+		_convoy_over(r)
+		return
 	places.finish(r)
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
@@ -533,6 +548,15 @@ func _on_finished(r: Dictionary) -> void:
 	elif r.target > 0 and r.fares < r.target:
 		lines.append("The target was not met. Fill more seats and drive gently for tips.")
 	_result("Umefika! You made it", lines)
+
+
+## Leading the crews to a wedding or a final has its own pay, and leaves the working day as it was.
+func _convoy_over(r: Dictionary) -> void:
+	var done := career.empire.convoy.finish(career, r)
+	_crews = 0
+	_again = false
+	hud.panel(done.title, [["Time spent together", "%d%%" % done.share], ["Paid by the hosts", "KSh " + Career.cash(done.pay)], ["Fuel for everyone", "- KSh " + Career.cash(done.fuel)],
+		["Fines", "- KSh " + Career.cash(done.fines)], ["You keep" if done.net >= 0 else "You lose", "KSh " + Career.cash(absi(done.net)), true], ["Your savings", CareerUi.ksh(career.money)]], "Carry on")
 
 
 ## The bill, the nearest reward, and one more trip a tap away.
@@ -585,6 +609,11 @@ func _physics_process(dt: float) -> void:
 			mini.show_drive(route, player, traffic, jams, trip)
 			if places.playing and _auto == null:
 				places.step(dt)
+			if _crews > 0:
+				var shout := career.empire.convoy.step(dt, player, traffic)
+				if shout != "":
+					hud.say(shout, not shout.begins_with("The line"))
+				hud.refresh_convoy(career.empire.convoy.line(player), career.empire.convoy.together(player), Convoy.full_pay(_crews))
 			_junction()
 			town.step(dt)
 	_camera(dt)

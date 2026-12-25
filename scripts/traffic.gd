@@ -55,6 +55,23 @@ func add_spare(kind: String) -> Dictionary:
 	return c
 
 
+## One of the player's own crews in a convoy. Convoy sets its lane and pace; it is never moved to another place.
+func add_own(node: Node3D, length: float, width: float, s: float) -> Dictionary:
+	var c := {"node": node, "length": length, "width": width, "kind": "matatu", "dir": 1, "s": s, "d": Route.LANE_OUTER, "v": 0.0, "want": 0.0, "push": 0.0, "lane": Route.LANE_OUTER,
+		"box": _bounds(node), "fade": 1.0, "own": true}
+	# Nobody else stands where it starts.
+	for o in cars:
+		if o.dir == 1 and not o.has("own") and absf(o.s - s) < 18.0:
+			o.s = -9999.0 if o.has("spare") else o.s + 60.0
+	cars.append(c)
+	return c
+
+
+## Room beside a crew's vehicle to change lanes.
+func lane_clear(me: Dictionary, d: float) -> bool:
+	return not cars.any(func(o: Dictionary) -> bool: return not is_same(o, me) and absf(o.d - d) < 1.8 and absf(o.s - me.s) < (o.length + me.length) * 0.5 + 2.5)
+
+
 func _assign(c: Dictionary) -> void:
 	var inner: bool = rng.randf() < 0.45 and c.kind != "boda"
 	c.d = (Route.LANE_INNER if inner else Route.LANE_OUTER) * c.dir
@@ -118,7 +135,7 @@ func step(dt: float, p: Player) -> void:
 		c.d = move_toward(c.d, _lane_at(c) + RoadFeel.aside(c), dt * 1.2)  # road feel
 		c.push = move_toward(c.push, 0.0, dt * 0.8)
 		var rel: float = c.s - p.s
-		if c.has("jam"):
+		if c.has("jam") or c.has("own"):
 			pass
 		elif c.has("spare") and (rel < -BEHIND or rel > AHEAD + 30.0):
 			c.s = -9999.0

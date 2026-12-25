@@ -8,6 +8,7 @@ var ladder := Ladder.new()
 var newcomer := Newcomer.new()
 var board := FleetBoard.new()
 var turf := Turf.new()
+var convoy := Convoy.new()
 var _here := ""               # the route the player just drove
 
 
@@ -61,7 +62,7 @@ func crew_roads(c: Career) -> Dictionary:
 
 
 func save() -> Dictionary:
-	return {"skills": skills.save(), "ladder": ladder.save(), "newcomer": newcomer.save(), "board": board.save(), "turf": turf.save()}
+	return {"skills": skills.save(), "ladder": ladder.save(), "newcomer": newcomer.save(), "board": board.save(), "turf": turf.save(), "convoy": convoy.save()}
 
 
 func restore(data: Dictionary) -> void:
@@ -70,3 +71,4 @@ func restore(data: Dictionary) -> void:
 	newcomer.restore(data.get("newcomer"))
 	board.restore(data.get("board"))
 	turf.restore(data.get("turf"))
+	convoy.restore(data.get("convoy"))

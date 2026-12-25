@@ -70,6 +70,22 @@ static func training(ui: CareerUi, p: Dictionary, v: VBoxContainer) -> void:
 		CareerUi.text(v, "%s is not happy here and may leave with what they learn. Pay above the asking price first." % p.name, 20, CareerUi.BAD, true)
 
 
+## An invitation to lead the fleet somewhere, on the Work page.
+static func convoy(ui: CareerUi) -> void:
+	var c := ui.career
+	var v := c.empire.convoy
+	if not v.invited(c):
+		return
+	var roads := FleetBoard.open_roads(c)
+	v.road = roads[v.led % roads.size()]
+	var e: Array = Convoy.EVENTS[v.kind()]
+	var card := ui._card(e[0], "\"%s\"" % e[1], "To %s" % Route.ALL[v.road].name, CareerUi.GOOD)
+	CareerUi.text(card, "You lead and your crews follow. Go at their pace: the pay falls when the line breaks.%s The working day waits for you." % (" Best so far: %d%% together." % v.best if v.led > 0 else ""), 20, CareerUi.SOFT, true)
+	var row := ui._row(card)
+	for n in range(2, mini(Convoy.crews(c).size(), Convoy.MOST) + 1):
+		CareerUi.button(row, "Take %d, up to %s" % [n, CareerUi.ksh(Convoy.full_pay(n))], func() -> void: ui.work_pressed.emit("convoy%d" % n), true, 21).disabled = c.broken(c.active_car())
+
+
 ## The choice at the top of the Crew page. False when another page than the crew itself is shown.
 static func crew_pages(ui: CareerUi) -> bool:
 	var row := HBoxContainer.new()

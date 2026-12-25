@@ -451,6 +451,16 @@ func refresh_roam(roam: Roam, fuel: int, fines: int) -> void:
 	_next.text = _next.text.replace(": loading", "").replace(": stop here", "")
 
 
+func refresh_convoy(line: String, good: bool, pay: int) -> void:
+	_money.text = "Convoy"
+	_target.text = "Pays up to KSh %d" % pay
+	_seats.text = "Keep the line together"
+	_job.visible = true
+	_job.text = line
+	_job.add_theme_color_override("font_color", Color("9df5b5") if good else Color("ff8a7e"))
+	_next.text = _next.text.replace(": loading", "").replace(": stop here", ": park here")
+
+
 ## Darkens the picture for a moment. The new streets are built while it is dark.
 func fade(on: bool, text := "") -> void:
 	if on:
