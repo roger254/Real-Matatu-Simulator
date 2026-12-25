@@ -22,7 +22,7 @@ static func put(main: Node) -> void:
 		return
 	var data := {"stamp": _stamp(main.career), "detour": t.route.detour, "s": p.s, "d": p.d, "damage": main.weather.damage, "bent": main.weather.bent,
 		"streak": [t.streak.steps, t.streak.best, t.streak.extra], "to": t.route.stage_name(t.last_stage), "near": t.route.stage_name(mini(t.next_stage, t.last_stage)),
-		"hustle": t.hustle.id if t.hustle else "", "lost": t.hustle != null and t.hustle.lost, "night": main.night_shift}
+		"hustle": t.hustle.id if t.hustle else "", "lost": t.hustle != null and t.hustle.lost, "night": main.night_shift, "boosted": t.boosted}
 	for k: String in KEPT:
 		data[k] = t.get(k)
 	data["aboard"] = t.aboard.map(_plain)
@@ -88,7 +88,7 @@ static func _whole(data: Dictionary) -> bool:
 	for k: String in ["hustle", "to", "near"]:
 		if not data.get(k) is String:
 			return false
-	if not (data.hustle == "" or Hustle.ALL.has(data.hustle)) or not data.get("lost") is bool or not data.get("bent") is bool or not data.get("night", false) is bool:
+	if not (data.hustle == "" or Hustle.ALL.has(data.hustle)) or not data.get("lost") is bool or not data.get("bent") is bool or not data.get("night", false) is bool or not data.get("boosted", false) is bool:
 		return false
 	var riders: Variant = data.get("riders", [0, 0, []])
 	if not (riders is Array and riders.size() == 3 and _number(riders[0]) and _number(riders[1]) and _list(riders[2], _number)):
@@ -218,6 +218,7 @@ static func restore(main: Node, data: Dictionary) -> void:
 		t.standing_fares = data.load[1]
 		t.strain = data.load[2]
 		t.scares = data.load[3]
+	t.boosted = data.get("boosted", false)
 	main.weather.damage = data.damage
 	if data.bent:
 		main.weather.bend()

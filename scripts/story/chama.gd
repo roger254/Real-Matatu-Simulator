@@ -115,7 +115,8 @@ func after_work(c: Career, told: Array[String]) -> void:
 		circles += 1
 		trust = mini(MOST_TRUST, trust + 1)
 		c.money += int(pot() * SHARE)
-		c.news.append("The chama finished and you never missed. You get KSh %d from the fines box, and more trust." % int(pot() * SHARE))
+		c.news.append("The chama finished and you never missed. You get KSh %d from the fines box, more trust, and %d minutes of double XP." % [int(pot() * SHARE), Boost.CHAMA])
+		c.story.boost.add(Boost.CHAMA)
 	else:
 		c.news.append("The chama finished its rounds. Pay every round next time and trust grows.")
 

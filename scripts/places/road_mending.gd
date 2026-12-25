@@ -80,7 +80,7 @@ func add(id: String, stretch: int, money: int) -> bool:
 		var names: Array = Route.ALL[id].names
 		_tell()
 		hub.career.standing._move(2)
-		hub.career.news.append("The road between %s and %s is mended for good. People know who started it." % [names[stretch], names[stretch + 1]])
+		hub.career.news.append("The road between %s and %s is mended for good. People know who started it: %s." % [names[stretch], names[stretch + 1], hub.career.story.boost.add(Boost.ROAD)])
 	hub.save()
 	return done
 
