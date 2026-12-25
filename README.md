@@ -12,13 +12,15 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/hud.gd` buttons and screens; `main.gd` ties it together
 - `scripts/career/career.gd` job, money, cars, loans, garages, crews, property, driving record and saving (tune prices here)
 - `scripts/career/career_ui.gd` the screen between trips; `conductor_game.gd` the fare and change game; `cabin.gd` the inside of the matatu, with seated passengers
+- `scripts/weather.gd` rain: how often, grip, puddles over `Route.POTHOLES`, and damage to the car (tune at the top). `shaders/rain.gdshader`, `splash.gdshader` and `puddle.gdshader` draw it; `street.gdshader` reads the global `wet`
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts
 - `scripts/career/violations.gd` traffic offences. Fines are a tenth of the published Kenyan schedule; overloading, "more than 20 over" and the points per offence are our own values
 
 Tests:
 - `godot --headless --fixed-fps 60 -s tests/career_test.gd` checks the career rules and old saves
-- `godot --headless --fixed-fps 60 -s tests/play_test.gd -- conduct` (or `cabin`, `offences`, `own`) plays each part in the real game
+- `godot --headless --fixed-fps 60 -s tests/play_test.gd -- conduct` (or `cabin`, `offences`, `own`, `rain`) plays each part in the real game
 - `godot --resolution 1280x720 -s tests/shots.gd -- DIR` takes pictures of the career screens
+- `godot --resolution 1280x720 -s tests/rain_shots.gd -- DIR` takes pictures of rain and times it; `--autodrive --rain` drives in it
 - `godot --resolution 1280x720 -s tests/cabin_shots.gd -- DIR` takes pictures of the conductor's view
 - `godot --headless --fixed-fps 60 -s tests/map_test.gd` checks both maps. With a screen and `-- DIR` it takes pictures too
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons

@@ -19,6 +19,7 @@ var player: Player
 var traffic: Traffic
 var trip: Trip
 var jams: Jams
+var weather: Weather
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
@@ -101,6 +102,8 @@ func _ready() -> void:
 	traffic.crashed.connect(func(power: float) -> void:
 		sfx.play("crash")
 		trip.jolt(power * 1.6, "Ouch! Keep your distance"))
+	weather = Weather.new()
+	add_child(weather)
 	hidden = HiddenCars.new()
 	add_child(hidden)
 	hidden.car_found.connect(func(id: String) -> void:
@@ -127,6 +130,7 @@ func _ready() -> void:
 	area.setup(career, career_ui)
 	area.closed.connect(_map_closed)
 	career.changed.connect(_dress)
+	weather.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -185,7 +189,7 @@ func _new_trip(conducting := false) -> void:
 	player.setup(route, route.stage_name(4))
 	if roam and roam.at > 0.0:
 		player.turn_into(route, roam.at)
-		player.d = Route.LANE_INNER if Route.on_back(roam.at) else Route.LANE_OUTER
+		player.d = Route.LANE_INNER if Route.on_back(player.s) else Route.LANE_OUTER
 		player.position = route.point(player.s, player.d)
 		rules.reroute(route, world.signs, roam.at)
 	_dress()
@@ -193,8 +197,9 @@ func _new_trip(conducting := false) -> void:
 	jams.plan(conducting or career.trips < 2, route.reversed_trip)
 	_fill_road()
 	_cam_yaw = player.yaw
-	_light(roam.is_evening() if roam else route.reversed_trip)
+	_light(is_evening())
 	hud.show_roam(roam != null)
+	weather.begin()
 	_camera(1.0)
 
 
@@ -263,7 +268,7 @@ func _next_road(label: String) -> void:
 	state = TURNING
 	sfx.engine(false)
 	hud.offer("")
-	roam.note(trip)
+	roam.note(trip, weather.damage)
 	await hud.fade(true, label)
 	var speed := clampf(player.speed, 0.0, 8.0)
 	_choice = -1
@@ -282,7 +287,7 @@ func _go_home() -> void:
 		return
 	state = RESULT
 	player.locked = true
-	roam.note(trip)
+	roam.note(trip, weather.damage)
 	var bill := career.finish_roam(roam)
 	roam = null
 	hud.panel("Home again", [["Distance", "%.1f km" % bill.km], ["Fuel", "- KSh " + Career.cash(bill.fuel)], ["Fines", "- KSh " + Career.cash(bill.fines)],
@@ -306,6 +311,10 @@ func _take_back_road(from: int, label: String) -> void:
 	if state == TURNING:
 		state = DRIVING
 	hud.fade(false)
+
+
+func is_evening() -> bool:
+	return roam.is_evening() if roam else route.reversed_trip
 
 
 ## Trips out of town run in daylight, trips back in the golden evening.
@@ -463,6 +472,7 @@ func _on_finished(r: Dictionary) -> void:
 	sfx.play("win")
 	if trip.riders:
 		r.merge(trip.riders.result())
+	r["damage"] = weather.damage
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:

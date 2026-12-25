@@ -16,7 +16,7 @@ var time := 0.0
 var offences: Array = []
 var fines := 0
 var knocks := 0
-var found := 0
+var damage := 0.0           # wear from holes hidden by rain, in points
 
 
 ## Every way on from the end of the road: {road, back, text}. Turning round is always the last one.
@@ -49,7 +49,7 @@ func turn_round(route: Route, s: float) -> void:
 	side = -1
 	var here := Route.STAGE_S.duplicate()
 	var last := here.size() - 1
-	var on := Route.on_back(s)
+	var on := Route.on_detour(s)
 	var t := (s - Route.BACK[0]) / maxf(Route.BACK[1] - Route.BACK[0], 1.0)
 	if on:
 		side = last - 1 - route.detour
@@ -76,7 +76,8 @@ func turn_round(route: Route, s: float) -> void:
 
 
 ## Adds up a stretch before its road is taken away.
-func note(trip: Trip) -> void:
+func note(trip: Trip, hurt: float) -> void:
+	damage += hurt
 	offences.append_array(trip.rules.caught)
 	fines += trip.fines()
 	knocks += trip.knocks

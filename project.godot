@@ -19,6 +19,12 @@ window/handheld/orientation=4
 [input_devices]
 pointing/emulate_touch_from_mouse=true
 
+[shader_globals]
+wet={
+"type": "float",
+"value": 0.0
+}
+
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"

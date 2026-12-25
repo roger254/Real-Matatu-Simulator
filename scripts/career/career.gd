@@ -18,6 +18,7 @@ const LATE_FEE := 50
 const FUEL := 300
 const SACCO_FEE := 150
 const REPAIR_PER_POINT := 50
+const DAMAGE_SHARE := 15
 const HOLD_LIMIT := 6
 const MAX_LEVEL := 3
 
@@ -172,7 +173,7 @@ func roam_fuel(metres: float) -> int:
 func finish_roam(r: Roam) -> Dictionary:
 	var car := active_car()
 	var fuel := roam_fuel(r.metres)
-	car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0)
+	car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0 + r.damage)
 	money = maxi(0, money - fuel - r.fines)
 	if not r.offences.is_empty():
 		_add_points(r.offences)
@@ -230,6 +231,14 @@ func finish_trip(r: Dictionary) -> Dictionary:
 			bill.append(["SACCO fee", -SACCO_FEE])
 			net -= SACCO_FEE
 		car.wear = minf(100.0, car.wear + 3.0 + r.get("knocks", 0) * 2.0)
+	# Potholes hidden by rain. Your own car needs a repair; for Otis's boss you pay a share at once.
+	var harm := float(r.get("damage", 0.0))
+	if harm > 0.0 and car.is_empty():
+		bill.append(["Pothole damage", -int(harm * DAMAGE_SHARE)])
+		net -= int(harm * DAMAGE_SHARE)
+	elif harm > 0.0:
+		car.wear = minf(100.0, car.wear + harm)
+		news.append("Potholes under the water damaged %s: %d%% more wear. A repair puts it right." % [title(car), ceili(harm)])
 	bill.append(["Tips", tips])
 	net += tips
 	bill.append(["On-time pay, %d of %d stages" % [r.get("stages_on_time", 0), r.get("stages", 0)], int(r.get("on_time", 0))])
