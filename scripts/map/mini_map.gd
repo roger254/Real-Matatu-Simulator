@@ -11,8 +11,6 @@ const AHEAD := 260.0
 const BEHIND := 100.0
 const STEP := 8.0
 const ROAD := Color("8f97a3")
-const WATER := Color("2f6f92")
-const LAND := {"city": Color("3a3f48"), "town": Color("3d3f42"), "estate": Color("3f4238"), "park": Color("2c4a33"), "rongai": Color("4a4136"), "back": Color("453d33"), "tea": Color("2d5530"), "dry": Color("5a4b2e"), "coast": Color("4d463a"), "sea": Color("5a5238"), "lake": Color("364a35")}
 static var LIGHTS: Dictionary:
 	get: return {"red": Help.c("ff5a4d"), "amber": Help.c("ffb03a"), "green": Help.c("4fdc83")}
 static var JAM: Array:
@@ -23,6 +21,7 @@ var player: Player
 var traffic: Traffic
 var jams: Jams
 var trip: Trip
+var guide: Guide
 var every := 2                # drawn once in so many moves of the car: it is small, and drawing it takes time
 var _turn := 0
 var _view := Transform2D()
@@ -89,14 +88,16 @@ func _draw() -> void:
 		var a := maxf(Route.START + tile * Route.TILE, from)
 		var b := minf(Route.START + (tile + 1) * Route.TILE, to)
 		if b > a:
-			draw_polyline(_stretch(a, b), LAND.get(Route.LAYOUT[tile].get_slice("_", 0), LAND.town), 170.0 * SCALE)
+			draw_polyline(_stretch(a, b), _look(Route.LAYOUT[tile].get_slice("_", 0))[0], 230.0 * SCALE)
 			var water := StreetSet.water_of(Route.LAYOUT[tile])
 			if water != 0.0:
-				draw_polyline(_stretch(a, b, water * 57.0), WATER, 58.0 * SCALE)
+				draw_polyline(_stretch(a, b, water * 27.0), MapDetail.SAND, 8.0 * SCALE)
+				draw_polyline(_stretch(a, b, water * 85.0), MapDetail.WATER, 110.0 * SCALE)
 		tile += 1
 	_houses(from, to)
 	_turning()
 	_road(from, to)
+	_way(from, to)
 	for j in jams.jams:
 		if j.at > from and j.at - 90.0 < to:
 			var tail := maxf(j.at - (40.0 if j.level == 1 else 75.0), from)
@@ -128,24 +129,49 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, SIZE), Color(1, 1, 1, 0.55), false, 3.0)
 
 
-## Blocks beside the road, trees in the park. They only show how fast you move and what kind of place it is.
+func _look(kind: String) -> Array:
+	return MapDetail.LOOK.get("rongai" if kind == "back" else kind, MapDetail.LOOK.town)
+
+
+## Side streets, buildings and trees. On the main road they are the ones on the area map.
 func _houses(from: float, to: float) -> void:
-	for i in range(int(from / 26.0) + 1, int(to / 26.0)):
-		var s := i * 26.0
+	var way := -1.0 if route.reversed_trip else 1.0
+	var here := MapData.main_s(route, player.s)
+	var back := Route.on_detour(player.s)
+	if back:
+		here = player.s
+		way = 1.0
+	var a := here + (from - player.s) * way
+	var b := here + (to - player.s) * way
+	for k in range(int(minf(a, b) / MapDetail.PLOT), int(maxf(a, b) / MapDetail.PLOT) + 1):
+		var s := player.s + ((k + 0.5) * MapDetail.PLOT - here) * way
+		if s < from or s > to:
+			continue
 		var kind := Route.LAYOUT[clampi(int((s - Route.START) / Route.TILE), 0, Route.LAYOUT.size() - 1)].get_slice("_", 0)
-		var colour: Color = LAND.get(kind, LAND.town).lightened(0.14)
-		for side in 2:
-			if StreetSet.water_side(route, s) == side * 2 - 1:
+		var look := _look(kind)
+		var water := StreetSet.water_side(route, s)
+		var turn := player.yaw - route.yaw_at(s)
+		for side: float in [-1.0, 1.0]:
+			if water == side:
 				continue
-			var odd := hash(i * 2 + side) % 100 / 100.0
-			var p := _at(s, (32.0 + odd * 16.0) * (side * 2 - 1))
-			if kind in ["park", "tea", "dry"]:
-				draw_circle(p, 3.0 + odd * 3.0, colour)
-			else:
-				var half := Vector2(8.0 + odd * 4.0, 6.5 + odd * 2.0)
-				draw_set_transform(p, player.yaw - route.yaw_at(s))
-				draw_rect(Rect2(-half, half * 2.0), colour)
-		draw_set_transform(Vector2.ZERO)
+			if MapDetail.street(kind, k):
+				var edge := s - MapDetail.PLOT * 0.5 * way
+				draw_line(_at(edge, 12.0 * side), _at(edge, 150.0 * side), look[1], 4.5)
+			if look[2] > 0:
+				draw_line(_at(s - 13.0, 62.0 * side), _at(s + 13.0, 62.0 * side), look[1], 4.0)
+			for row in 3:
+				var x := MapDetail.plot(route.id + ("back" if back else ""), kind, k, int(-side * way), row)
+				if x.gap:
+					continue
+				var p := _at(s, MapDetail.ROWS[row] * side)
+				if kind in MapDetail.WILD:
+					draw_circle(p, 3.5 + x.odd * 4.5, x.shade)
+				else:
+					var half := Vector2(x.deep, x.long) * 0.5 * SCALE
+					draw_set_transform(p, turn)
+					draw_rect(Rect2(-half, half * 2.0), x.shade)
+					draw_rect(Rect2(-half, Vector2(half.x, half.y * 2.0)), x.shade.darkened(0.2))
+					draw_set_transform(Vector2.ZERO)
 
 
 func _road(from: float, to: float) -> void:
@@ -155,7 +181,31 @@ func _road(from: float, to: float) -> void:
 		var b := minf(edge, to)
 		if b > a:
 			draw_polyline(_stretch(a, b), ROAD, Route.half_at((a + b) * 0.5) * 2.0 * SCALE, true)
+			_dirt(a, b)
 			a = b
+
+
+## Dirt under the wheels is brown on the map too.
+func _dirt(from: float, to: float) -> void:
+	var tile := maxi(int((from - Route.START) / Route.TILE), 0)
+	while tile < Route.LAYOUT.size() and Route.START + tile * Route.TILE < to:
+		var a := maxf(Route.START + tile * Route.TILE, from)
+		var b := minf(Route.START + (tile + 1) * Route.TILE, to)
+		if b > a and Route.LAYOUT[tile].get_slice("_", 0) in ["dry", "back"]:
+			draw_polyline(_stretch(a, b), Color("94703f"), Route.half_at((a + b) * 0.5) * 2.0 * SCALE, true)
+		tile += 1
+
+
+## The blue line to the destination, along the side of the road you drive on.
+func _way(from: float, to: float) -> void:
+	var end := guide.until() if guide else -1.0
+	if end < player.s + 1.0:
+		return
+	draw_polyline(_stretch(maxf(player.s, from), minf(end, to), -2.5), Guide.COLOUR, 6.0, true)
+	if end < to and guide.way.legs.size() == 1:
+		var p := _at(end, Route.BAY_D)
+		draw_line(p, p + Vector2(0, -26), Color.WHITE, 2.0)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -27), p + Vector2(17, -21), p + Vector2(0, -14)]), Guide.COLOUR)
 
 
 ## The way into the back road, as long as you can still take it.

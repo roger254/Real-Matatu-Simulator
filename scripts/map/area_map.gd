@@ -66,6 +66,7 @@ func setup(c: Career, menu: CareerUi) -> void:
 	scroll.add_child(_list)
 	_traffic = VBoxContainer.new()
 	v.add_child(_traffic)
+	_traffic.add_theme_constant_override("separation", 2)
 	var zoom := HBoxContainer.new()
 	zoom.add_theme_constant_override("separation", 8)
 	v.add_child(zoom)
@@ -117,6 +118,7 @@ func open(route: Route = null, player: Player = null, jams: Jams = null) -> void
 		var s: float = r.stage_s[-1 if back else 0]
 		_canvas.me = r.at(s)
 		_canvas.facing = (r.at(s + 6.0) - r.at(s - 6.0)) * (-1.0 if back else 1.0)
+	places.guide.look()
 	_root.visible = true
 	_show_button()
 	_canvas.fit.call_deferred()
@@ -140,6 +142,13 @@ func choose(id: String) -> void:
 
 func pick_stage(i: int) -> void:
 	stage = i
+	_canvas.queue_redraw()
+	_fill()
+
+
+## Sets the destination and shows the way there.
+func go_to(spot: Dictionary) -> void:
+	places.guide.go(spot)
 	_canvas.queue_redraw()
 	_fill()
 
@@ -175,13 +184,14 @@ func _fill() -> void:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
-	for t: Array in [["routes", "Routes"], ["places", "Places"], ["stickers", "Stickers"], ["tests", "Tests"]]:
-		var b := CareerUi.button(_tabs, t[1], func() -> void: show_tab(t[0]), t[0] == tab, 17)
+	for t: Array in [["go", "Go to"], ["routes", "Routes"], ["places", "Places"], ["stickers", "Stickers"], ["tests", "Tests"]]:
+		var b := CareerUi.button(_tabs, t[1], func() -> void: show_tab(t[0]), t[0] == tab, 16)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for look: String in ["normal", "hover", "pressed"]:
-			b.get_theme_stylebox(look).content_margin_left = 5.0
-			b.get_theme_stylebox(look).content_margin_right = 5.0
+			b.get_theme_stylebox(look).content_margin_left = 3.0
+			b.get_theme_stylebox(look).content_margin_right = 3.0
 	match tab:
+		"go": GoPage.fill(self, _list)
 		"places": PlacesPage.stage(self, _list)
 		"stickers": PlacesPage.stickers(self, _list)
 		"tests": PlacesPage.tests(self, _list)
@@ -209,10 +219,13 @@ func _routes() -> void:
 		_line("Fares", "KSh %d to %d" % [info.fare[0] + info.fare[1], info.fare[0] + info.fare[1] * hops])
 		for back: Dictionary in r.backs.values():
 			_line("Back road", back.name)
+	for k: Array in [["main", "Main road"], ["fast", "Fast road"], ["back", "Back road"], ["dirt", "Dirt road"]]:
+		if k[0] in ["main", "back"] or MapData.roads().any(func(r: MapData.Road) -> bool: return "dry" in r.land if k[0] == "dirt" else r.highway[1] - r.highway[0] > 40.0):
+			_key(k[0], k[1])
 	if in_trip:
 		for level in [1, 2]:
 			if _canvas.jams.any(func(j: Array) -> bool: return j[1] == level):
-				_key(MiniMap.JAM[level], "Slow traffic" if level == 1 else "Traffic jam")
+				_key("jam%d" % level, "Slow traffic" if level == 1 else "Traffic jam")
 		if _canvas.jams.is_empty():
 			CareerUi.text(_traffic, "Traffic is moving well.", 20, CareerUi.GOOD, true)
 
@@ -224,32 +237,48 @@ func _line(what: String, value: String) -> void:
 	CareerUi.text(row, value, 20, Color.WHITE)
 
 
-func _key(colour: Color, words: String) -> void:
+func _key(look: String, words: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	_traffic.add_child(row)
-	var dot := ColorRect.new()
-	dot.color = colour
-	dot.custom_minimum_size = Vector2(30, 8)
-	dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(dot)
-	CareerUi.text(row, words, 20, Color.WHITE)
+	var line := Control.new()
+	line.custom_minimum_size = Vector2(34, 18)
+	line.draw.connect(_draw_key.bind(line, look))
+	row.add_child(line)
+	CareerUi.text(row, words, 18, Color.WHITE)
+
+
+func _draw_key(line: Control, look: String) -> void:
+	var bar := func(high: float, colour: Color) -> void: line.draw_rect(Rect2(0, 12.0 - high * 0.5, 34, high), colour)
+	match look:
+		"main":
+			bar.call(6.0, Hud.YELLOW)
+		"fast":
+			bar.call(11.0, Hud.YELLOW)
+			bar.call(1.5, Hud.INK)
+		"back":
+			bar.call(4.0, Hud.YELLOW.lerp(MapCanvas.DIRT, 0.55))
+		"dirt":
+			bar.call(7.0, MapCanvas.DIRT.darkened(0.35))
+			for x in 3:
+				line.draw_rect(Rect2(x * 13.0, 9.5, 8, 5), Hud.YELLOW)
+		_:
+			bar.call(6.0, MiniMap.JAM[int(look.right(1))])
 
 
 ## The drawing. Drag to move, pinch or use the buttons to zoom, tap a road to choose it.
 class MapCanvas extends Control:
 	const GROUND := Color("23282a")
-	const LAND := {"city": Color("343942"), "town": Color("31363b"), "estate": Color("30362f"), "park": Color("23402c"), "rongai": Color("3a342c"), "tea": Color("24482a"), "dry": Color("4a3f28"), "coast": Color("3f3a30"), "sea": Color("4a4430"), "lake": Color("2c4030")}
-	const HOUSE := {"city": Color("4d5562"), "town": Color("474d54"), "estate": Color("474f45"), "park": Color("33603f"), "rongai": Color("554b3e"), "tea": Color("3b6d3a"), "dry": Color("6a5a37"), "coast": Color("5f5747"), "sea": Color("6b6244"), "lake": Color("3f5f42")}
-	const WATER := Color("24506b")
 	const FREE := Color("c3c9d2")
-	const LOCKED := Color("6d747e")
+	const LOCKED := Color("7d848e")
+	const DIRT := Color("c08a4e")
 
 	var owner_map: AreaMap
 	var me := Vector2.ZERO
 	var facing := Vector2.UP
 	var jams: Array = []         # [line, level]
-	var _plots: Array = []
+	var _ground: Node2D          # the detail, drawn once and then only moved
+	var _detail: MapDetail
 	var _scale := 0.1            # pixels for each metre
 	var _least := 0.1
 	var _mid := Vector2.ZERO     # the map position in the middle of the view
@@ -258,13 +287,31 @@ class MapCanvas extends Control:
 	var _moved := 0.0
 	var _taken: Array[Rect2] = []
 	var _named := {}             # names already written -> where
+	var _spots: Array = []       # [where on the screen, the place]
 
 	func _init() -> void:
 		clip_contents = true
+		var back := ColorRect.new()
+		back.color = GROUND
+		back.show_behind_parent = true
+		back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		back.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_child(back)
+		_ground = Node2D.new()
+		_ground.show_behind_parent = true
+		_ground.draw.connect(func() -> void: _ground.draw_mesh(_detail.mesh, null))
+		_ground.visible = false
+		add_child(_ground)
+
+	func _look() -> void:
+		_ground.transform = Transform2D(0.0, Vector2.ONE * _scale, 0.0, size * 0.5 - _mid * _scale)
+		queue_redraw()
 
 	func fit() -> void:
-		if _plots.is_empty():
-			_plots = MapData.plots()
+		if _detail == null:
+			_detail = MapDetail.build()
+			_ground.visible = true
+			_ground.queue_redraw()
 			_whole = Rect2(MapData.roads()[0].stages[0], Vector2.ZERO)
 			for r in MapData.roads():
 				for p in r.line:
@@ -276,17 +323,17 @@ class MapCanvas extends Control:
 		_least = minf(room.x / maxf(_whole.size.x, 1.0), room.y / maxf(_whole.size.y, 1.0))
 		_scale = _least
 		_mid = _whole.get_center()
-		queue_redraw()
+		_look()
 
 	func zoom(by: float, around := size * 0.5) -> void:
 		var fixed := _to_map(around)
-		_scale = clampf(_scale * by, _least, maxf(_least * 2.0, 0.9))
+		_scale = clampf(_scale * by, _least, maxf(_least * 2.0, 1.5))
 		_mid += fixed - _to_map(around)
 		_keep()
 
 	func _keep() -> void:
 		_mid = _mid.clamp(_whole.position, _whole.end)
-		queue_redraw()
+		_look()
 
 	func _to_map(p: Vector2) -> Vector2:
 		return (p - size * 0.5) / _scale + _mid
@@ -322,6 +369,20 @@ class MapCanvas extends Control:
 	func _tap(p: Vector2) -> void:
 		var best := 44.0
 		var found := ""
+		if owner_map.tab == "go":
+			var to := {}
+			best = 30.0
+			for x: Array in _spots:
+				if x[0].distance_to(p) < best:
+					best = x[0].distance_to(p)
+					to = x[1]
+			for x in Guide.spots(owner_map.career):
+				if x.kind == "stage" and _to_screen(_where(x.stage)).distance_to(p) < best:
+					best = _to_screen(_where(x.stage)).distance_to(p)
+					to = x
+			if not to.is_empty():
+				owner_map.go_to(to)
+			return
 		if owner_map.tab == "places":
 			var at := -1
 			for r in MapData.roads():
@@ -352,42 +413,32 @@ class MapCanvas extends Control:
 		return out
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), GROUND)
-		if _plots.is_empty():
+		if _detail == null:
 			return
 		var roads := MapData.roads()
-		for r in roads:
-			for i in r.line.size():
-				if i % 3 == 0:
-					draw_circle(_to_screen(r.line[i]), 270.0 * _scale, LAND.get(r.land_at(i * MapData.STEP), LAND.town))
-			for i in r.line.size():
-				var side := r.water_at(i * MapData.STEP)
-				if side != 0.0:
-					var along := (r.at((i + 1) * MapData.STEP) - r.at((i - 1) * MapData.STEP)).normalized()
-					draw_circle(_to_screen(r.line[i] + along.orthogonal() * -side * 165.0), 125.0 * _scale, WATER)
-		for h: Array in _plots:
-			var p := _to_screen(h[0])
-			if h[3] in ["park", "tea", "dry"]:
-				draw_circle(p, h[1].x * 0.5 * _scale, HOUSE[h[3]])
-			else:
-				draw_set_transform(p, h[2])
-				draw_rect(Rect2(-h[1] * 0.5 * _scale, h[1] * _scale), HOUSE.get(h[3], HOUSE.town))
-		draw_set_transform(Vector2.ZERO)
 		# The chosen road is drawn last, so it lies on top.
 		var order := roads.filter(func(r: MapData.Road) -> bool: return r.id != owner_map.chosen)
 		order.append(MapData.road(owner_map.chosen))
 		for r: MapData.Road in order:
 			_road(r)
+		_way()
 		for j: Array in jams:
 			draw_polyline(_line(j[0]), MiniMap.JAM[j[1]], 6.0, true)
 		_taken.clear()
 		_named.clear()
 		_taken.append(Rect2(_to_screen(me) - Vector2(18, 18), Vector2(36, 36)))
 		order.reverse()
+		_signs()
 		for r: MapData.Road in order:
 			_stages(r)
 		for r: MapData.Road in order:
 			_names(r)
+		for r: MapData.Road in order:
+			_sights(r)
+		for x: Array in _detail.waters:
+			_label(x[0], _to_screen(x[1]), 20, Color("8fc3dd"), 0.0)
+		if not owner_map.places.guide.to.is_empty():
+			_flag(_to_screen(_where(owner_map.places.guide.to.stage)))
 		_marker()
 		_compass()
 
@@ -396,19 +447,170 @@ class MapCanvas extends Control:
 			return Hud.YELLOW
 		return FREE if owner_map.career.route_open(r.id) else LOCKED
 
+	## Main roads are thick, fast ones thicker with a line in the middle, dirt roads brown and broken, back roads thin.
 	func _road(r: MapData.Road) -> void:
 		var colour := _colour(r)
+		var wide := clampf(_scale * 20.0, 6.0, 20.0)
 		for b: Dictionary in r.backs.values():
-			draw_polyline(_line(b.line), Hud.INK, 6.0, true)
-			draw_polyline(_line(b.line), colour.darkened(0.3), 3.0, true)
+			var way := _line(b.line)
+			if b.has("panya"):
+				_dashes(way, colour.lerp(DIRT, 0.5), 3.0, 5.0)
+			else:
+				draw_polyline(way, Hud.INK, wide * 0.6 + 4.0, true)
+				draw_polyline(way, colour.lerp(DIRT, 0.55), wide * 0.6, true)
 		var line := _line(r.line)
+		draw_polyline(line, Hud.INK, wide + 5.0, true)
 		var fast := line.slice(int(r.highway[0] / MapData.STEP), int(r.highway[1] / MapData.STEP) + 1)
-		draw_polyline(line, Hud.INK, 11.0, true)
-		if fast.size() > 1:
-			draw_polyline(fast, Hud.INK, 15.0, true)
-		draw_polyline(line, colour, 6.0, true)
-		if fast.size() > 1:
-			draw_polyline(fast, colour, 10.0, true)
+		if fast.size() > 2:
+			draw_polyline(fast, Hud.INK, wide * 1.45 + 5.0, true)
+		draw_polyline(line, colour, wide, true)
+		if fast.size() > 2:
+			draw_polyline(fast, colour, wide * 1.45, true)
+			draw_polyline(fast, Hud.INK, 1.5, true)
+		var from := -1
+		for i in line.size():
+			var dirt := i < line.size() - 1 and r.land_at((i + 0.5) * MapData.STEP) == "dry"
+			if dirt and from < 0:
+				from = i
+			elif not dirt and from >= 0:
+				var part := line.slice(from, i + 1)
+				draw_polyline(part, DIRT.darkened(0.35), wide, true)
+				_dashes(part, colour, wide * 0.7, 9.0)
+				from = -1
+
+	func _dashes(line: PackedVector2Array, colour: Color, wide: float, long: float) -> void:
+		var walked := 0.0
+		for i in line.size() - 1:
+			var far := line[i].distance_to(line[i + 1])
+			var at := 0.0
+			while at < far:
+				var on := fposmod(walked + at, long * 2.0)
+				var step := minf(long - on if on < long else long * 2.0 - on, far - at) + 0.01
+				if on < long:
+					draw_line(line[i].lerp(line[i + 1], at / far), line[i].lerp(line[i + 1], minf((at + step) / far, 1.0)), colour, wide)
+				at += step
+			walked += far
+
+	## The way to the destination, and a flag where it ends.
+	func _way() -> void:
+		var guide := owner_map.places.guide
+		if guide.to.is_empty() or guide.way.is_empty() or guide.way.has("no"):
+			return
+		for leg: Dictionary in guide.way.legs:
+			var line := _part(leg)
+			if line.size() > 1:
+				draw_polyline(line, Hud.INK, 13.0, true)
+				draw_polyline(line, Guide.COLOUR, 9.0, true)
+
+	func _part(leg: Dictionary) -> PackedVector2Array:
+		var r := MapData.road(leg.road)
+		var out := PackedVector2Array()
+		var n := maxi(1, int(absf(leg.to - leg.from) / MapData.STEP))
+		for i in n + 1:
+			out.append(_to_screen(r.at(lerpf(leg.from, leg.to, i / float(n)))))
+		return out
+
+	func _where(stage: String) -> Vector2:
+		for id: String in [owner_map.chosen] + Route.ALL.keys():
+			var i: int = Route.ALL[id].names.find(stage)
+			if i >= 0:
+				return MapData.road(id).stages[i]
+		return Vector2.ZERO
+
+	## The direction straight across the road at a stage.
+	func _across(stage: String) -> Vector2:
+		for r in MapData.roads():
+			var i: int = Route.ALL[r.id].names.find(stage)
+			if i >= 0:
+				return (r.at(r.stage_s[i] + 25.0) - r.at(r.stage_s[i] - 25.0)).normalized().orthogonal()
+		return Vector2.UP
+
+	func _flag(p: Vector2) -> void:
+		draw_line(p, p + Vector2(0, -34), Hud.INK, 5.0)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-2, -37), p + Vector2(24, -27), p + Vector2(-2, -15)]), Hud.INK)
+		draw_line(p, p + Vector2(0, -34), Color.WHITE, 2.0)
+		draw_colored_polygon(PackedVector2Array([p + Vector2(0, -34), p + Vector2(20, -27), p + Vector2(0, -18)]), Guide.COLOUR)
+
+	## The places to drive to, as round signs beside their stage.
+	func _signs() -> void:
+		var count := {}
+		_spots.clear()
+		for x in Guide.spots(owner_map.career):
+			if x.kind == "stage" or (_scale < _least * 1.05 and x.kind in ["fuel", "repair"] and owner_map.tab != "go"):
+				continue
+			var n: int = count.get(x.stage, 0)
+			count[x.stage] = n + 1
+			# Beside the road, one on each side and then further round.
+			var p := _to_screen(_where(x.stage)) + _across(x.stage).rotated(PI * (n % 2) + n / 2 * 0.95) * 27.0
+			_sign(p, x.kind)
+			_spots.append([p, x])
+			_taken.append(Rect2(p - Vector2(11, 11), Vector2(22, 22)))
+
+	const SIGNS := {"fuel": Color("3fae7c"), "repair": Color("d9763a"), "home": Color("5b8fd6"), "garage": Color("5b8fd6"), "property": Color("a779d1"), "yard": Color("c9a13b"),
+		"market": Color("b5733c"), "tree": Color("3f8a4d"), "stadium": Color("6d7fb5"), "plane": Color("5a88a8"), "lion": Color("6f8a3a"), "sight": Color("9a6d9e"), "train": Color("7a7f88"), "peak": Color("8a7355")}
+
+	func _sign(p: Vector2, kind: String) -> void:
+		draw_circle(p, 12.0, Hud.INK)
+		draw_circle(p, 10.0, SIGNS[kind])
+		var ink := Color.WHITE
+		match kind:
+			"fuel":
+				draw_rect(Rect2(p + Vector2(-5, -5), Vector2(6, 11)), ink)
+				draw_rect(Rect2(p + Vector2(-3.5, -3.5), Vector2(3, 3)), SIGNS.fuel)
+				draw_polyline(PackedVector2Array([p + Vector2(1, 0), p + Vector2(3, 0), p + Vector2(3, 4), p + Vector2(5, 4), p + Vector2(5, -3)]), ink, 1.4)
+			"repair":
+				draw_line(p + Vector2(-4, 4), p + Vector2(2, -2), ink, 3.0)
+				draw_arc(p + Vector2(3, -3), 3.0, -0.2, 4.6, 12, ink, 2.2)
+			"home":
+				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(4, 0), p + Vector2(4, 5), p + Vector2(-4, 5), p + Vector2(-4, 0), p + Vector2(-6, 0)]), ink)
+			"garage", "yard":
+				draw_rect(Rect2(p + Vector2(-6, -3), Vector2(12, 6)), ink)
+				for x: float in [-3.5, 3.5]:
+					draw_circle(p + Vector2(x, 3.5), 2.0, Hud.INK)
+			"property":
+				draw_rect(Rect2(p + Vector2(-4, -6), Vector2(8, 12)), ink)
+				for y: float in [-4, 0]:
+					draw_rect(Rect2(p + Vector2(-2.5, y), Vector2(5, 2)), SIGNS.property)
+			"market":
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-5, -5), p + Vector2(5, -5), p + Vector2(7, 0), p + Vector2(-7, 0)]), ink)
+				draw_rect(Rect2(p + Vector2(-5, 1), Vector2(10, 4)), ink)
+			"tree":
+				draw_circle(p + Vector2(0, -2), 4.5, ink)
+				draw_line(p + Vector2(0, 0), p + Vector2(0, 7), ink, 2.0)
+			"stadium":
+				draw_set_transform(p, 0.0, Vector2(1.0, 0.65))
+				draw_arc(Vector2.ZERO, 6.0, 0.0, TAU, 20, ink, 2.6)
+				draw_set_transform(Vector2.ZERO)
+			"plane":
+				draw_line(p + Vector2(0, -7), p + Vector2(0, 6), ink, 2.4)
+				draw_line(p + Vector2(-6, 1), p + Vector2(0, -2), ink, 2.4)
+				draw_line(p + Vector2(6, 1), p + Vector2(0, -2), ink, 2.4)
+				draw_line(p + Vector2(-3, 6), p + Vector2(3, 6), ink, 1.6)
+			"lion":
+				draw_circle(p + Vector2(0, 2.5), 3.2, ink)
+				for x: Vector2 in [Vector2(-4.5, -1), Vector2(-1.6, -4), Vector2(1.6, -4), Vector2(4.5, -1)]:
+					draw_circle(p + x, 1.7, ink)
+			"train":
+				draw_rect(Rect2(p + Vector2(-4, -6), Vector2(8, 9)), ink)
+				draw_rect(Rect2(p + Vector2(-2.5, -4), Vector2(5, 3)), SIGNS.train)
+				draw_line(p + Vector2(-5, 6), p + Vector2(5, 6), ink, 1.6)
+			"peak":
+				draw_colored_polygon(PackedVector2Array([p + Vector2(-7, 5), p + Vector2(-1.5, -5), p + Vector2(1.5, 0), p + Vector2(3.5, -2.5), p + Vector2(7, 5)]), ink)
+			_:
+				for i in 5:
+					var a := -PI * 0.5 + i * TAU / 5.0
+					draw_colored_polygon(PackedVector2Array([p + Vector2.from_angle(a) * 7.0, p + Vector2.from_angle(a + 1.0) * 3.0, p + Vector2.from_angle(a - 1.0) * 3.0]), ink)
+				draw_circle(p, 3.2, ink)
+
+	func _sights(r: MapData.Road) -> void:
+		for x: Array in MapDetail.sights(r):
+			var p := _to_screen(x[2])
+			var rect := Rect2(p - Vector2(13, 13), Vector2(26, 26))
+			if _taken.any(func(t: Rect2) -> bool: return t.intersects(rect)):
+				continue
+			_sign(p, x[1])
+			_taken.append(rect)
+			_label(x[0], p, 16, Color("c6d2c4"), 15.0)
 
 	func _stages(r: MapData.Road) -> void:
 		var names: Array = Route.ALL[r.id].names
@@ -417,8 +619,6 @@ class MapCanvas extends Control:
 			if owner_map.tab == "places":
 				if r.id == owner_map.chosen and i == owner_map.stage:
 					draw_circle(p, 15.0, Hud.YELLOW)
-				if not FuelPrices.station(r.id, i, 0).is_empty():
-					_pump(p + Vector2(0, -21))
 			draw_circle(p, 9.0, Hud.INK)
 			draw_circle(p, 6.5, Color("62bd84") if owner_map.places.stages.built.has(names[i]) else Color.WHITE)
 			_taken.append(Rect2(p - Vector2(9, 9), Vector2(18, 18)))
@@ -430,13 +630,6 @@ class MapCanvas extends Control:
 			_named[names[i]] = at
 			var end := i == 0 or i == r.stages.size() - 1
 			_label(names[i], _to_screen(r.stages[i]), 24 if end else 20, Color.WHITE if r.id == owner_map.chosen or end else FREE, 21.0 if me.distance_to(at) * _scale < 20.0 else 15.0)
-
-	## A little fuel pump over the stages that sell fuel.
-	func _pump(p: Vector2) -> void:
-		draw_rect(Rect2(p - Vector2(8, 9), Vector2(16, 18)), Hud.INK)
-		draw_rect(Rect2(p - Vector2(5, 6), Vector2(8, 13)), Color("3fae7c"))
-		draw_rect(Rect2(p - Vector2(3.5, 4.5), Vector2(5, 4)), Hud.INK)
-		draw_polyline(PackedVector2Array([p + Vector2(3, -1), p + Vector2(5.5, -1), p + Vector2(5.5, 5), p + Vector2(3, 5)]), Color("3fae7c"), 1.5)
 
 	func _names(r: MapData.Road) -> void:
 		for b: Dictionary in r.backs.values():
