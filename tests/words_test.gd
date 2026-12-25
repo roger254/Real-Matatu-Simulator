@@ -93,6 +93,8 @@ func _initialize() -> void:
 		var got := String(w._get_message(pair[0], &""))
 		ok(got == pair[1], "\"%s\" becomes \"%s\"%s" % [pair[0].c_escape(), pair[1].c_escape(), "" if got == pair[1] else ", not \"%s\"" % got])
 
+	ok(w._get_message(&"Go", &"") == "Gesi" and w._get_message(&"Go", &"indicator") == "Nenda", "a word with two meanings has two words")
+
 	# A label changes by itself, and the code still reads English.
 	var l := Label.new()
 	l.text = "Garage and workshop"

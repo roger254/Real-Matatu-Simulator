@@ -9,6 +9,11 @@ const WORDS := {
 	"Safety and comfort": "Usalama na starehe",
 	"That was close. Your passengers feel less safe": "Hiyo ilikuwa karibu. Abiria wako hawahisi salama",
 	"That was close! People hold on tight": "Hiyo ilikuwa karibu! Watu wanashikilia kwa nguvu",
+	# law/lane_keeping.gd
+	"Get back on the road or pay a fine": "Rudi barabarani au ulipe faini",
+	"Leave the white line or pay a fine": "Toka mstari mweupe au ulipe faini",
+	"Leave the yellow line or pay a fine": "Toka mstari wa njano au ulipe faini",
+	"Choose one lane or pay a fine": "Chagua leni moja au ulipe faini",
 	# law/police_stop.gd
 	"The police are waving you down": "Polisi wanakusimamisha",
 	"Pull over": "Egesha kando",

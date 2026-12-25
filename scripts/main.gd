@@ -68,6 +68,7 @@ var _came_back := false       # the phone was put away since the crews last repo
 var loading: Loading          # what covers the screen while a road is built. Tests play without one.
 var is_started := false
 var _gently := false
+var _way := GivingWay.OFF     # what the other drivers did about the indicator a moment ago
 var _drawn := 0
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
@@ -146,6 +147,7 @@ func _ready() -> void:
 	hud.horn_pressed.connect(_horn)
 	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 4)
 	hud.pause_pressed.connect(_pause)
+	hud.signal_pressed.connect(_indicate)
 	player.bumped.connect(func(power: float, why: String) -> void:
 		sfx.play("crash" if why.contains("kerb") else "door")
 		sfx.buzz(90 if why.contains("othole") else 60, power / 6.0)
@@ -155,7 +157,10 @@ func _ready() -> void:
 		sfx.buzz(200, 1.0)
 		if police.state == PoliceStop.PULLING:
 			return
-		trip.jolt(power * 1.6, "Ouch! Keep your distance")
+		var why := "Ouch! Keep your distance"
+		if traffic.cut_in:
+			why = "Too close to stop! Wait for a gap" if player.signals.side != 0 else "Indicate before you move over"
+		trip.jolt(power * 1.6, why)
 		scare.hit(power))
 	weather = Weather.new()
 	add_child(weather)
@@ -328,6 +333,9 @@ func _new_trip(conducting := false) -> void:
 	rules.setup(route, world.signs)
 	rules.message.connect(hud.say)
 	rules.sound.connect(sfx.play)
+	rules.lanes.gentle = coach.calm() if coach else false
+	rules.lanes.cars = traffic.cars
+	rules.lanes.excused = _excused
 	trip = Trip.new()
 	add_child(trip)
 	trip.rules = null if conducting or opening else rules
@@ -1026,6 +1034,7 @@ func _physics_process(dt: float) -> void:
 			sfx.engine(true, absf(player.speed), player.in_gas)
 			_boost(dt)
 			hud.refresh(dt, trip, player)
+			_way_in()
 			if roam:
 				roam.step(dt, player)
 				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
@@ -1050,6 +1059,34 @@ func _physics_process(dt: float) -> void:
 	_camera(dt)
 	if state != MENU and not replay.playing:
 		traffic.clear_view(dt, cam.position, player)
+
+
+## Reasons to leave the lane that are nobody's fault, or that the game itself gives.
+func _excused() -> bool:
+	if police.state not in [PoliceStop.OFF, PoliceStop.WATCHING] or places.card.is_visible_in_tree() or places.tests.running >= 0:
+		return true
+	var beside: Array = hidden.placed.values() + parts.placed.map(func(x: Dictionary) -> float: return x.s)
+	return beside.any(func(s: float) -> bool: return absf(s - player.s) < 60.0)
+
+
+func _indicate(side: int) -> void:
+	if state == DRIVING:
+		player.signals.press(side, player)
+
+
+## The click of the indicator, and what the others do about it.
+func _way_in() -> void:
+	var on := player.signals
+	if on.changed:
+		sfx.play("blink")
+	var way := traffic.manners.way
+	hud.show_signals(on.side, on.lit(), way)
+	if way == _way or on.side == 0:
+		_way = way
+		return
+	if way == GivingWay.GIVEN:
+		hud.say("They are letting you in", true)
+	_way = way
 
 
 ## Double XP runs only while a paid trip or a shift is on the road.
@@ -1142,6 +1179,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				hud.round_pressed.emit()
 			elif state == DRIVING and hud._pads["more"].visible:
 				hud.squeeze_pressed.emit()
+		"signal_l": _indicate(-1)
+		"signal_r": _indicate(1)
 		"pause":
 			if state == PAUSED:
 				_back()

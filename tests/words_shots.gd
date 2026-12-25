@@ -49,6 +49,17 @@ func _initialize() -> void:
 	for i in 40:
 		await process_frame
 	await snap("drive")
+	for way: Array in [["go", GivingWay.GIVEN, "They are letting you in"], ["wait", GivingWay.WAIT, "Too close to stop! Wait for a gap"]]:
+		main.set_process(false)
+		main.set_physics_process(false)
+		main.hud.show_signals(1, true, way[1])
+		main.hud.say(way[2], true)
+		await snap("indicator_" + way[0])
+	for line: Array in LaneKeeping.KINDS.values():
+		main.hud.say(line[1])
+		await snap("line_" + line[1].get_slice(" ", 2))
+	main.set_process(true)
+	main.set_physics_process(true)
 	main._panel_pressed()
 	await snap("pause")
 	quit()

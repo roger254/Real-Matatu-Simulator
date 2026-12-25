@@ -141,10 +141,15 @@ func _offences() -> void:
 	put(400.0, -10.6, 30.0)
 	main.player.locked = true
 	main.rules.caught.clear()
+	Route.POTHOLES.clear()
 	for i in 110:
 		put(400.0, -10.6, 30.0)
 		await frames(1)
-	ok(ids() == ["pavement"], "driving on the pavement is one offence")
+	ok(ids().is_empty() and main.hud._msg.text.contains("back on the road"), "leaving the road brings a warning first")
+	for i in 240:
+		put(400.0, -10.6, 30.0)
+		await frames(1)
+	ok(ids() == ["pavement"], "staying there is one offence")
 	main.rules.caught.clear()
 	put(700.0, -6.2, 0.0)
 	await frames(60 * 16)

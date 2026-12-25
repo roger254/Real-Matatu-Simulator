@@ -10,6 +10,7 @@ extends Translation
 ##   "Seats: %d / %d%s": "Viti: {1} / {2}{3}",
 ## {1} is whatever the first %s or %d stands for, {2} the second. They may change places or be left out, such as the "s" of a
 ## plural. What goes in there is translated too when it has a line of its own. Words that stay the same go in sw_same.gd.
+## One English word with two meanings: tr("Go", "indicator") in the code, and "indicator|Go": "Nenda" here.
 ## Texts glued together from whole sentences or lines are taken apart, so each sentence needs only its own line.
 ## `tools/test.sh words` lists every text that has no Swahili yet. Until then it is shown in English.
 ##
@@ -168,7 +169,9 @@ static func _plain(text: String) -> String:
 	return out
 
 
-func _get_message(source: StringName, _context: StringName) -> StringName:
+func _get_message(source: StringName, context: StringName) -> StringName:
+	if context != &"" and _whole.has("%s|%s" % [context, source]):
+		return _whole["%s|%s" % [context, source]]
 	var known: Variant = _known.get(source)
 	if known != null:
 		return known

@@ -16,6 +16,8 @@ var time := 0.0
 var rng := RandomNumberGenerator.new()
 var cars: Array[Dictionary] = []
 var _cooldown := 0.0
+var manners := GivingWay.new()
+var cut_in := false           # the last crash came from moving over in front of somebody
 
 
 func setup(r: Route, player_s: float) -> void:
@@ -24,6 +26,7 @@ func setup(r: Route, player_s: float) -> void:
 	for c in cars:
 		c.node.queue_free()
 	cars.clear()
+	manners = GivingWay.new()
 	var same := ["car", "matatu", "lorry", "boda", "suv", "bus", "boda", "car", "matatu"]
 	var other := ["car", "matatu", "suv", "lorry", "boda", "car", "bus"]
 	if r.id == "rongai":
@@ -41,7 +44,7 @@ func setup(r: Route, player_s: float) -> void:
 func _add(kind: String, dir: int, s: float) -> Dictionary:
 	var v := Vehicles.traffic(kind, rng)
 	add_child(v.node)
-	var c := {"node": v.node, "length": v.length, "width": v.width, "kind": kind, "dir": dir, "s": s, "d": 0.0, "v": 8.0, "want": 10.0, "push": 0.0, "lane": 0.0,
+	var c := {"node": v.node, "length": v.length, "width": v.width, "kind": kind, "model": v.model, "dir": dir, "s": s, "d": 0.0, "v": 8.0, "want": 10.0, "push": 0.0, "lane": 0.0,
 		"box": _bounds(v.node), "fade": 1.0}
 	_assign(c)
 	cars.append(c)
@@ -58,7 +61,7 @@ func add_spare(kind: String) -> Dictionary:
 
 ## One of the player's own crews in a convoy. Convoy sets its lane and pace; it is never moved to another place.
 func add_own(node: Node3D, length: float, width: float, s: float) -> Dictionary:
-	var c := {"node": node, "length": length, "width": width, "kind": "matatu", "dir": 1, "s": s, "d": Route.LANE_OUTER, "v": 0.0, "want": 0.0, "push": 0.0, "lane": Route.LANE_OUTER,
+	var c := {"node": node, "length": length, "width": width, "kind": "matatu", "model": CarData.of(node.car_id).model if node is Player else "", "dir": 1, "s": s, "d": Route.LANE_OUTER, "v": 0.0, "want": 0.0, "push": 0.0, "lane": Route.LANE_OUTER,
 		"box": _bounds(node), "fade": 1.0, "own": true}
 	# Nobody else stands where it starts.
 	for o in cars:
@@ -73,7 +76,26 @@ func lane_clear(me: Dictionary, d: float) -> bool:
 	return not cars.any(func(o: Dictionary) -> bool: return not is_same(o, me) and absf(o.d - d) < 1.8 and absf(o.s - me.s) < (o.length + me.length) * 0.5 + 2.5)
 
 
+## Room for a car to change lanes, with time for whoever comes up behind it there.
+func place_free(me: Dictionary, d: float, p: Player) -> bool:
+	for o in cars:
+		if o.dir == me.dir and not is_same(o, me) and minf(absf(o.d - d), absf(float(o.get("to", o.lane)) - d)) < 1.8 \
+				and not _apart((o.s - me.s) * me.dir, (o.length + me.length) * 0.5, me.v, o.v):
+			return false
+	# The lane the player shows to be going to is taken as well.
+	return me.dir != 1 or minf(absf(p.d - d), absf(p.d + p.signals.side * 3.4 - d)) > 2.4 or _apart(p.s - me.s, (p.length + me.length) * 0.5, me.v, p.speed)
+
+
+## Whether another vehicle, this far ahead (or behind, when negative), leaves room.
+static func _apart(ahead: float, half: float, mine: float, other: float) -> bool:
+	if ahead > 0.0:
+		return ahead > half + 4.0 + maxf(mine - other, 0.0) * 1.5
+	return -ahead > half + 4.0 + maxf(other - mine, 0.0) * 2.5
+
+
 func _assign(c: Dictionary) -> void:
+	c.erase("to")
+	c.erase("saw")
 	var inner: bool = rng.randf() < 0.45 and c.kind != "boda"
 	c.d = (Route.LANE_INNER if inner else Route.LANE_OUTER) * c.dir
 	if c.kind == "boda":
@@ -118,6 +140,7 @@ func step(dt: float, p: Player) -> void:
 		size.append(c.length)
 		wide.append(c.width)
 		same[c.dir].append(i)
+	manners.look(dt, p, cars)
 	for me in cars.size():
 		var c := cars[me]
 		if c.s < -9000.0:
@@ -137,9 +160,11 @@ func step(dt: float, p: Player) -> void:
 				lead = pace[i]
 		if c.dir == 1 and absf(p.d - c.d) < (p.width + c.width) * 0.5 + 0.25:
 			var g2: float = p.s - c.s - (p.length + c.length) * 0.5
-			if g2 > -1.0 and g2 < gap:
+			if g2 > -1.0 and manners.sees(c, p, dt) and g2 < gap:
 				gap = g2
 				lead = maxf(p.speed, 0.0)
+		else:
+			c.saw = 0.0
 		var stop: float = signs.stop_in(c.s + c.length * 0.5 * c.dir, c.dir, c.v) if signs else INF
 		if stop + 2.0 < gap:
 			gap = stop + 2.0
@@ -151,9 +176,13 @@ func step(dt: float, p: Player) -> void:
 		var safe := lead + (gap - 3.0 - lead * 0.6) * 0.7
 		var goal: float = clampf(minf(c.want * (0.62 if Route.on_back(c.s) else 1.0), safe), 0.0, c.want)
 		goal = minf(goal, RoadFeel.pace(c, dt))  # road feel
+		goal = minf(goal, manners.pace(c, p))
+		manners.pass_by(c, dt, gap, lead, p, self)
 		c.v = move_toward(c.v, goal, (6.5 if goal < c.v else 2.0) * dt)
 		c.s += c.v * c.dir * dt
+		var was: float = c.d
 		c.d = move_toward(c.d, _lane_at(c) + RoadFeel.aside(c), dt * 1.2)  # road feel
+		c.turn = lerpf(c.get("turn", 0.0), atan2(c.d - was, maxf(c.v, 4.0) * dt), clampf(dt * 4.0, 0.0, 1.0))
 		c.push = move_toward(c.push, 0.0, dt * 0.8)
 		var rel: float = c.s - p.s
 		if c.has("jam") or c.has("own"):
@@ -174,7 +203,8 @@ func step(dt: float, p: Player) -> void:
 		if c.node.visible:
 			var yaw := route.yaw_at(c.s)
 			c.node.position = route.point(c.s, c.d + c.push)
-			c.node.rotation = Vector3(atan(route.slope_at(c.s)) * c.dir, yaw if c.dir == 1 else yaw + PI, 0.0)
+			c.node.rotation = Vector3(atan(route.slope_at(c.s)) * c.dir, (yaw if c.dir == 1 else yaw + PI) - c.turn * c.dir, 0.0)
+			_blink(c)
 			if absf(rel) < ROCKS:
 				RoadFeel.ride(c, dt)  # road feel
 		if c.dir == 1 and c.node.visible:
@@ -182,6 +212,16 @@ func step(dt: float, p: Player) -> void:
 		at[me] = c.s
 		across[me] = c.d
 		pace[me] = c.v
+
+
+## The indicators of a car that wants to change lanes, or is doing so.
+func _blink(c: Dictionary) -> void:
+	var side := GivingWay.shown(c)
+	if side == 0 and not c.has("lamps"):
+		return
+	if not c.has("lamps"):
+		c.lamps = SignalLamps.on(c.node, c.model, c.length, c.width)
+	c.lamps.show_side(side, fmod(time, TurnSignal.BEAT * 2.0) < TurnSignal.BEAT)
 
 
 func _bounds(n: Node3D) -> AABB:
@@ -201,7 +241,7 @@ func _meshes(n: Node) -> Array[Node]:
 	var out := n.find_children("*", "MeshInstance3D", true, false)
 	if n is MeshInstance3D:
 		out.append(n)
-	return out
+	return out.filter(func(m: Node) -> bool: return not m.has_meta("lamp"))
 
 
 ## Turns any vehicle standing between the camera and the player's car into a faint outline.
@@ -246,7 +286,7 @@ func _touch(c: Dictionary, p: Player) -> void:
 		p.shove(p.s, c.d + c.push - (signf(dd) if dd != 0.0 else 1.0) * (hw + 0.02))
 		c.push = clampf(c.push + signf(dd) * 0.12, -0.4, 0.4)
 		p.speed *= 0.93
-		_report(2.0)
+		_report(2.0, p.signals.side != 0 and p.signals.side == int(signf(dd)))
 	elif ds > 0.0:
 		p.shove(c.s - hl - 0.05, p.d)
 		c.v = minf(c.v + maxf(closing, 0.0) * 0.35, 20.0)
@@ -254,11 +294,16 @@ func _touch(c: Dictionary, p: Player) -> void:
 		if closing > 0.8:
 			_report(closing)
 	else:
+		# Somebody who had no time to stop for a car that moved over in front of him.
+		if closing < -1.5 and GivingWay.cut_in(c):
+			p.speed -= closing * 0.3
+			_report(-closing, true)
 		c.s = p.s - hl - 0.05
 		c.v = minf(c.v, maxf(p.speed, 0.0))
 
 
-func _report(strength: float) -> void:
+func _report(strength: float, over := false) -> void:
 	if _cooldown <= 0.0:
+		cut_in = over
 		_cooldown = 1.4
 		crashed.emit(strength)

@@ -86,11 +86,16 @@ const WORDS := {
 	"Pays up to KSh %d": "Inalipa hadi KSh {1}",
 	"Keep the line together": "Msafara usikatike",
 	": park here": ": egesha hapa",
+	"indicator|Go": "Nenda",
+	"Wait": "Ngoja",
 	# jams.gd
 	"moving well": "inaenda vizuri",
 	# main.gd
 	"Waking the crew": "Tunaamsha kikosi",
 	"Ouch! Keep your distance": "Aii! Weka umbali",
+	"Too close to stop! Wait for a gap": "Yuko karibu sana! Ngoja nafasi",
+	"Indicate before you move over": "Washa indiketa kabla ya kuhama",
+	"They are letting you in": "Wanakupa njia",
 	"Unfolding the map": "Tunafungua ramani",
 	"Building the street": "Tunajenga mtaa",
 	"Reserved": "Imehifadhiwa",

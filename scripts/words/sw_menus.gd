@@ -9,6 +9,8 @@ const WORDS := {
 	"Right": "Kulia",
 	"Go": "Gesi",
 	"Brake": "Breki",
+	"Left indicator": "Indiketa ya kushoto",
+	"Right indicator": "Indiketa ya kulia",
 	"View": "Mwonekano",
 	"Music": "Muziki",
 	"Extra": "Ziada",
