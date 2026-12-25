@@ -301,7 +301,7 @@ func _nav() -> void:
 	row.offset_bottom = -12.0
 	row.add_theme_constant_override("separation", 10)
 	_in.add_child(row)
-	for e: Array in ENTRIES:
+	for e: Array in ENTRIES + ([["shop", "shop", "Shop"]] if main.shop.on() else []):
 		var why := locked(e[0])
 		var b := CareerUi.button(row, "", go_to.bind(e[0]))
 		b.name = e[0]
@@ -337,6 +337,7 @@ func go_to(id: String) -> void:
 		return
 	match id:
 		"map": main._open_map()
+		"shop": main.shop.open()
 		"upgrades":
 			var c := ui.career
 			var car := c.active_car() if not c.active_car().is_empty() else c.cars[0]

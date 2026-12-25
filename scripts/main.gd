@@ -58,6 +58,8 @@ var coach: Coach
 var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
+var shop: ShopUi
+var _day_over := false       # the trip just driven ended a working day
 var menu_music: MenuMusic
 var replay: Replay
 var replay_ui: ReplayUi
@@ -226,6 +228,10 @@ func _ready() -> void:
 	music_ui = MusicUi.new()
 	add_child(music_ui)
 	music_ui.setup(self)
+	shop = ShopUi.new()
+	add_child(shop)
+	shop.setup(self)
+	career_ui.shop = shop
 	replay = Replay.new()
 	replay.main = self
 	add_child(replay)
@@ -658,6 +664,9 @@ func _panel_pressed(home := false) -> void:
 		var again := _again and not home
 		_new_trip()
 		_menu()
+		if _day_over and not (again and _shift_next):
+			shop.day_break(career.standing.days)
+		_day_over = false
 		if again and _shift_next:
 			_on_work("conduct")
 		elif again:
@@ -859,6 +868,8 @@ func _notification(what: int) -> void:
 func _back() -> void:
 	if tester and tester.is_open():
 		tester.close()
+	elif shop.is_open():
+		shop.close()
 	elif replay_ui.is_open():
 		replay_ui.close()
 	elif controls_ui.is_open():
@@ -907,7 +918,9 @@ func _on_finished(r: Dictionary) -> void:
 		return
 	places.finish(r)
 	TripSave.drop(career)
+	var days := career.standing.days
 	var done := career.finish_trip(r)
+	_day_over = career.standing.days > days
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Safety and comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
 		if b[1] != 0 or b[0] == "Fares collected":
@@ -933,6 +946,7 @@ func _on_finished(r: Dictionary) -> void:
 	elif r.target > 0 and r.fares < r.target:
 		lines.append("The target was not met. Fill more seats and drive gently for tips.")
 	_result("Umefika! You made it", lines)
+	shop.offer(done.net, r.fines)
 
 
 ## Another city means other roads, another map and an empty garage, so the whole game is set up afresh.
@@ -1107,6 +1121,7 @@ func _end_shift() -> void:
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	conductor.stop()
 	_result("Shift done", lines)
+	shop.offer(pay)
 
 
 ## Keys and controller buttons that do something once. Steering and the pedals are read in Hud.read_controls.

@@ -796,6 +796,16 @@ func _count_up(l: Label, sum: int) -> void:
 			counted.emit(), 0.0, 1.0, 1.1)
 
 
+## One more button above the others, for something the player may choose.
+func panel_offer(words: String) -> Button:
+	var b := _panel_button(words, false)
+	for c in _panel_box.get_children():
+		if c is Button:
+			_panel_box.move_child(b, c.get_index())
+			break
+	return b
+
+
 func _panel_button(text: String, main: bool) -> Button:
 	var b := Button.new()
 	b.text = text

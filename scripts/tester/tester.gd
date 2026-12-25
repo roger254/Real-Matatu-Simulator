@@ -96,7 +96,7 @@ func setup(m: Node) -> void:
 
 
 func _process(_dt: float) -> void:
-	_open.visible = not is_open() and not main.area.is_open() and not main.help_ui.is_open() and not main.controls_ui.is_open() and not main.garage.visible \
+	_open.visible = not is_open() and not main.shop.is_open() and not main.area.is_open() and not main.help_ui.is_open() and not main.controls_ui.is_open() and not main.garage.visible \
 		and not main.menu.is_open() and main.career_ui.in_lobby()
 
 

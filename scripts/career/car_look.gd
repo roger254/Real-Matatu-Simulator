@@ -3,13 +3,14 @@ extends RefCounted
 ## Puts paint, wheels, lights and body parts from the Workshop on the player's car.
 ## Parts find their own place by feeling for the bodywork, so they fit every model.
 
-const DESIGNS := ["factory", "plain", "stripes", "band", "sweep", "twotone", "flames", "zebra", "beads", "checks", "bolt", "splash", "skyline", "rays", "tiger"]
+const DESIGNS := ["factory", "plain", "stripes", "band", "sweep", "twotone", "flames", "zebra", "beads", "checks", "bolt", "splash", "skyline", "rays", "tiger", "leso", "kitenge", "speakers", "crown", "legend"]
 # roughness, metal, clear coat, flakes, pearl
 const FINISHES := {"gloss": [0.3, 0.12, 0.7, 0.0, 0.0], "satin": [0.5, 0.1, 0.15, 0.0, 0.0], "matte": [0.85, 0.0, 0.0, 0.0, 0.0],
 	"metallic": [0.34, 0.6, 0.8, 0.5, 0.0], "pearl": [0.25, 0.35, 1.0, 0.15, 0.85], "mirror": [0.06, 1.0, 0.6, 0.0, 0.0]}
 ## Height of the words on the windscreen and on the back window of each model.
 const GLASS := {"matatu": [1.77, 1.34], "nyota": [2.12, 2.02], "sungura": [1.24, 1.22], "mzee": [1.24, 1.24], "shamba": [1.45, 1.36], "kifaru": [1.72, 1.45], "umeme": [1.08, 1.02]}
-const GLOW := {"white": Color("dfe8ff"), "blue": Color("1d5cff"), "green": Color("19ff5a"), "red": Color("ff2114"), "purple": Color("a326ff"), "amber": Color("ff9a1a"), "ice": Color("9cc4ff")}
+const GLOW := {"white": Color("dfe8ff"), "blue": Color("1d5cff"), "green": Color("19ff5a"), "red": Color("ff2114"), "purple": Color("a326ff"), "amber": Color("ff9a1a"), "ice": Color("9cc4ff"),
+	"aqua": Color("12f0d8"), "pink": Color("ff3aa0")}
 
 static var _feel := {}       # model -> TriangleMesh
 static var _lamp_boxes := {} # model -> [left AABB, right AABB]
@@ -340,6 +341,8 @@ func _body_parts(root: Node3D, info: Dictionary, f: Dictionary) -> void:
 				var y := lerpf(0.65, up - 0.1, i / 5.0)
 				_tube(k, chrome, [Vector3(x0, y, z), Vector3(x1, y, z)], 0.014, bright)
 	_on_the_roof(k, id, w, ledge, f, black, chrome, gloss)
+	if f.graphic == "legend":
+		_legend(k, id, w, ledge, chrome)
 	var axles: Array = info.axles
 	if f.skirts != "none":
 		var m := chrome if f.skirts == "chrome" else gloss if f.skirts == "match" else black
@@ -394,6 +397,33 @@ func _body_parts(root: Node3D, info: Dictionary, f: Dictionary) -> void:
 				var g := glow_sheet(GLOW[f.lamps], Vector2.ONE * size * 2.6, 1.0, true)
 				g.position = Vector3(c.x, c.y, l.position.z - 0.1)
 				root.add_child(g)
+
+
+## Chrome for the Legend edition: a peaked visor, a rail round the roof, and a line along each side.
+func _legend(k: Kit, id: String, w: float, ledge: Vector2, chrome: Material) -> void:
+	var bright := Color("dfe2e5")
+	var y := top(id, 0.0, (ledge.x + ledge.y) * 0.5)
+	for i in 8:
+		var a := lerpf(-1.0, 1.0, i / 8.0)
+		var b := lerpf(-1.0, 1.0, (i + 1) / 8.0)
+		var at := func(x: float) -> Vector3: return Vector3(x * w * 0.76, y + 0.03 - 0.05 * x * x, ledge.x - 0.16 + 0.1 * x * x)
+		_bar(k, chrome, at.call(a), at.call(b), 0.02, 0.24, bright)
+	var x0 := w * 0.6
+	var z0 := ledge.x + 0.35
+	var z1 := ledge.y - 0.2
+	var rail := [Vector3(-x0, y + 0.12, z0), Vector3(-x0, y + 0.12, z1), Vector3(x0, y + 0.12, z1), Vector3(x0, y + 0.12, z0)]
+	_tube(k, chrome, rail, 0.018, bright)
+	for sg: float in [-1.0, 1.0]:
+		for i in 6:
+			var z := lerpf(z0, z1, i / 5.0)
+			_tube(k, chrome, [Vector3(sg * x0, top(id, sg * x0, z) - 0.01, z), Vector3(sg * x0, y + 0.12, z)], 0.014, bright)
+		var last := Vector3.INF
+		for i in 13:
+			var z := lerpf(ledge.x + 0.1, ledge.y - 0.05, i / 12.0)
+			var p := Vector3(sg * (flank(id, z, 0.86) + 0.008), 0.86, z)
+			if last != Vector3.INF and absf(p.x) > w * 0.7 and absf(last.x) > w * 0.7:
+				_bar(k, chrome, last, p, 0.03, 0.016, bright)
+			last = p
 
 
 static var _chaser: ShaderMaterial
