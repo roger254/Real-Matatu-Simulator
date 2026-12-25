@@ -6,7 +6,7 @@ class_name Goals
 static func nearest(c: Career) -> Dictionary:
 	if not c.licensed:
 		if c.shifts < Journey.HELPS_AFTER and c.money < Career.LICENCE_COST:
-			return {"text": "One more shift, and Otis puts in the rest for your licence", "part": c.shifts / float(Journey.HELPS_AFTER), "now": false}
+			return {"text": ("Two shifts" if c.shifts == 0 else "One more shift") + ", and Otis puts in the rest for your licence", "part": c.shifts / float(Journey.HELPS_AFTER), "now": false}
 		return {"text": "You can take the licence test now", "part": 1.0, "now": true}
 	if c.suspended > 0:
 		return {"text": "%d more shift%s and your licence is back" % [c.suspended, "" if c.suspended == 1 else "s"], "part": 0.0, "now": false}

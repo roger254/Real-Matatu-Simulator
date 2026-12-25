@@ -8,7 +8,7 @@ const HELPS_AFTER := 2        # shifts after which Otis puts in the rest for the
 
 # id -> [title on the route board, about, button]. The board has room for 110 letters.
 const STEPS := {
-	"shift1": ["First shift", "New in town, one bag and a phone number. Otis has work for you: he drives, you collect the fares.", "Start shift"],
+	"shift1": ["First shift", "It was only a dream. You are new in town, and Otis has work for you: he drives, you collect the fares.", "Start shift"],
 	"shift2": ["Second shift", "Work with Otis once more. Then he puts in the rest for your driving licence.", "Start shift"],
 	"licence": ["The licence", "Five questions about the road. Four right and you pass. You can try again for free.", "Take the test"],
 	"trip1": ["First trip", "Take the owner's matatu to Kasarani and bring him KSh 1,200. What is left is yours.", "Drive"],
@@ -66,7 +66,7 @@ static func done(c: Career, id: String) -> bool:
 
 ## The step the player is at, or nothing once the first days are over.
 static func step(c: Career) -> String:
-	if c.suspended > 0 or c.is_owner() or c.trips > 6:
+	if c.suspended > 0 or c.is_owner() or c.trips > 3:
 		return ""
 	for id: String in STEPS:
 		if not done(c, id):
