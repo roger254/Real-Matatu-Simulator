@@ -4,7 +4,7 @@ extends Place
 ## Three of them can be worn on the back of the matatu.
 
 const WORN := 3
-const LANDMARKS := {"park": "Nairobi National Park", "tea": "Tea Hills", "dry": "Rift Valley"}
+const LANDMARKS := {"park": "Nairobi National Park", "tea": "Tea Hills", "dry": "Rift Valley", "sea": "Indian Ocean", "lake": "Lake Victoria"}
 const PAPER := ["c8402f", "1f6fb2", "2e8b57", "d9a21b", "7a3fa0", "d4611f"]
 const HOLD := 6.0            # seconds inside a landmark
 
@@ -62,7 +62,7 @@ func step(dt: float) -> void:
 	var p: Player = hub.main.player
 	if t.at_stage >= 0 and p.kmh() < 1.5:
 		_collect(hub.main.route.stage_name(t.at_stage))
-	var place: String = LANDMARKS.get(StreetSet.kind(hub.main.route, p.s), "")
+	var place: String = sight(hub.main.route.id, StreetSet.kind(hub.main.route, p.s))
 	_inside = _inside + dt if place != "" and p.kmh() > 5.0 else 0.0
 	if _inside > HOLD:
 		_collect(place)

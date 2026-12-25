@@ -15,6 +15,7 @@ class Road:
 	var stage_s: Array[float] = []
 	var stages := PackedVector2Array()
 	var land: Array[String] = []        # kind of place for each stretch: city, town, estate, park ...
+	var water: Array[float] = []        # for each stretch, the side the sea or the lake is on: -1 left, 1 right, 0 none
 	var highway: Array[float] = []
 	var backs := {}                     # stage it leaves after -> {name, from, to, line}
 
@@ -22,7 +23,13 @@ class Road:
 		return MapData.along(line, s / STEP)
 
 	func land_at(s: float) -> String:
-		return land[clampi(int((s - Route.START) / Route.TILE), 0, land.size() - 1)]
+		return land[_tile(s)]
+
+	func water_at(s: float) -> float:
+		return water[_tile(s)]
+
+	func _tile(s: float) -> int:
+		return clampi(int((s - Route.START) / Route.TILE), 0, land.size() - 1)
 
 
 static var _roads: Array[Road] = []
@@ -61,6 +68,7 @@ static func _lay_out(id: String) -> Road:
 	out.highway = Route.HIGHWAY.duplicate()
 	for tile in Route.LAYOUT:
 		out.land.append(tile.get_slice("_", 0))
+		out.water.append(StreetSet.water_of(tile))
 	# A road that begins at a stage already on the map starts there; the others share the middle.
 	var first := r.stage_name(0)
 	var origin := Vector2.ZERO
@@ -174,6 +182,8 @@ static func plots() -> Array:
 			var dir := (r.at(s + 10.0) - r.at(s - 10.0)).normalized()
 			var kind := r.land_at(s)
 			for side: float in [-1.0, 1.0]:
+				if side == -r.water_at(s):     # orthogonal() points left
+					continue
 				for row in 5:
 					var p := r.at(s) + dir.orthogonal() * side * (52.0 + row * 42.0) + dir * rng.randf_range(-5.0, 5.0)
 					var size := Vector2(rng.randf_range(20.0, 28.0), rng.randf_range(20.0, 32.0))

@@ -228,6 +228,9 @@ static func _long_game(out: Array[Dictionary]) -> void:
 		for road: String in city[1]:
 			for back: bool in [false, true]:
 				out.append(scene(city[0], "%s, %s" % [city[1][road].name, "back in the evening" if back else "out by day"], city[1][road].about, {"city": id, "point": "fleet", "kind": "drive", "rain": 0, "route": road, "back": back}))
+		var shore: Array = {"mombasa": ["Beach road", "sea"], "kisumu": ["Lake road", "lake"]}[id]
+		for wet: bool in [false, true]:
+			out.append(scene(city[0], "%s, %s" % [shore[0], "in the rain" if wet else "in the sun"], "Right where the water begins.", {"city": id, "point": "fleet", "kind": "drive", "rain": int(wet), "route": Route.CITIES[id][2], "after": func(m: Node) -> void: at(m, first(shore[1]) + 40.0)}))
 		out.append(scene(city[0], "Parts of a hidden car", "Dhahabu, found broken. Its parts lie along these roads.", {"city": id, "point": "fleet", "before": func(c: Career) -> void: _wreck(c, "dhahabu"), "after": func(m: Node) -> void: turn_to(m, "garage", "It doesn't run yet")}))
 
 

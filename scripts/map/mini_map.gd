@@ -11,7 +11,8 @@ const AHEAD := 260.0
 const BEHIND := 100.0
 const STEP := 8.0
 const ROAD := Color("8f97a3")
-const LAND := {"city": Color("3a3f48"), "town": Color("3d3f42"), "estate": Color("3f4238"), "park": Color("2c4a33"), "rongai": Color("4a4136"), "back": Color("453d33"), "tea": Color("2d5530"), "dry": Color("5a4b2e")}
+const WATER := Color("2f6f92")
+const LAND := {"city": Color("3a3f48"), "town": Color("3d3f42"), "estate": Color("3f4238"), "park": Color("2c4a33"), "rongai": Color("4a4136"), "back": Color("453d33"), "tea": Color("2d5530"), "dry": Color("5a4b2e"), "coast": Color("4d463a"), "sea": Color("5a5238"), "lake": Color("364a35")}
 static var LIGHTS: Dictionary:
 	get: return {"red": Help.c("ff5a4d"), "amber": Help.c("ffb03a"), "green": Help.c("4fdc83")}
 static var JAM: Array:
@@ -85,6 +86,9 @@ func _draw() -> void:
 		var b := minf(Route.START + (tile + 1) * Route.TILE, to)
 		if b > a:
 			draw_polyline(_stretch(a, b), LAND.get(Route.LAYOUT[tile].get_slice("_", 0), LAND.town), 170.0 * SCALE)
+			var water := StreetSet.water_of(Route.LAYOUT[tile])
+			if water != 0.0:
+				draw_polyline(_stretch(a, b, water * 57.0), WATER, 58.0 * SCALE)
 		tile += 1
 	_houses(from, to)
 	_turning()
@@ -127,6 +131,8 @@ func _houses(from: float, to: float) -> void:
 		var kind := Route.LAYOUT[clampi(int((s - Route.START) / Route.TILE), 0, Route.LAYOUT.size() - 1)].get_slice("_", 0)
 		var colour: Color = LAND.get(kind, LAND.town).lightened(0.14)
 		for side in 2:
+			if StreetSet.water_side(route, s) == side * 2 - 1:
+				continue
 			var odd := hash(i * 2 + side) % 100 / 100.0
 			var p := _at(s, (32.0 + odd * 16.0) * (side * 2 - 1))
 			if kind in ["park", "tea", "dry"]:
