@@ -1,0 +1,23 @@
+name: Tests
+# Every feature branch, and development. main is tested again by the build.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ hashFiles('tools/ci_godot.sh') }}
+      - run: tools/ci_godot.sh ~/godot
+      - run: GODOT=~/godot/godot tools/test.sh
