@@ -3,6 +3,7 @@ extends SceneTree
 
 var main: Node
 var dir := ""
+var _shot := 0
 
 
 func snap(id: String) -> void:
@@ -23,7 +24,8 @@ func play(ticks: int) -> void:
 func app(id: String) -> void:
 	PhoneUi.app = id
 	main.career_ui.open("phone")
-	await snap("phone_" + id)
+	_shot += 1
+	await snap("phone_%d_%s" % [_shot, id])
 
 
 func _initialize() -> void:
@@ -61,6 +63,16 @@ func _initialize() -> void:
 	c.trips = 55
 	c.story.titles.best_run = 7
 	await app("titles")
+	c.story.titles.check(c)
+	await app("story")
+	c.story.chapters.choose(c, 0)
+	await app("story")
+	c.rename(c.cars[0].uid, "Malaika")
+	c.story.chapters.step = 4
+	c.story.chapters.chosen = -1
+	await app("story")
+	c.story.chapters.finish(c)
+	c.paint(c.cars[0].uid, "golden")
 	c.story.comeback.job = 1200
 	c.story.comeback.away = 6
 	main.career_ui.open("work")
@@ -75,6 +87,9 @@ func _initialize() -> void:
 		main.player.yaw = main.route.yaw_at(main.player.s)
 		main._cam_yaw = main.player.yaw
 		await play(2)
+		main.radio._next = 0.0
+		main.trip.at_stage = -1
+		main.radio.step(0.1)
 		await snap("street_" + day[0])
 		main._menu()
 	quit()

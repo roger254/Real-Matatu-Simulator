@@ -17,6 +17,7 @@ const ALL := {
 	"landlord": ["Landlord", "Own every kind of property", 0],
 	"family": ["Mum's Pride", "Finish every plan for home", 0],
 	"chama": ["Chama Treasurer", "Finish five chama circles without missing", 5],
+	"story": ["Storyteller", "Finish three story chapters", 3],
 	"stars": ["Weekly Star", "Win 15 stars in weekly challenges", 15],
 }
 
@@ -69,6 +70,7 @@ func progress(c: Career, id: String) -> int:
 		"landlord": n = c.property.size()
 		"family": n = c.story.family.step
 		"chama": n = c.story.chama.circles
+		"story": n = c.story.chapters.done.size()
 		"stars": n = c.story.weekly.total
 	return clampi(n, 0, need(id))
 

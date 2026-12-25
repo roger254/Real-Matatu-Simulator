@@ -12,6 +12,9 @@ var chama := Chama.new()
 var weekly := Weekly.new()
 var comeback := Comeback.new()
 var titles := Titles.new()
+var chapters := Chapters.new()
+var radio_on := true
+var heard: Array[String] = []   # the radio's latest lines, not saved
 var told: Array[String] = []  # what the latest trip or shift did, for the result screen
 
 
@@ -62,6 +65,7 @@ func after_shift(c: Career, accuracy: float, right: int) -> void:
 func _work(c: Career, w: Dictionary) -> void:
 	jobs.after_work(c, w, told)
 	chama.after_work(c, told)
+	chapters.after_work(c, w, told)
 	titles.after_work(w)
 	told.append_array(titles.check(c))
 
@@ -118,11 +122,11 @@ func tip_bonus() -> float:
 
 ## Things waiting on the phone, for the number beside its name.
 func unread(c: Career) -> int:
-	return jobs.ready() + int(family.calling(c)) + int(chama.due())
+	return jobs.ready() + int(family.calling(c)) + int(chama.due()) + int(chapters.waiting(c))
 
 
 func save() -> Dictionary:
-	return {"crew_jobs": jobs.save(), "family": family.save(), "chama": chama.save(), "weekly": weekly.save(), "comeback": comeback.save(), "titles": titles.save()}
+	return {"crew_jobs": jobs.save(), "family": family.save(), "chama": chama.save(), "weekly": weekly.save(), "comeback": comeback.save(), "titles": titles.save(), "chapters": chapters.save(), "radio": {"on": radio_on}}
 
 
 func restore(data: Dictionary) -> void:
@@ -132,6 +136,8 @@ func restore(data: Dictionary) -> void:
 	weekly.restore(data.get("weekly"))
 	comeback.restore(data.get("comeback"))
 	titles.restore(data.get("titles"))
+	chapters.restore(data.get("chapters"))
+	radio_on = Story.flag(data.radio, "on") if data.get("radio") is Dictionary else true
 
 
 ## A whole number from a save file, which may be damaged.

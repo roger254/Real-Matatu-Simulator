@@ -39,6 +39,7 @@ func _initialize() -> void:
 	_calendar()
 	_back()
 	_titles()
+	_chapters()
 	_damage()
 	await _screens()
 	print("%d failed" % bad)
@@ -226,10 +227,62 @@ func _titles() -> void:
 		ok(Titles.need(id) > 0 and t.progress(c, id) >= 0, "%s can be earned" % Titles.forms(id)[0])
 
 
+
+## A trip that meets every goal, so the story can be played through.
+func _chapters() -> void:
+	for ch: Dictionary in Chapters.ALL:
+		ok(Career.PAINTS[ch.paint][2] == ch.id and not ch.steps[-1].has("goal"), "%s has a paint and an end" % ch.name)
+		for i in ch.steps.size() - 1:
+			ok(ch.steps[i].need > 0 and ch.steps[i].do != "", "    part %d has something to do" % (i + 1))
+	Story.test_now = at(2026, 12, 25)
+	var c := fresh(50000)
+	var s := c.story.chapters
+	ok(not s.waiting(c), "the story waits for the licence")
+	c.licensed = true
+	c.trust = 9
+	c.buy_car(CarData.FIRST, false)
+	ok(s.waiting(c), "then the first message comes")
+	c.finish_trip(trip())
+	ok(s.step == 0, "work before reading it does not count")
+	s.read = true
+	c.finish_trip(trip())
+	ok(s.step == 0, "nor before answering")
+	s.choose(c, 1)
+	c.finish_trip(trip())
+	ok(s.step == 1 and not s.read, "then one trip moves the story on")
+	ok(again().story.chapters.save() == s.save(), "it comes back after saving")
+	ok(not c.paint(c.cars[0].uid, "golden"), "the paint is locked until the end")
+	_play_chapter(c)
+	ok(s.done == ["photo"] and s.current().is_empty(), "the next chapter waits for its month")
+	var had := c.money
+	ok(c.paint(c.cars[0].uid, "golden") and c.money == had and not c.paint(c.cars[0].uid, "chalk"), "the earned paint is free")
+	Story.test_now = at(2027, 9, 1)
+	ok(s.current().id == "teacher", "a player who comes late finds the old chapters open")
+	_play_chapter(c)
+	_play_chapter(c)
+	ok(s.done.size() == 3 and s.current().is_empty(), "every chapter can be finished")
+	ok(again().story.chapters.save() == s.save(), "and that is saved too")
+	Story.test_now = at(2027, 2, 10)
+
+
+func _play_chapter(c: Career) -> void:
+	var s := c.story.chapters
+	var id: String = s.current().id
+	var n := 0
+	while not id in s.done and n < 60:
+		s.read = true
+		s.choose(c, 0)
+		if s.at_end():
+			s.finish(c)
+		else:
+			c.finish_trip(trip())
+		n += 1
+
+
 func _damage() -> void:
 	for junk: String in ["7", "[]", "null", '{"slots":[{"id":"eggs","done":-9},{"id":"eggs"},{"id":3},4],"swaps":"x"}', '{"step":99,"saved":-4,"read":"a"}', '{"on":true,"stake":7,"order":[0,0,1,2],"turn":44,"trust":-1}']:
 		var f := FileAccess.open(Career.test_path, FileAccess.WRITE)
-		f.store_string('{"version":2,"trips":20,"shifts":6,"crew_jobs":%s,"family":%s,"chama":%s,"weekly":%s,"comeback":%s,"titles":%s}' % [junk, junk, junk, junk, junk, junk])
+		f.store_string('{"version":2,"trips":20,"shifts":6,"crew_jobs":%s,"family":%s,"chama":%s,"weekly":%s,"comeback":%s,"titles":%s,"chapters":%s,"radio":%s}' % [junk, junk, junk, junk, junk, junk, junk, junk])
 		f.close()
 		var c := again()
 		c.licensed = true
@@ -267,3 +320,29 @@ func _screens() -> void:
 	await process_frame
 	ok(main.world.get_children().any(func(n: Node) -> bool: return n is Decorations), "flags are up on Madaraka Day")
 	ok(main.trip.more_waiting == 2 + main.career.standing.tier()[3], "and more people wait")
+	var r: TownRadio = main.radio
+	Story.test_now = at(2027, 2, 10)
+	c.story.comeback.job = 0
+	main.trip.at_stage = -1
+	r.begin()
+	r.step(TownRadio.FIRST - 1.0)
+	ok(r.recent.is_empty(), "the radio waits a little")
+	r.step(2.0)
+	ok(r.recent.size() == 1 and r._box.visible and r._words.text.contains("new driver"), "then greets you: " + r.recent[0])
+	main.rules.caught.append({"id": "red", "label": "x", "fine": 1, "points": 0})
+	r.step(TownRadio.SHOWN)
+	r.step(0.1)
+	ok(r.recent[0].contains("Thika Road"), "news of a fine comes at once: " + r.recent[0])
+	var lines := {}
+	for i in 60:
+		r.step(TownRadio.GAP)
+		r.step(0.1)
+		lines[r.recent[0]] = true
+	ok(lines.size() >= TownRadio.CHAT.size() + 1 and r.recent.size() == 4, "it does not repeat itself (%d lines)" % lines.size())
+	c.story.radio_on = false
+	r.begin()
+	var last: String = r.recent[0]
+	r.step(100.0)
+	ok(not r._box.visible and r.recent[0] == last, "and can be switched off")
+	c.store()
+	ok(not again().story.radio_on, "for good")

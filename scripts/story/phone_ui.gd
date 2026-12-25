@@ -1,7 +1,7 @@
 class_name PhoneUi
 ## The player's phone, on its own page of the career screen: a row of apps, and the open one below.
 
-const APPS := [["jobs", "Crew chat"], ["home", "Mum"], ["chama", "Chama"], ["week", "This week"], ["titles", "Titles"]]
+const APPS := [["jobs", "Crew chat"], ["story", "Story"], ["home", "Mum"], ["chama", "Chama"], ["week", "This week"], ["titles", "Titles"], ["radio", "Radio"]]
 
 static var app := "jobs"
 
@@ -26,10 +26,14 @@ static func page(ui: CareerUi) -> void:
 			app = a[0]
 			if app == "home":
 				c.story.family.read = c.story.family.step
+			elif app == "story":
+				c.story.chapters.read = c.licensed
 			ui._draw_page(), app == a[0], 21)
 	match app:
 		"home": _home(ui)
 		"chama": _chama(ui)
+		"story": _story(ui)
+		"radio": _radio(ui)
 		"week": _week(ui)
 		"titles": _titles(ui)
 		_: _jobs(ui)
@@ -53,6 +57,7 @@ static func _count(c: Career, id: String) -> int:
 		"jobs": return c.story.jobs.ready()
 		"home": return int(c.story.family.calling(c))
 		"chama": return int(c.story.chama.due())
+		"story": return int(c.story.chapters.waiting(c))
 	return 0
 
 
@@ -228,3 +233,45 @@ static func _titles(ui: CareerUi) -> void:
 				CareerUi.button(row, "Wear it" if names.size() == 1 else names[i].get_slice(" ", 0), func() -> void: t.wear(c, id, i), false, 20)
 		if t.worn == id:
 			CareerUi.button(row, "Take it off", func() -> void: t.wear(c, ""), false, 20)
+
+
+static func _story(ui: CareerUi) -> void:
+	var c := ui.career
+	var s := c.story.chapters
+	if not c.licensed:
+		CareerUi.text(ui._list, "Your story begins when you have your licence.", 21, CareerUi.SOFT, true)
+		return
+	var ch := s.current()
+	if ch.is_empty():
+		ui._card("To be continued", "You have finished every chapter that is out. A new one comes with the next month or the next update, and it will wait for you.", "%d done" % s.done.size(), CareerUi.GOOD)
+		return
+	s.read = true
+	CareerUi.text(ui._list, "%s, part %d of %d" % [ch.name, s.step + 1, ch.steps.size()], 24, Hud.YELLOW)
+	var beat := s.beat()
+	for line: Array in beat.say:
+		bubble(ui, line[0], line[1])
+	if s.must_choose():
+		for i: int in beat.choice.size():
+			CareerUi.button(ui._list, beat.choice[i][0], func() -> void: s.choose(c, i), false, 22)
+		return
+	if s.chosen >= 0:
+		bubble(ui, "", beat.choice[s.chosen][0], true)
+		bubble(ui, ch.who, beat.choice[s.chosen][1])
+	if s.at_end():
+		var v := ui._card("The end", "Your reward is the %s paint, free on every matatu you own." % Career.PAINTS[ch.paint][0], "+ %s" % CareerUi.ksh(Chapters.PAY), CareerUi.GOOD)
+		CareerUi.button(ui._row(v), "Take the reward", func() -> void: s.finish(c), true)
+		return
+	var v := ui._card(beat.do, "", "%d of %d" % [s.got, beat.need], CareerUi.SOFT)
+	bar(v, s.got / float(beat.need))
+	CareerUi.text(v, "No hurry. The story waits for you.", 20, CareerUi.SOFT)
+
+
+static func _radio(ui: CareerUi) -> void:
+	var c := ui.career
+	var story := c.story
+	var v := ui._card(TownRadio.NAME, "Traffic, weather and small talk while you drive.", "On" if story.radio_on else "Off", CareerUi.GOOD if story.radio_on else CareerUi.SOFT)
+	CareerUi.button(ui._row(v), "Switch it off" if story.radio_on else "Switch it on", func() -> void:
+		story.radio_on = not story.radio_on
+		c._done(), not story.radio_on, 21)
+	for line in story.heard:
+		bubble(ui, "", line)
