@@ -12,6 +12,7 @@ signal choice_pressed(i: int) # any button on it
 signal round_pressed
 signal home_pressed
 signal radio_pressed
+signal signal_pressed(side: int)   # an indicator: -1 left, 1 right
 signal counted               # one coin of a sum that is counting up
 
 const INK := Board.INK
@@ -67,6 +68,9 @@ class Pad extends Control:
 	var kind := ""
 	var down := false
 	var turned := 0.0         # the wheel, -1 to 1
+	var on := false           # the indicators: switched on, the lamp burns, and whether there is a way in
+	var lit := false
+	var way := GivingWay.OFF
 
 	func _draw() -> void:
 		var r := size.x * 0.5
@@ -77,6 +81,9 @@ class Pad extends Control:
 			for g: float in [-1.0, 1.0]:
 				draw_rect(Rect2(c + Vector2(g * r * 0.19 - r * 0.085, -r * 0.5), Vector2(r * 0.17, r * 0.55)), INK)
 			draw_string(Board.HEAD, Vector2(0.0, c.y + r * 0.56), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.5), INK)
+			return
+		if kind.begins_with("signal"):
+			_draw_signal(r, c)
 			return
 		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84")}.get(kind, Color.WHITE) as Color
 		if kind in ["camera", "radio"]:
@@ -92,6 +99,23 @@ class Pad extends Control:
 			return
 		var half := r * (0.5 if kind in ["camera", "radio", "horn", "more", "round"] else 0.42)
 		draw_texture_rect(Board.sign_of({"left": "l", "right": "r"}.get(kind, kind)), Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, w)
+
+
+	## The green arrow of a dashboard. Below it, while it is on: go, or wait.
+	func _draw_signal(r: float, c: Vector2) -> void:
+		draw_style_box(Board.box(Color(INK, 0.92 if down or on else 0.72), int(r * 0.22)), Rect2(Vector2.ZERO, size))
+		var says := on and way != GivingWay.OFF
+		var mid := c - Vector2(0.0, r * 0.24 if says else 0.0)
+		var out := -1.0 if kind == "signal_l" else 1.0
+		var arrow := PackedVector2Array()
+		for at: Vector2 in [Vector2(0.62, 0.0), Vector2(0.08, -0.46), Vector2(0.08, -0.19), Vector2(-0.56, -0.19), Vector2(-0.56, 0.19), Vector2(0.08, 0.19), Vector2(0.08, 0.46)]:
+			arrow.append(mid + Vector2(at.x * out, at.y) * r)
+		draw_colored_polygon(arrow, Color("ffa21f") if lit else (Color(1.0, 0.64, 0.12, 0.35) if on else Color.WHITE))
+		if says:
+			var wait := way == GivingWay.WAIT
+			var bar := Rect2(0.0, size.y - r * 0.62, size.x, r * 0.62)
+			draw_style_box(Board.box(Help.c("ff8f84") if wait else Help.c("8fe0ae"), int(r * 0.22)), bar)
+			draw_string(Board.HEAD, Vector2(0.0, size.y - r * 0.14), tr("Wait") if wait else tr("Go"), HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.52), INK)
 
 
 ## The round red speed limit sign beside the speed.
@@ -168,6 +192,10 @@ func _ready() -> void:
 	_pads["more"].visible = false
 	_pad("round", 96, Vector2(1, 1), Vector2(-252, -322))
 	_pads["round"].visible = false
+
+	# On both sides of the speed, as on a dashboard.
+	_pad("signal_l", 80, Vector2(0.5, 1), Vector2(-212, -98))
+	_pad("signal_r", 80, Vector2(0.5, 1), Vector2(132, -98))
 
 	var left := _card(Vector2(0, 0), Vector2(24, 20), Vector2(292, 0))
 	_money = _label(left, 34, YELLOW)
@@ -422,6 +450,8 @@ func _input(e: InputEvent) -> void:
 				squeeze_pressed.emit()
 			elif hit == "round":
 				round_pressed.emit()
+			elif hit.begins_with("signal"):
+				signal_pressed.emit(-1 if hit == "signal_l" else 1)
 			elif hit == "" and _offer.visible:
 				for i in _offer_buttons.size():
 					if _offer_buttons[i].visible and _offer_buttons[i].get_global_rect().grow(4.0 if _offer_buttons[1].visible else 12.0).has_point(e.position):
@@ -543,6 +573,17 @@ func show_boost(clock: String) -> void:
 	_boost.text = "Double XP  %s" % clock
 
 
+func show_signals(side: int, lit: bool, way: int) -> void:
+	for id: String in ["signal_l", "signal_r"]:
+		var p: Pad = _pads[id]
+		var on := side == (-1 if id == "signal_l" else 1)
+		if p.on != on or on and (p.lit != lit or p.way != way):
+			p.on = on
+			p.lit = on and lit
+			p.way = way
+			p.queue_redraw()
+
+
 func show_radio(text: String, fits: bool) -> void:
 	_radio.text = text
 	_radio.add_theme_color_override("font_color", Help.c("9df5b5") if fits else Color("c3c7ce"))
@@ -565,6 +606,8 @@ func sit(on: bool) -> void:
 	var by := -232.0 if on else 232.0
 	_dial.offset_left += by
 	_dial.offset_right += by
+	_usual["signal_l"][1].x = -108.0 if on else -212.0     # the speed stands in its place
+	arrange()
 
 
 ## A place for a small card that may give way: under the money card or in the second column, clear of the other

@@ -3,7 +3,7 @@ extends Node3D
 ## Traffic offences on one trip: who breaks which rule, who sees it, and what it costs.
 ## Fines are a tenth of the published Kenyan schedule (Traffic (Minor Offences) Rules, 2016), to fit the game's prices.
 ## Overloading: the Traffic Act (section 100) allows up to KSh 20,000 and 5,000 for each person too many. The game takes a flat 150 each, so that the risk can be worth it.
-## Insurance, tyres, lights, "over 20" and all demerit points are game values.
+## Lines, insurance, tyres, lights, "over 20" and all demerit points are game values.
 
 signal message(text: String, good: bool)
 signal sound(name: String)
@@ -16,7 +16,8 @@ const RULES := {
 	"speed_21": ["Speeding, more than 20 over: court", 1500, 5],
 	"red": ["Driving through a red light", 300, 3],
 	"stage": ["Picking up away from a stage", 300, 1],
-	"pavement": ["Driving on the pavement", 500, 3],
+	"pavement": ["Driving off the road", 500, 3],
+	"lines": ["Driving on the line", 200, 1],
 	"obstruct": ["Blocking the road", 1000, 1],
 	"overload": ["Carrying more than your seats", 150, 2],
 	"insurance": ["Insurance out of date", 1000, 0],
@@ -32,7 +33,7 @@ var rng := RandomNumberGenerator.new()
 var signs: RoadSigns
 var caught: Array[Dictionary] = []
 var _last_s := 0.0
-var _pavement := 0.0
+var lanes := LaneKeeping.new()
 var _parked := 0.0
 var _police_done := false
 var guided := false          # the police have the car at the side
@@ -62,7 +63,7 @@ func step(dt: float, p: Player, trip: Trip) -> void:
 	_speed_cameras(p, limit)
 	if not stops:
 		_police(p, trip)
-	_edges(dt, p)
+	_lines(dt, p, trip)
 	_blocking(dt, p, trip)
 	_last_s = p.s
 
@@ -117,12 +118,18 @@ func _police(p: Player, trip: Trip) -> void:
 		message.emit("Police check passed. Safi!", true)
 
 
-func _edges(dt: float, p: Player) -> void:
-	var off := p.d < -Route.ROAD_HALF - 1.6 and not Route.on_back(p.s) and not Route.near_stage(p.s, 22.0) and not guided
-	_pavement = _pavement + dt if off and p.speed > 3.0 else 0.0
-	if _pavement > 1.5:
-		_pavement = -12.0
-		_offence("pavement")
+## A warning first, and a fine for whoever does not listen.
+func _lines(dt: float, p: Player, trip: Trip) -> void:
+	if guided:
+		return
+	var said := lanes.step(dt, p, trip.hailers)
+	if said.is_empty():
+		return
+	if said[0] == "warn":
+		sound.emit("lose")
+		message.emit(said[1], false)
+	else:
+		_offence(said[1])
 
 
 func _blocking(dt: float, p: Player, trip: Trip) -> void:
