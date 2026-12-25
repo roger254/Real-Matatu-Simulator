@@ -12,6 +12,7 @@ var career_ui: CareerUi
 var conductor: ConductorGame
 var rules: Violations
 var hidden: HiddenCars
+var parts: PartHunt
 var otis: AutoDriver
 var route: Route
 var world: WorldBuilder
@@ -133,6 +134,11 @@ func _ready() -> void:
 	hidden.car_found.connect(func(id: String) -> void:
 		sfx.play("win")
 		hud.say(career.car_found(id), true))
+	parts = PartHunt.new()
+	add_child(parts)
+	parts.picked.connect(func(uid: int, part: String) -> void:
+		sfx.play("win")
+		hud.say(career.part_found(uid, part), true))
 	career_ui = CareerUi.new()
 	add_child(career_ui)
 	career_ui.setup(career)
@@ -454,6 +460,7 @@ func _hide_cars() -> void:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % CarData.CARS[id].model) or not (ResourceLoader.exists("res://assets/tex/%s.jpg" % CarData.CARS[id].paint) or ResourceLoader.exists("res://assets/tex/%s.png" % CarData.CARS[id].paint)):
 			skip.append(id)
 	hidden.setup(route, career.trips, skip)
+	parts.setup(route, career.restoring.on_road(career, route.id, route.reversed_trip), hidden.placed.values())
 
 
 ## The lower button of the panel: home after a trip, and out of a drive that is paused.
@@ -694,6 +701,7 @@ func _physics_process(dt: float) -> void:
 		jams.step(player)
 		traffic.step(dt, player)
 		hidden.step(dt, player)
+		parts.step(dt, player)
 		_music(trip.aboard.size())
 		trip.step(dt, player)
 		if state == DRIVING:

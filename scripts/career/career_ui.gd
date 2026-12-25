@@ -354,7 +354,7 @@ func _work() -> void:
 			button(_row(free), "Drive freely", func() -> void: work_pressed.emit("roam")).disabled = c.broken(car)
 		if c.is_owner():
 			for other in c.cars:
-				if other.uid != c.active:
+				if other.uid != c.active and c.restoring.whole(other.uid):
 					var v2 := _card(c.title(other), _where(other))
 					button(_row(v2), "Drive this one", func() -> void: c.drive_car(other.uid))
 			if not car.is_empty():
@@ -366,6 +366,8 @@ func _work() -> void:
 
 func _where(car: Dictionary) -> String:
 	var d := career.crew(car.uid, "driver")
+	if not career.restoring.whole(car.uid):
+		return "Found by the road, and waiting for its parts."
 	if not career.is_psv(car):
 		return "Parked. " + str(career.info(car).get("about", ""))
 	if car.uid == career.active:
@@ -414,7 +416,13 @@ func _garage() -> void:
 			_draw_page())
 		if reading:
 			c.logbook.show(self, v, car)
-		if c.is_psv(car):
+		if not c.restoring.whole(car.uid):
+			c.restoring.show(self, v, car)
+		if c.yard.fault(car.uid) != "":
+			var bad := c.yard.fault(car.uid)
+			text(v, UsedYard.FAULTS[bad][0], 21, BAD)
+			button(r, "Put it right, %s" % ksh(UsedYard.fix_cost(car.id, bad)), func() -> void: c.fix_fault(car.uid)).disabled = c.money < UsedYard.fix_cost(car.id, bad)
+		if c.can_work(car):
 			var building: bool = car.uid == _open_build
 			button(r, "Close build" if building else "Launch it!" if c.nganya.can_launch(car.uid) else "Build a nganya", func() -> void:
 				_open_build = -1 if building else int(car.uid)
@@ -475,6 +483,7 @@ func _buy() -> void:
 				_note = "Hongera! Paid in full. The keys are yours.").disabled = c.why_not_buy(id, false) != ""
 		if why != "":
 			text(v, why, 20, BAD, true)
+	YardUi.show(self)
 	text(_list, "Some cars are never for sale. Keep your eyes on the roadside.", 20, SOFT, true)
 	text(_list, "Garages", 26, YELLOW)
 	for id: String in Career.GARAGES:
