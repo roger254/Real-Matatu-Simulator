@@ -1,11 +1,13 @@
 name: Build
-# Started by hand: Actions > Build > Run workflow. On main it makes the tester build, on a tag such as v0.7.0 a release.
-# GitHub's account billing blocks runs for now. Once it works, start it by itself by adding under "on":
-#   push: {branches: [main], tags: ['v*']}
+# A push to main makes the tester build. A tag such as v0.7.0 on main makes a release.
+# The APK and AAB are kept with the run for 14 days, not published: the repository is public, so a GitHub release would be too.
 on:
+  push:
+    branches: [main]
+    tags: ['v*']
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: build-${{ github.ref }}
 jobs:
@@ -15,8 +17,6 @@ jobs:
     needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -64,13 +64,11 @@ jobs:
           fi
           GODOT=~/godot/godot BUNDLETOOL=~/bundletool.jar tools/build_android.sh
           rm -f "$RUNNER_TEMP"/upload.*
-      - name: Publish the tester build
-        if: github.ref == 'refs/heads/main'
-        run: |
-          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
-          gh release delete testers --cleanup-tag --yes 2>/dev/null || true
-          gh release create testers build/*.apk $(ls build/*.aab 2>/dev/null) --prerelease --target "$GITHUB_SHA" \
-            --title "Tester build $V" --notes "Latest build from main, commit $(git rev-parse --short HEAD): $(git log -1 --format=%s)"
-      - name: Publish the release
-        if: github.ref_type == 'tag'
-        run: gh release create "$GITHUB_REF_NAME" build/*.apk build/*.aab --verify-tag --title "Real Matatu Simulator $GITHUB_REF_NAME" --generate-notes
+      - uses: actions/upload-artifact@v7
+        with:
+          name: real-matatu-simulator-${{ github.ref_name }}
+          path: |
+            build/*.apk
+            build/*.aab
+          retention-days: 14
+          compression-level: 0

@@ -153,6 +153,7 @@ func _place_hailers() -> void:
 		p.position = route.point(s, side, StreetSet.ground(route, s))
 		p.rotation.y = route.yaw_at(s) - PI / 2.0
 		add_child(p)
+		Vehicles.act(p, "hail")
 		hailers.append({"node": p, "s": s, "dest": i + 1, "wait": 0.0})
 
 
@@ -179,6 +180,7 @@ func _board(w: Dictionary, paid: int, p: Player) -> void:
 	sound.emit("coin")
 	message.emit("+ KSh %d fare" % paid, true)
 	var door := route.point(p.s - 0.6, p.d - 1.1, 0.1)
+	Vehicles.act(w.node, "run")
 	var tw := create_tween()
 	tw.tween_property(w.node, "position", door, 0.4)
 	tw.tween_callback(w.node.queue_free)
@@ -308,8 +310,10 @@ func _drop(a: Dictionary, p: Player) -> void:
 	n.position = route.point(p.s - 0.6, p.d - 1.1, 0.1)
 	n.rotation.y = p.yaw + PI / 2.0
 	add_child(n)
+	Vehicles.act(n, "walk")
 	var tw := create_tween()
 	tw.tween_property(n, "position", route.point(p.s - 1.0 + rng.randf_range(-4.0, 4.0), -13.6, 0.16), 1.0)
+	tw.tween_callback(Vehicles.act.bind(n, "idle"))
 	tw.tween_interval(6.0)
 	tw.tween_callback(n.queue_free)
 
