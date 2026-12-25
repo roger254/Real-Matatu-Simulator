@@ -44,6 +44,7 @@ var quality := Quality.new()
 var take_turns := false       # the test driver takes every back road
 var _crews := 0              # vehicles following in a convoy, 0 on other drives
 var roam: Roam                # set while driving freely
+var next_page := "work"       # the page the menu opens on after this drive
 var _choice := -1
 var _turning := false
 var _shift_next := false      # as the conductor, while you may not drive
@@ -160,7 +161,7 @@ func _ready() -> void:
 	add_child(otis)
 	MapData.roads()              # before the first trip: it borrows the numbers in Route
 	mini = MiniMap.new()
-	mini.tapped.connect(_open_map)
+	mini.tapped.connect(func() -> void: _open_map())
 	hud._game.add_child(mini)
 	area = AreaMap.new()
 	add_child(area)
@@ -173,6 +174,7 @@ func _ready() -> void:
 	add_child(places)
 	places.setup(self)
 	area.places = places
+	mini.guide = places.guide
 	help_ui = HelpUi.new()
 	add_child(help_ui)
 	help_ui.setup(self)
@@ -227,7 +229,8 @@ func _menu() -> void:
 	state = MENU
 	hud.show_game(false)
 	hud._panel.visible = false
-	career_ui.open()
+	career_ui.open(next_page)
+	next_page = "work"
 
 
 func _new_trip(conducting := false) -> void:
@@ -391,7 +394,7 @@ func _junction() -> void:
 	elif route.is_panya(from):
 		hud.offer("%s is %s ahead. You know a short cut here." % [Route.ALL[route.id].road, jams.report(from)], "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	else:
-		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
+		hud.offer("%s is %s ahead. %s is longer and rough%s." % [Route.ALL[route.id].road, jams.report(from), back[0], "" if jams.report(from) == "moving well" else ", but it may be quicker"],
 			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	if _turning and player.s > Route.turn_off(from) - 2.0:
 		_take_back_road(from, back[0])
@@ -404,6 +407,8 @@ func _ways_on() -> bool:
 		_choice = -1
 		return false
 	var ways := Roam.ways(route)
+	if _choice < 0:
+		_choice = places.guide.pick(ways)
 	hud.choose("You are reaching %s. Where to?" % route.stage_name(Route.STAGE_S.size() - 1), ways.map(func(w: Dictionary) -> String: return w.text), _choice)
 	if _choice >= 0 and player.s > end + 20.0 or player.s > end + 60.0:
 		roam.take(ways[maxi(_choice, 0)])
@@ -590,6 +595,11 @@ func _panel_pressed(home := false) -> void:
 func _on_work(kind: String) -> void:
 	career_ui.close()
 	roam = Roam.new() if kind == "roam" else null
+	places.guide.look()
+	if roam and places.guide.way.has("legs"):
+		var leg: Dictionary = places.guide.way.legs[0]      # start on the road the map shows
+		roam.road = leg.road
+		roam.back = leg.to < leg.from
 	_crews = int(kind.trim_prefix("convoy")) if kind.begins_with("convoy") else 0
 	night_shift = kind == "night"
 	var saved := TripSave.peek(career) if kind == "resume" else {}
@@ -652,9 +662,14 @@ func _pause() -> void:
 		replay_ui.offer()
 
 
-func _open_map() -> void:
-	if state == DRIVING:
-		_paused_from = state
+## Opens the area map, on one of its pages if you name it. Also from the pause menu of a drive.
+func _open_map(tab := "") -> void:
+	if opening or places.tests.running >= 0:
+		return
+	if tab != "":
+		area.tab = tab
+	if state == DRIVING or state == PAUSED and _paused_from == DRIVING:
+		_paused_from = DRIVING
 		state = PAUSED
 		sfx.engine(false)
 		hud.show_game(false)
