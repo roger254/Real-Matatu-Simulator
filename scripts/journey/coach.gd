@@ -91,10 +91,10 @@ func patient() -> bool:
 	return not quiet() and main.career.shifts == 0 and main.conductor.asked < 3
 
 
-## The very first trip is only driving, stopping and carrying people. Requests, people for other roads and the back
-## road come with the second one.
+## The very first shift and the very first trip are only the work itself. Police checks, requests, people for other
+## roads and the back road come with the second ones.
 func calm() -> bool:
-	return not quiet() and main.career.trips == 0 and main.career.licensed
+	return not quiet() and (main.career.trips == 0 if main.career.licensed else main.career.shifts == 0)
 
 
 ## Where we are, in the words of the lessons, or nothing when something else is on the screen.

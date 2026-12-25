@@ -193,6 +193,8 @@ func _wanted() -> bool:
 		return always == 1
 	var t: Trip = _main.trip
 	var chance := FOR_EACH * t.overload()
+	if _main.coach.calm():
+		return false
 	if not t.free_drive:
 		chance += CHANCE
 	var car := _car()

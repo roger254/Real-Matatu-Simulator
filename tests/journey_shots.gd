@@ -107,6 +107,8 @@ func _run() -> void:
 			if main.state == 3:
 				break
 			var g: ConductorGame = main.conductor
+			if main.police.state == PoliceStop.SCENE:
+				main.police.release()
 			if main.coach.lesson != "" or not g.visible or i % 45 != 0:
 				continue
 			if not g.question.is_empty():
