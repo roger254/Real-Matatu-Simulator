@@ -62,7 +62,10 @@ func _initialize() -> void:
 	main.weather.damage = 6.0
 	main.rules._offence("red")
 	extra(FareRun).argued = 3
+	c.lost.story = "phone"
+	c.lost.beat = 2
 	main.trip._finish()
+	await play(90)
 	await snap("bill")
 	main._panel_pressed()
 	c.fares.grudge = 0
@@ -71,6 +74,41 @@ func _initialize() -> void:
 	await process_frame
 	main.career_ui._scroll.set_deferred("scroll_vertical", 260)
 	await snap("fares")
+	c.lost.found = "hen"
+	c.standing.days = 3
+	c.night.last_day = 2
+	c.night.streak = 1
+	c.night.done = 1
+	main.career_ui.open("work")
+	await process_frame
+	main.career_ui._scroll.set_deferred("scroll_vertical", 0)
+	await snap("hen")
+	c.return_lost()
+	await process_frame
+	main.career_ui._scroll.set_deferred("scroll_vertical", 0)
+	await snap("story")
+	main.career_ui._scroll.set_deferred("scroll_vertical", 1150)
+	await snap("night_card")
+	Weather.force = 0
+	main.career_ui.work_pressed.emit("night")
+	await play(100)
+	await snap("night_stage")
+	for at: Array in [["night_street", 330.0], ["night_far", 900.0]]:
+		main.player.s = at[1]
+		main.player.d = Route.LANE_OUTER
+		main.player.position = main.route.point(at[1], Route.LANE_OUTER)
+		main.player.yaw = main.route.yaw_at(at[1])
+		await play(40)
+		await snap(at[0])
+	var run: NightRun = extra(NightRun)
+	run.tired = 0.9
+	run._nod = 9.0
+	main.player.speed = 8.0
+	await play(30)
+	await snap("nodding")
+	main.night_shift = false
+	main.roam = null
+	main._menu()
 	main.career_ui.open("record")
 	await process_frame
 	main.career_ui._scroll.set_deferred("scroll_vertical", 330)

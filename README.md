@@ -17,6 +17,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/career/career_ui.gd` the screen between trips; `conductor_game.gd` the fare and change game; `cabin.gd` the inside of the matatu, with seated passengers
 - `scripts/weather.gd` rain: how often, grip, puddles over `Route.POTHOLES`, and damage to the car (tune at the top). `shaders/rain.gdshader`, `splash.gdshader` and `puddle.gdshader` draw it; `street.gdshader` reads the global `wet`
 - `scripts/fun/` what makes a trip worth repeating: `hustle.gd` side jobs before a trip, `streak.gd` pay for smooth driving, `goals.gd` the nearest reward on the result screen, `radio.gd` music and the time of day
+- `scripts/trip_extra.gd` the base for passenger features that live for one trip: `fill_or_go.gd`, `requests.gd`, `fare_run.gd` and `night_run.gd` in `scripts/career/`. `scripts/night.gd` draws the dark, `lost_found.gd` holds the lost property stories
 - `assets/music/` radio tracks, one folder for each time of day. Its README says how to add one and which licences are allowed
 - A trip's result may hold `extra`, a list of `[label, amount]` lines that `Career.finish_trip` adds to the bill
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts

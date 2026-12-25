@@ -16,13 +16,17 @@ uniform float glow = 0.0;
 uniform float gain = 1.0;
 uniform vec3 light_gain = vec3(1.75);
 global uniform float wet;
+global uniform float night;
+uniform float lamps = 1.0;  // 1 where street lamps stand along the middle of the road
 uniform float soak = 1.0; // grass drinks the rain instead of shining
 varying vec3 wpos;
 varying float level;
 varying vec3 pane;
+varying vec3 up;
 
 void vertex() {
 	wpos = VERTEX;
+	up = NORMAL;
 	vec3 unused = VERTEX;
 	bend(unused, TANGENT);
 	bend(VERTEX, NORMAL);
@@ -61,6 +65,20 @@ void fragment() {
 	if (glass > 0.0) {
 		NORMAL = normalize(NORMAL + (pane + (g - 0.5) * 0.35) * glass);
 		SPECULAR = 0.75;
+	}
+	if (night > 0.0) {
+		// Moonlight, then the two lamps over this place: a pool on the ground and a fading wash up the walls.
+		l *= mix(vec3(1.0), vec3(0.085, 0.11, 0.17), night);
+		vec3 to = vec3(sign(wpos.x) * 2.6 - wpos.x, 9.2 - wpos.y, (round(wpos.z / 40.0) * 40.0) - wpos.z);
+		float r = length(to);
+		float hit = max(dot(normalize(up), to / r), 0.0) * smoothstep(-0.3, 1.0, to.y);
+		l += vec3(1.0, 0.62, 0.3) * night * lamps * hit * 190.0 / (r * r + 60.0);
+		EMISSION *= mix(1.0, 1.5, night);
+		if (glass > 0.0) {
+			// Somebody is still up behind one window in four.
+			float home = fract((pane.x + pane.y + pane.z) * 7.31);
+			EMISSION += night * step(0.75, home) * mix(vec3(0.42, 0.29, 0.13), vec3(0.28, 0.32, 0.34), step(0.92, home));
+		}
 	}
 	IRRADIANCE = vec4(l, 1.0);
 }
