@@ -156,6 +156,13 @@ static func all() -> Array[Dictionary]:
 		m._second_pressed()}))
 	_garage(out)
 	_long_game(out)
+	# ---- Sharing
+	out.append(scene("Sharing", "One seat left, then a replay", "At Pangani with one seat left. Drive off once it is full, wait a little, then pause and tap Replay.", {"kind": "drive", "after": func(m: Node) -> void:
+		at(m, Route.STAGE_S[1], 0.0, Route.BAY_D)
+		while m.trip.aboard.size() < m.trip.seats - 1:
+			m.trip.aboard.append(m.trip.aboard[0].duplicate())
+		m.trip.aboard.resize(m.trip.seats - 1)}))
+
 	return out
 
 

@@ -103,7 +103,7 @@ func setup(c: Career) -> void:
 	v.add_child(_foot)
 	career.changed.connect(func() -> void:
 		if visible:
-			_draw_page.call_deferred())
+			_draw_later.call_deferred())
 	visible = false
 
 
@@ -233,6 +233,12 @@ func _tab_list() -> Array:
 	return out
 
 
+## Not after the tester menu has stopped this game for another city, whose roads this career does not know.
+func _draw_later() -> void:
+	if can_process():
+		_draw_page()
+
+
 func _draw_page() -> void:
 	var at := _scroll.scroll_vertical
 	_clear(_tabs)
@@ -326,6 +332,8 @@ func _work() -> void:
 		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
 			c.news.clear()
 			c.collect(), true)
+	elif PhoneLink.here() and not Help.notice and Reminder.works(c):
+		text(_list, "Want to know when your crews' earnings are full? Turn on the reminder under Help options.", 20, SOFT, true)
 	PassengerUi.lost(self)
 	if c.shifts + c.trips > 0:
 		dreams.card(self)
@@ -390,6 +398,8 @@ func _garage() -> void:
 		_card(CarData.CARS[id].name, "Otis is keeping it for you. Free or buy a parking place.", "Waiting")
 	if c.cars.is_empty():
 		_card("Empty for now", "Your first matatu will stand here. Look under Buy.")
+	if c.repairs == 0 and c.cars.any(func(x: Dictionary) -> bool: return x.wear >= 1.0):
+		text(_list, "Otis knows a mechanic. Your first full repair is half price.", 20, GOOD, true)
 	for car in c.cars:
 		var open_now: bool = car.uid == _open_car
 		var v := _card(c.title(car), _where(car), "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
@@ -557,7 +567,7 @@ func _record() -> void:
 	var c := career
 	EmpireUi.skills(self)
 	StandingUi.about(self)
-	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Ten clean trips in a row wipe your points." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
+	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Every clean trip takes one point off, and ten in a row wipe them all." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
 	_card("Trips driven: %d" % c.trips, "Best comfort %d%%. Hidden cars found: %d of %d." % [c.best_comfort, c.found.size(), CarData.CARS.values().filter(func(x: Dictionary) -> bool: return x.hidden).size()])
 	if c.record.is_empty():
 		_card("No offences", "Safi. Keep it that way.")

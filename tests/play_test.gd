@@ -129,12 +129,14 @@ func _offences() -> void:
 	put(195.0, -6.2, 40.0)
 	await frames(90)
 	ok("red" in ids(), "a red light is an offence")
+	PoliceStop.always = 0         # their own checks come by chance
 	main.world.signs.time = 1.0
 	put(2050.0, -6.2, 40.0)
 	main.world.signs.time = fposmod(-22.0, 26.0) + 1.0
 	var before := ids().size()
 	await frames(60)
 	ok(ids().size() == before, "a green light is not")
+	PoliceStop.always = -1
 	put(400.0, -10.6, 30.0)
 	main.player.locked = true
 	main.rules.caught.clear()
@@ -218,6 +220,7 @@ func _rain() -> void:
 	await frames(90)
 	ok(main.weather._water != water and main.weather._route == main.route, "a back road gets its own puddles")
 	var wear: float = c.cars[0].wear
+	c.repairs = 1
 	var cost := c.repair_cost(c.cars[0])
 	main.trip._finish()
 	ok(c.cars[0].wear > wear + 20.0 and c.repair_cost(c.cars[0]) > cost + 1000, "the car needs a repair")

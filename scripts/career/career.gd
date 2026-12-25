@@ -11,6 +11,7 @@ const VERSION := 2
 const CONDUCTOR_PAY := 200
 const LICENCE_COST := 1600
 const TRUST_NEEDED := 5
+const KNOWN_AFTER := 20       # trips after which Otis speaks for you, however they went
 const DEPOSIT_SHARE := 0.4
 const LOAN_TRIPS := 50
 const MAX_LOANS := 3
@@ -18,6 +19,7 @@ const LATE_FEE := 50
 const FUEL := 300
 const SACCO_FEE := 150
 const REPAIR_PER_POINT := 50
+const FIRST_REPAIR := 0.5      # the first full repair costs this share, so a rough start is no dead end
 const DAMAGE_SHARE := 15
 # For each passenger too many who rides the whole way: more fuel, as a share, and more wear, in percent.
 const HEAVY_FUEL := 0.05
@@ -124,6 +126,7 @@ var record: Array = []              # latest offences: [label, fine]
 var waiting_money := 0              # earned by crews and property, not yet collected
 var news: Array = []
 var next_uid := 1
+var repairs := 0                    # full repairs paid for
 var last_seen := 0
 var roadside := {}                  # what the features in scripts/places/ save, one key each
 var fuel_price := 1.0               # today's price against the normal one
@@ -319,6 +322,9 @@ func finish_trip(r: Dictionary) -> Dictionary:
 			trust = mini(trust + 1, 99)
 		elif r.fines > 0:
 			trust = maxi(trust - 1, 0)
+		if trips >= KNOWN_AFTER and trust < TRUST_NEEDED:
+			trust = TRUST_NEEDED
+			news.append("Otis: \"%d trips and still here. I told the SACCO you are one of us. They will let you buy a matatu.\"" % KNOWN_AFTER)
 	else:
 		var fuel := trip_fuel(car)
 		bill.append(["Fuel", -fuel])
@@ -405,11 +411,13 @@ func _add_points(offences: Array) -> void:
 		clean_trips = 0
 	else:
 		clean_trips += 1
+		points = maxi(points - 1, 0)      # so an ordinary driver is not a conductor every few days
 		if clean_trips >= 10 and points > 0:
 			points = 0
-			served = 0
 			clean_trips = 0
 			news.append("Ten clean trips in a row. Your demerit points are wiped.")
+	if points == 0:
+		served = 0
 	for step: Array in SUSPENSIONS:
 		if points >= step[0]:
 			if served < step[0]:
@@ -724,6 +732,8 @@ func fuel_cost(car: Dictionary, set_up := {}) -> int:
 
 func repair_cost(car: Dictionary) -> int:
 	var per := REPAIR_PER_POINT * (0.8 if "car_wash" in property else 1.0)
+	if repairs == 0:
+		per *= FIRST_REPAIR
 	return int(ceilf(car.wear) * per)
 
 
@@ -736,6 +746,7 @@ func repair(uid: int) -> bool:
 	var paid := mini(full, money)
 	car.wear = 0.0 if paid == full else car.wear * (1.0 - paid / float(full))
 	money -= paid
+	repairs += int(paid == full)
 	_done()
 	return true
 
@@ -988,7 +999,7 @@ func _done() -> void:
 	changed.emit()
 
 
-const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "trust", "home", "points", "clean_trips", "suspended", "served", "waiting_money", "next_uid", "last_seen", "active"]
+const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "trust", "home", "points", "clean_trips", "suspended", "served", "waiting_money", "next_uid", "repairs", "last_seen", "active"]
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:

@@ -88,7 +88,12 @@ func _buying() -> void:
 	ok(not c.upgrade(car.uid, "engine"), "three levels at most")
 	car.wear = 100.0
 	ok(c.broken(car) and c.mods(car).top_speed < 1.12, "a worn out matatu pulls worse")
+	var half := c.repair_cost(car)
+	var worn: float = car.wear
 	ok(c.repair(car.uid) and car.wear == 0.0, "repair mends it")
+	car.wear = worn
+	ok(absi(c.repair_cost(car) - half * 2) <= 1 and c.repairs == 1, "the first full repair is half price")
+	car.wear = 0.0
 	car.wear = 50.0
 	c.money = 100
 	ok(c.repair(car.uid) and c.money == 0 and car.wear < 50.0 and car.wear > 0.0, "part repair with little money")
@@ -114,13 +119,20 @@ func _record() -> void:
 		c.finish_shift(1.0, 0)
 	ok(c.can_drive() and c.points == 12, "three shifts bring it back, the points stay")
 	c.finish_trip(trip())
-	ok(c.can_drive(), "the same step is not served twice")
+	ok(c.can_drive() and c.points == 11, "the same step is not served twice, and a clean trip takes a point off")
 	c.finish_trip(trip(1700, [red]))
 	ok(c.suspended == 6, "fourteen points suspend for longer")
 	c.suspended = 0
 	for i in 10:
 		c.finish_trip(trip())
-	ok(c.points == 0, "ten clean trips wipe the points")
+	ok(c.points == 0 and c.served == 0, "ten clean trips wipe the points")
+	var rough := fresh(5000)
+	rough.licensed = true
+	for i in Career.KNOWN_AFTER - 1:
+		rough.finish_trip(trip(900))
+	ok(rough.why_no_car() != "", "poor trips earn no trust at first")
+	rough.finish_trip(trip(900))
+	ok(rough.why_no_car() == "", "after %d trips the SACCO knows you anyway" % Career.KNOWN_AFTER)
 
 
 func _garages() -> void:

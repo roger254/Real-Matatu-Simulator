@@ -20,6 +20,10 @@ close() { # what, bytes, bytes
 
 facts "$1" > "$W/a"; facts "$2" > "$W/b"
 cat "$W/b"
+# The one permission that only the Gradle build has: the optional notice about the crews' earnings (addons/matatu_phone).
+OURS=android.permission.POST_NOTIFICATIONS
+grep -q "$OURS" "$W/b" || { echo "The notice has lost its permission"; BAD=1; }
+sed -i "/$OURS/d" "$W/b"
 same "name, version, permissions and phones" "$W/a" "$W/b"
 if grep -q "android.permission.INTERNET" "$W/b"; then echo "The Gradle build asks for the internet"; BAD=1; fi
 for i in 1 2; do unzip -Z1 "${!i}" 'assets/*' | grep -v '^assets/dexopt/' | sort > "$W/files$i"; done
@@ -28,7 +32,7 @@ close "APK" "$(stat -c %s "$1")" "$(stat -c %s "$2")"
 if [ $# -ge 4 ]; then
 	for i in 3 4; do
 		java -jar "$BUNDLETOOL" validate --bundle="${!i}" > /dev/null
-		java -jar "$BUNDLETOOL" dump manifest --bundle="${!i}" | grep -oE '<uses-permission[^>]*android:name="[^"]*"|package="[^"]*"|android:versionCode="[^"]*"|(min|target)SdkVersion="[^"]*"' | sort > "$W/m$i"
+		java -jar "$BUNDLETOOL" dump manifest --bundle="${!i}" | grep -oE '<uses-permission[^>]*android:name="[^"]*"|package="[^"]*"|android:versionCode="[^"]*"|(min|target)SdkVersion="[^"]*"' | grep -v "$OURS" | sort > "$W/m$i"
 		java -jar "$BUNDLETOOL" build-apks --bundle="${!i}" --output="$W/$i.apks" > /dev/null
 		java -jar "$BUNDLETOOL" get-size total --apks="$W/$i.apks" | tail -1 | cut -d, -f2 | tr -dc 0-9 > "$W/size$i"
 	done

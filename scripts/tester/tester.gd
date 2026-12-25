@@ -89,6 +89,10 @@ func setup(m: Node) -> void:
 		mark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		move_child(mark, 0)
+	if "--try-phone" in OS.get_cmdline_user_args():
+		var one: Node = preload("phone_try.gd").new()
+		one.main = main
+		add_child(one)
 
 
 func _process(_dt: float) -> void:
