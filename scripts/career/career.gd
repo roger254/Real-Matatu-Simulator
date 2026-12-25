@@ -112,6 +112,9 @@ var waiting_money := 0              # earned by crews and property, not yet coll
 var news: Array = []
 var next_uid := 1
 var last_seen := 0
+var roadside := {}                  # what the features in scripts/places/ save, one key each
+var fuel_price := 1.0               # today's price against the normal one
+var fuel_card := 0.0                # fuel already paid for, in shillings at the normal price
 
 
 func _init(save_path := PATH) -> void:
@@ -173,13 +176,18 @@ func pick_riders(anyone: bool) -> void:
 	_done()
 
 
+## What a trip burns, at the normal price.
+func fuel_need(car: Dictionary) -> float:
+	return fuel_cost(car) * Route.ALL[route_now()].fuel
+
+
 func trip_fuel(car: Dictionary) -> int:
-	return int(fuel_cost(car) * Route.ALL[route_now()].fuel / 10.0) * 10
+	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price / 10.0) * 10
 
 
 ## Fuel for a free roam, by distance.
 func roam_fuel(metres: float) -> int:
-	return int(ceilf(fuel_cost(active_car()) * metres / 2300.0 / 10.0)) * 10
+	return int(ceilf(fuel_cost(active_car()) * fuel_price * metres / 2300.0 / 10.0)) * 10
 
 
 ## Pays for a free roam. It does not move the day on or count as a trip.
@@ -763,7 +771,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -799,6 +807,7 @@ func load_save() -> void:
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	story.restore(data)
 	station = data.station if data.get("station") in Radio.ORDER else "gospel"
+	roadside = data.roadside if data.get("roadside") is Dictionary else {}
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))

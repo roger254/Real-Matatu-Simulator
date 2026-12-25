@@ -90,6 +90,10 @@ static var POTHOLES: Array[Vector3] = []
 static var BACK: Array[float] = [0.0, 0.0]
 ## For each stretch in LAYOUT: 0 wide tar, 1 a narrow back road, 2 a narrow dirt road.
 static var _narrow := PackedByteArray()
+## Short cuts the player has found, in the same form as "back": route -> {stage: [name, stretches]}.
+static var PANYA := {}
+## Stretches between stages whose holes have been repaired: route -> list.
+static var MENDED := {}
 
 var id := FIRST
 var reversed_trip := false
@@ -115,7 +119,7 @@ func _init(is_reversed: bool, which := current, turned_off := -1) -> void:
 		if on_detour(s):
 			# The back road winds, and meets the main road again in its own direction.
 			var t := (s - BACK[0]) / (BACK[1] - BACK[0])
-			yaw = lerpf(_main_yaw(BACK[0]), _main_yaw(BACK[1] - _shift), smoothstep(0.0, 1.0, t)) + 0.34 * sin(t * PI) * sin(t * TAU * 1.5)
+			yaw = lerpf(_main_yaw(BACK[0]), _main_yaw(BACK[1] - _shift), smoothstep(0.0, 1.0, t)) + 0.34 * minf((BACK[1] - BACK[0]) / 380.0, 1.0) * sin(t * PI) * sin(t * TAU * 1.5)
 			p.y = lerpf(_main_height(BACK[0]), _main_height(BACK[1] - _shift), smoothstep(0.0, 1.0, t))
 		_pos.append(p)
 		_yaw.append(yaw)
@@ -136,7 +140,20 @@ func _main_height(s: float) -> float:
 
 ## [name, stretches] of the back road that leaves after a stage, or nothing.
 func back_road(after: int) -> Array:
-	return ALL[id].back.get(STAGE_S.size() - 2 - after if reversed_trip else after, [])
+	var i := STAGE_S.size() - 2 - after if reversed_trip else after
+	return ALL[id].back.get(i, PANYA.get(id, {}).get(i, []))
+
+
+func is_panya(after: int) -> bool:
+	return PANYA.get(id, {}).has(STAGE_S.size() - 2 - after if reversed_trip else after)
+
+
+## The stretch between two stages that s lies in, counted from the start of the route.
+func stretch_of(s: float) -> int:
+	var i := 0
+	while i < STAGE_S.size() - 2 and s >= STAGE_S[i + 1]:
+		i += 1
+	return STAGE_S.size() - 2 - i if reversed_trip else i
 
 
 ## Where to turn off for it.
@@ -205,6 +222,8 @@ func _pothole(rng: RandomNumberGenerator, s: float) -> void:
 		if s > x - 9.0 and s < x + CROSSING + 6.0:
 			return
 	if near_stage(s, 8.0) or limit_at(s) > 60.0:
+		return
+	if not on_detour(s) and stretch_of(s) in MENDED.get(id, []):
 		return
 	POTHOLES.append(hole)
 
