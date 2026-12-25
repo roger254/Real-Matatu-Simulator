@@ -220,7 +220,7 @@ static func on_back(s: float) -> bool:
 
 
 static func _narrow_at(s: float) -> int:
-	return _narrow[clampi(int((s - START) / TILE), 0, _narrow.size() - 1)]
+	return 0 if _narrow.is_empty() else _narrow[clampi(int((s - START) / TILE), 0, _narrow.size() - 1)]
 
 
 ## "tarmac", "rough" or "dirt".
