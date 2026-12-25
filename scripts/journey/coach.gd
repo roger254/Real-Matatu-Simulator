@@ -1,16 +1,21 @@
 class_name Coach
 extends CanvasLayer
-## Otis explains the game while it is played: a small plate with his words, and a light round the thing he means.
+## Otis explains the game while it is played: a small plate with his words, and a big arrow to the thing he means.
+## Everything else on the screen goes darker meanwhile, less on a road that keeps moving.
 ## The buttons are read in _input like the driving buttons, so a thumb can stay on the pedal.
 
 const REST := 9.0             # seconds between two lessons on the road
 const A_DAY := 2              # lessons for one trip, after the first one, besides those that can not wait
 const LONGEST := 14.0         # a lesson that needs nothing goes by itself
 const WIDE := 560.0
+const DARK := 0.52            # how dark the rest goes while the game waits
+const DUSK := 0.32            # and while it goes on
+const ARROW := 136.0          # how long the arrow is
 
 var main: Node
 var lesson := ""
 var _root: Control
+var _dim: ColorRect
 var _light: Control
 var _box: PanelContainer
 var _words: Label
@@ -31,6 +36,12 @@ func setup(m: Node) -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+	_dim = ColorRect.new()
+	_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.material = ShaderMaterial.new()
+	_dim.material.shader = preload("res://shaders/spotlight.gdshader")
+	_root.add_child(_dim)
 	_light = Control.new()
 	_light.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_light.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -295,7 +306,7 @@ func _put() -> void:
 	var target := spot(Lessons.ALL[lesson].spot)
 	var spots: Array[Vector2] = [Vector2((screen.x - sz.x) * 0.5, 196.0), Vector2((screen.x - sz.x) * 0.5, screen.y - sz.y - 130.0), Vector2((screen.x - sz.x) * 0.5, screen.y - sz.y - 20.0), Vector2(360.0, 300.0)]
 	if at == "menu":
-		spots = [Vector2(screen.x - sz.x - 40.0, 226.0), Vector2(screen.x - sz.x - 250.0, 156.0), Vector2(24.0, screen.y - sz.y - 24.0)]
+		spots = [Vector2(screen.x - sz.x - 40.0, 226.0), Vector2(screen.x - sz.x - 40.0, 130.0), Vector2(24.0, screen.y - sz.y - 24.0)]
 	elif at == "shift":
 		spots = [Vector2(24.0, screen.y - sz.y - 24.0), Vector2(24.0, 90.0)]
 	var best := spots[0]
@@ -306,32 +317,79 @@ func _put() -> void:
 	_box.position = best.clamp(Vector2(8, 8), (screen - sz - Vector2(8, 8)).max(Vector2(8, 8)))
 
 
+## The clear spot round a thing: a circle for the round buttons, else a box with round corners.
+func _hole(r: Rect2) -> Rect2:
+	if not Lessons.ALL[lesson].spot in ROUND:
+		return r.grow(10.0)
+	var half := maxf(r.size.x, r.size.y) * 0.5 + 10.0
+	return Rect2(r.get_center() - Vector2.ONE * half, Vector2.ONE * half * 2.0)
+
+
 func _draw_light() -> void:
 	if lesson == "":
 		return
 	var r := spot(Lessons.ALL[lesson].spot)
-	var all := Rect2(Vector2.ZERO, _light.size)
-	if holding():
-		# Everything but the thing itself goes darker.
-		var dark := Color(0, 0, 0, 0.45)
-		if r.has_area():
-			var g := r.grow(8.0).intersection(all)
-			_light.draw_rect(Rect2(0, 0, all.size.x, g.position.y), dark)
-			_light.draw_rect(Rect2(0, g.end.y, all.size.x, all.size.y - g.end.y), dark)
-			_light.draw_rect(Rect2(0, g.position.y, g.position.x, g.size.y), dark)
-			_light.draw_rect(Rect2(g.end.x, g.position.y, all.size.x - g.end.x, g.size.y), dark)
-		else:
-			_light.draw_rect(all, dark)
-	if r.has_area():
-		var beat := 0.5 + 0.5 * sin(_time * 5.0)
-		var st := StyleBoxFlat.new()
-		st.draw_center = false
-		st.set_border_width_all(5)
-		st.border_color = Color(Hud.YELLOW, 0.65 + 0.35 * beat)
-		var out := r.grow(8.0 + 5.0 * beat)
-		var circle: bool = Lessons.ALL[lesson].spot in ["gas", "brake", "horn", "radio", "pause", "more", "round"]
-		st.set_corner_radius_all(int(out.size.y * 0.5) if circle else 12)
-		_light.draw_style_box(st, out)
+	var there := r.has_area()
+	var h := _hole(r) if there else Rect2()
+	var corner := h.size.y * 0.5 if Lessons.ALL[lesson].spot in ROUND else 14.0
+	var m: ShaderMaterial = _dim.material
+	m.set_shader_parameter("area", _light.size)
+	m.set_shader_parameter("hole", Vector4(h.position.x, h.position.y, h.size.x, h.size.y))
+	m.set_shader_parameter("corner", corner)
+	m.set_shader_parameter("dark", (DARK if holding() or there and Lessons.ALL[lesson].at == "menu" else DUSK if there else 0.0) * clampf(_time * 4.0, 0.0, 1.0))
+	if not there:
+		return
+	var beat := 0.5 + 0.5 * sin(_time * 5.0)
+	var st := StyleBoxFlat.new()
+	st.draw_center = false
+	st.set_border_width_all(6)
+	st.border_color = Color(Hud.YELLOW, 0.7 + 0.3 * beat)
+	st.set_corner_radius_all(int(corner) + 4)
+	_light.draw_style_box(st, h.grow(4.0))
+	var way := _way(h)
+	_arrow(_edge(h, way) - way * (12.0 + 16.0 * beat), way)
+
+
+## The point where a line through the middle, going this way, enters the clear spot.
+func _edge(h: Rect2, way: Vector2) -> Vector2:
+	var half := h.size * 0.5
+	if Lessons.ALL[lesson].spot in ROUND:
+		return h.get_center() - way * half.x
+	var far := minf(half.x / absf(way.x) if absf(way.x) > 0.01 else INF, half.y / absf(way.y) if absf(way.y) > 0.01 else INF)
+	return h.get_center() - way * far
+
+
+## Which way the arrow points: it stays on the screen and off Otis's plate, and comes from his side when it can.
+func _way(h: Rect2) -> Vector2:
+	var all := Rect2(Vector2.ZERO, _light.size).grow(-4.0)
+	var plate := Rect2(_box.position, _box.size).grow(6.0)
+	var from := (h.get_center() - plate.get_center()).normalized()
+	var best := Vector2.DOWN
+	var least := INF
+	for i in 8:
+		var way := Vector2.from_angle(i * PI * 0.25)
+		var tip := _edge(h, way) - way * 10.0
+		var side := way.orthogonal() * 48.0
+		var body := Rect2(tip, Vector2.ZERO)
+		for p: Vector2 in [tip - way * 40.0 + side, tip - way * 40.0 - side, tip - way * (ARROW + 18.0) + side * 0.5, tip - way * (ARROW + 18.0) - side * 0.5]:
+			body = body.expand(p)
+		var off := body.get_area() - body.intersection(all).get_area()
+		var cost := off * 3.0 + body.intersection(plate).get_area() * 2.0 - way.dot(from) * 900.0
+		if cost < least:
+			least = cost
+			best = way
+	return best
+
+
+func _arrow(tip: Vector2, way: Vector2) -> void:
+	var side := way.orthogonal()
+	var neck := tip - way * 66.0
+	var tail := tip - way * ARROW
+	var shape := PackedVector2Array([tip, neck + side * 52.0, neck + side * 23.0, tail + side * 23.0, tail - side * 23.0, neck - side * 23.0, neck - side * 52.0])
+	_light.draw_colored_polygon(shape, Hud.YELLOW)
+	shape.append(tip)
+	shape.append(shape[1])
+	_light.draw_polyline(shape, Hud.INK, 6.0, true)
 
 
 ## Otis himself, photographed once.
@@ -368,3 +426,4 @@ func _portrait() -> Texture2D:
 
 
 const OTIS := "p0"
+const ROUND := ["gas", "brake", "horn", "more", "round"]

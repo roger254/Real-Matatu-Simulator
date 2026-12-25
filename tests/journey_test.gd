@@ -164,5 +164,18 @@ func _play() -> void:
 			coach._close()
 	Help.big = false
 	ok(true, "every plate was laid out")
+	# The arrow points at everything on the driving screen without covering Otis or leaving the screen.
+	coach._box.position = Vector2(360, 196)
+	coach._box.size = Vector2(560, 200)
+	coach.lesson = "gas"
+	for id: String in main.hud._pads:
+		var h := coach._hole(main.hud._pads[id].get_global_rect())
+		if not h.has_area() or not main.hud._pads[id].is_visible_in_tree():
+			continue
+		var way := coach._way(h)
+		var tip := coach._edge(h, way)
+		var tail := tip - way * (Coach.ARROW + 28.0)
+		ok(Rect2(Vector2.ZERO, coach._root.size).has_point(tail) and not Rect2(coach._box.position, coach._box.size).has_point(tail) and h.grow(1.0).has_point(tip), "the arrow finds room beside %s" % id)
+	coach._close()
 	main.queue_free()
 	await frames(2)

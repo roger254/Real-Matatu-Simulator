@@ -69,7 +69,13 @@ func _draw_page() -> void:
 		"screen": _screen()
 		"phone": _reminder()
 		_: _driving()
-	CareerUi.button(_list, "Done", close, true, 28)
+	var feet := HBoxContainer.new()
+	feet.add_theme_constant_override("separation", 10)
+	_list.add_child(feet)
+	if main.tester:
+		var b := CareerUi.button(feet, "Tester menu", main.tester.ask, false, 24)
+		b.name = "Tester menu"
+	CareerUi.button(feet, "Done", close, true, 28).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	Help.grow(_list, 650.0)
 
 

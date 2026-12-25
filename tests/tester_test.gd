@@ -37,6 +37,42 @@ func arrived() -> void:
 	await frames(3)
 
 
+func _button(words: String) -> Button:
+	for b: Button in root.find_children("*", "Button", true, false):
+		if b.text == words and b.is_visible_in_tree():
+			return b
+	return null
+
+
+## The real code is not written here. The test has one of its own.
+func _code() -> void:
+	var pad: GDScript = load(TESTER + "keypad.gd")
+	ok(pad.lock.length() == 64 and pad.lock != pad.mix("1234") and pad.lock != pad.mix("0000"), "the lock is a hash, and not of an easy code")
+	pad.lock = pad.mix("9071")
+	ok(_button("Tester menu") == null, "the lobby has no tester button")
+	main.help_ui.open()
+	ok(_button("Tester menu") != null, "the settings have it")
+	_button("Tester menu").pressed.emit()
+	for k in "9070":
+		_button(k).pressed.emit()
+	ok(not main.tester.unlocked and not main.tester._root.visible and main.tester._keys.visible, "a wrong code opens nothing")
+	main._back()
+	ok(not main.tester.is_open() and main.help_ui.is_open(), "the back button closes the keys")
+	ShopUi.try_out = true
+	ok(main.shop.store == null, "there is no pretend shop before the code")
+	_button("Tester menu").pressed.emit()
+	for k in "9071":
+		_button(k).pressed.emit()
+	ok(main.tester.unlocked and main.tester._root.visible, "the right code opens the menu")
+	ok(main.shop.store != null and Shop.pretend, "and the pretend shop")
+	ShopUi.try_out = false
+	main.tester.close()
+	_button("Tester menu").pressed.emit()
+	ok(main.tester._root.visible, "the code is asked only once")
+	main.tester.close()
+	main.help_ui.close()
+
+
 func _initialize() -> void:
 	Career.test_path = REAL
 	Opening.in_tests = true
@@ -49,7 +85,8 @@ func _initialize() -> void:
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await frames(3)
-	ok(main.tester != null and main.tester._open.visible, "the menu shows the tester button")
+	ok(main.tester != null and not main.tester.is_open(), "a tester version starts like any other")
+	await _code()
 	ok(main.career.money == 777, "the real career is open")
 	main.tester.open()
 	ok(main.tester.is_open(), "the tester menu opens")
