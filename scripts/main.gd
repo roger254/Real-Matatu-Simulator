@@ -114,7 +114,7 @@ func _ready() -> void:
 	hud.round_pressed.connect(_turn_round)
 	hud.home_pressed.connect(_second_pressed)
 	hud.horn_pressed.connect(_horn)
-	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 3)
+	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 4)
 	hud.pause_pressed.connect(_pause)
 	player.bumped.connect(func(power: float, why: String) -> void:
 		sfx.play("crash" if why.contains("kerb") else "door")
@@ -757,7 +757,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_pressed() and not e.is_echo():
 		match e.keycode:
 			KEY_H: _horn()
-			KEY_C: cam_mode = (cam_mode + 1) % 3
+			KEY_C: cam_mode = (cam_mode + 1) % 4
 			KEY_ESCAPE: _pause()
 			KEY_M: area.close() if area.is_open() else _open_map()
 
@@ -772,6 +772,7 @@ func _camera(dt: float) -> void:
 	if garage.visible:
 		garage.place(cam, player)
 		return
+	var sitting := look.inside(player, cam_mode == 3 and not career_ui.visible)
 	if career_ui.visible:
 		# Your car stands to the right of the menu.
 		cam.fov = 50.0
@@ -783,6 +784,9 @@ func _camera(dt: float) -> void:
 	var f := Route.forward(_cam_yaw)
 	var fast := clampf(player.speed / Player.TOP_SPEED, 0.0, 1.0)
 	cam.fov = 62.0 + 10.0 * fast
+	if sitting and cam_mode == 3:
+		player.get_node("cockpit").look_out(cam, rise)
+		return
 	match cam_mode:
 		0:
 			cam.position = player.position - f * (7.6 + fast * 1.4) + Vector3(0, 3.7 - rise * 6.0, 0)
@@ -790,7 +794,7 @@ func _camera(dt: float) -> void:
 		1:
 			cam.position = player.position - f * 15.0 + Vector3(0, 9.0, 0)
 			cam.look_at(player.position + f * 9.0)
-		2:
+		_:
 			f = Route.forward(player.yaw)
 			cam.position = player.position + f * 2.5 + Vector3(0, 1.55, 0)
 			cam.position.y += rise * 2.5
