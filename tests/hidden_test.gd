@@ -54,7 +54,7 @@ func _initialize() -> void:
 		c.any_route = true
 		c.route = spot.get("route", Route.FIRST)
 		c.rongai_trips = int(spot.evening) if c.route == "rongai" else 0
-		main.career_ui.work_pressed.emit("drive")
+		main._on_work("drive")
 		await frames(5)
 		ok(main.hidden.placed.has(id), "%s waits by the road" % id)
 		if not main.hidden.placed.has(id):
@@ -75,7 +75,7 @@ func _initialize() -> void:
 		mine.wear = 0.0
 		c.active = mine.uid
 		c.trips = 0
-		main.career_ui.work_pressed.emit("drive")
+		main._on_work("drive")
 		await frames(5)
 		var p: Player = main.player
 		ok(p.car_id == id and is_equal_approx(p.length, CarData.CARS[id].length), "%s is the car you drive" % id)

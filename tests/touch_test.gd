@@ -37,7 +37,7 @@ func _run() -> void:
 	main.career.licensed = true
 	var p: Player = main.player
 	ok(p.kmh() == 0.0, "matatu waits at the stage")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	p = main.player
 	await frames(400)
 	ok(main.trip.aboard.size() == 9, "nine passengers board while parked")

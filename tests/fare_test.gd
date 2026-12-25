@@ -97,7 +97,7 @@ func _play() -> void:
 	FareBoard.force = 0
 	c.pick_fare(3)
 	main.career_ui.open("work")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	var t: Trip = main.trip
 	ok(t.price(100) == 170, "everyone pays the chosen fare")
 	await frames(300)
@@ -111,7 +111,7 @@ func _play() -> void:
 	main._panel_pressed()
 	FareBoard.force = 1
 	c.pick_fare(2)
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	ok(main.trip.waiting[0].size() == 11, "rush hour brings a crowd")
 	run = main.trip.extras.filter(func(x: TripExtra) -> bool: return x is FareRun)[0]
 	c.fares.grudge = 0

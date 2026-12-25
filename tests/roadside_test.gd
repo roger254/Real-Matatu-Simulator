@@ -49,7 +49,7 @@ func tap(at: Vector2, down := true) -> void:
 
 
 func drive() -> void:
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(2)
 	hub.breakdown._at = -1.0
 	hub.help.kind = ""

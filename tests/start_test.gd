@@ -151,7 +151,7 @@ func _help() -> void:
 	ok(p.in_gas and not p.in_brake and p.brake_cap == INF, "without the help the driver decides alone")
 	main._pause()
 	await frames(2)
-	ok(main.help_ui._open.visible, "the help can be opened from the pause screen")
+	ok(words(main.menu._box).contains("Settings and help"), "the help can be opened from the pause screen")
 	main.help_ui.open()
 	main.help_ui._pick("safe", true)
 	ok(CareerUi.GOOD == Color("8fd0ff") and main.world.signs._lamps[0].green[0].material_override.albedo_color == Help.SAFE_LIGHTS.green, "safe colours reach the words and the traffic lights")
@@ -217,7 +217,7 @@ func _carry_on() -> void:
 	await again()
 	c = main.career
 	ok(main.state == 0 and words(main.career_ui).contains("Carry on"), "after closing the app the menu offers to carry on")
-	main.career_ui.work_pressed.emit("resume")
+	main._on_work("resume")
 	t = main.trip
 	p = main.player
 	ok(main.state == 1 and t.route.detour == 1 and absf(p.s - at) < 0.1 and p.speed == 0.0, "at the same place on the back road")
@@ -232,7 +232,7 @@ func _carry_on() -> void:
 	main._pause()
 	main.hud.home_pressed.emit()
 	ok(main.state == 0 and words(main.career_ui).contains("Carry on to"), "it can be stopped by hand")
-	main.career_ui.work_pressed.emit("resume")
+	main._on_work("resume")
 	var money: int = c.money
 	main.trip._finish()
 	ok(main.state == 3 and not FileAccess.file_exists(TripSave.path(c)) and c.money != money, "a finished trip is paid once and gone")

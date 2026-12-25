@@ -24,6 +24,7 @@ func frames(n: int) -> void:
 func _initialize() -> void:
 	Career.test_path = PATH
 	SafeFile.drop(PATH)
+	load("res://scripts/tester/tester.gd").file = "user://steady_tester.json"
 	SafeFile.drop("user://steady_test_trip.dat")
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -193,9 +194,12 @@ func _fingers(scenes: int, start: int) -> void:
 			print("     %d %s" % [n, s.name])
 		main.tester._open.disabled = true       # it would start another game
 		for i in 30:
+			for b: Button in main.menu._box.find_children("*", "Button", true, false):
+				if b.name in ["Close the game", "Tester menu"]:
+					b.disabled = true      # these would end the test
 			var what := rng.randf()
 			if what < 0.6:
-				var buttons := root.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled and b.name != "Close the game")
+				var buttons := root.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled)
 				var at := Vector2(rng.randf_range(0, 1280), rng.randf_range(0, 720))
 				if not buttons.is_empty() and rng.randf() < 0.8:
 					at = buttons[rng.randi() % buttons.size()].get_global_rect().get_center()
@@ -209,4 +213,4 @@ func _fingers(scenes: int, start: int) -> void:
 				if rng.randf() < 0.3:
 					main.player.shove(main.player.s + rng.randf_range(5.0, 120.0), rng.randf_range(-9.0, -1.0))
 			await frames(rng.randi_range(1, 20))
-	ok(true, "%d scenes survived careless fingers" % scenes)
+	ok(main.is_inside_tree(), "%d scenes survived careless fingers" % scenes)

@@ -20,7 +20,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	for i in 5:
 		await process_frame
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	var g: ConductorGame = main.conductor
 	await create_timer(1.5).timeout
 	await snap("c1_call")
@@ -53,7 +53,7 @@ func _initialize() -> void:
 	await snap("c5_full")
 	main._end_shift()
 	main.career.licensed = true
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await create_timer(3.0).timeout
 	await snap("c6_drive")
 	main.trip.time = 70.0
@@ -71,7 +71,7 @@ func _initialize() -> void:
 	c.money = 20000
 	c.points = 9
 	c.buy_car(CarData.FIRST, true)
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await create_timer(1.0).timeout
 	main.rules._offence("red")
 	main.trip.tips = 40

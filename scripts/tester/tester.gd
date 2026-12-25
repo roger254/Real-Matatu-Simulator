@@ -6,7 +6,7 @@ extends CanvasLayer
 const Points := preload("points.gd")
 const Scenes := preload("scenes.gd")
 const Restart := preload("restart.gd")
-const SLOT := "user://tester.json"
+static var file := "user://tester.json"   # tests that run side by side each take their own
 
 # The Drive page: what is chosen, kept while you jump about.
 static var drive := {"kind": "drive", "point": "driver", "car": "", "city": "nairobi", "route": "kasarani", "back": false, "stage": 0, "rain": -1, "roads": -1}
@@ -23,7 +23,7 @@ var _scenes: Array[Dictionary] = []
 
 
 static func testing() -> bool:
-	return Career.slot == SLOT
+	return Career.slot == file
 
 
 func setup(m: Node) -> void:
@@ -56,9 +56,9 @@ func setup(m: Node) -> void:
 	CareerUi.text(top, "Tester menu", 32, Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if testing():
 		CareerUi.button(top, "Back to my real career", leave)
-	elif FileAccess.file_exists(SLOT):
+	elif FileAccess.file_exists(file):
 		CareerUi.button(top, "Carry on with the test career", func() -> void:
-			Career.slot = SLOT
+			Career.slot = file
 			_restart({}))
 	CareerUi.button(top, "Close", close, true)
 	_tabs = HFlowContainer.new()
@@ -112,8 +112,8 @@ func close() -> void:
 func go(plan: Dictionary) -> void:
 	if not testing():
 		main.career.store()
-	Career.slot = SLOT
-	for f: String in [SLOT, SLOT.trim_suffix(".json") + "_trip.dat"]:
+	Career.slot = file
+	for f: String in [file, file.trim_suffix(".json") + "_trip.dat"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	Weather.force = plan.get("rain", -1)
@@ -122,7 +122,7 @@ func go(plan: Dictionary) -> void:
 	main.process_mode = Node.PROCESS_MODE_DISABLED
 	if Route.move_to(plan.get("city", "nairobi")):
 		MapData.forget()
-	var c := Career.new(SLOT)
+	var c := Career.new(file)
 	Points.make(c, plan.get("point", "driver"))
 	if plan.get("car", "") != "":
 		Points.own(c, plan.car)

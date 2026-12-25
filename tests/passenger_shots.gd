@@ -33,7 +33,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await play(5)
 	main.career.licensed = true
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await play(100)
 	extra(FillOrGo)._has_rival = true
 	await play(800)
@@ -90,7 +90,7 @@ func _initialize() -> void:
 	main.career_ui._scroll.set_deferred("scroll_vertical", 1150)
 	await snap("night_card")
 	Weather.force = 0
-	main.career_ui.work_pressed.emit("night")
+	main._on_work("night")
 	await play(100)
 	await snap("night_stage")
 	for at: Array in [["night_street", 330.0], ["night_far", 900.0]]:
