@@ -102,8 +102,9 @@ func step(p: Player) -> void:
 	_here = _trip.at_stage if not anyone and can_board(p) else -1
 	_panel.visible = _here >= 0
 	if _here >= 0:
+		_panel.position.y = hud.left_bottom() + 10.0
 		var n: int = waiting[_here].size()
-		_words.text = "%d more here, but not for your route. The next one wants %s and pays KSh %d. It costs you %d reputation." % [n, waiting[_here][0].place, fare(_here), Standing.WRONG]
+		_words.text = "%d more here, but not for your route. The next one wants %s and pays KSh %d. It costs you %d reputation." % [n, waiting[_here][0].place, _trip.price(fare(_here)), Standing.WRONG]
 
 
 func result() -> Dictionary:
@@ -115,6 +116,7 @@ func _build_panel() -> void:
 		return
 	var box := hud._card(Vector2(0, 0), Vector2(24, 190), Vector2(300, 0))
 	_panel = box.get_parent()
+	_panel.add_to_group("cards")
 	_words = hud._label(box, 19, Color.WHITE)
 	_words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_words.custom_minimum_size = Vector2(272, 0)

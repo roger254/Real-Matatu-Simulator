@@ -3,6 +3,7 @@ extends CanvasLayer
 ## The screen between trips: work, garage, market, staff, property and driving record.
 
 signal work_pressed(kind: String)   # "conduct" or "drive"
+signal workshop_pressed(uid: int)
 
 ## The web address of the privacy policy. Google Play wants a link to it in the game. Empty: no link is shown.
 const PRIVACY := ""
@@ -10,8 +11,10 @@ const PRIVACY := ""
 const INK := Hud.INK
 const YELLOW := Hud.YELLOW
 const SOFT := Color("c3c7ce")
-const GOOD := Color("8fe0ae")
-const BAD := Color("ff9a8f")
+static var GOOD: Color:
+	get: return Help.c("8fe0ae")
+static var BAD: Color:
+	get: return Help.c("ff9a8f")
 
 const QUIZ := [
 	["Which side of the road do you drive on in Kenya?", ["The left", "The right", "Whichever is empty"]],
@@ -30,6 +33,9 @@ var _root: Control
 var _title: Label
 var _money: Label
 var _goal: Label
+var _picking := false         # choosing a side job before the trip
+var dreaming := false         # choosing what to save for
+var dreams := DreamUi.new()
 var _bar: ProgressBar
 var _tabs: HBoxContainer
 var _scroll: ScrollContainer
@@ -45,6 +51,7 @@ var _confirm := ""
 func setup(c: Career) -> void:
 	career = c
 	layer = 2
+	add_child(dreams)
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -140,9 +147,29 @@ static func button(parent: Node, words: String, action: Callable, main := false,
 
 func open(which := "work") -> void:
 	visible = true
+	_picking = false
+	dreaming = false
 	tab = which
 	_note = ""
+	_scroll.scroll_vertical = 0
 	_draw_page()
+
+
+## Straight to the choice of side jobs, for one more trip.
+func open_offers() -> void:
+	open()
+	if career.can_drive() and not career.broken(career.active_car()):
+		_drive()
+
+
+func _drive() -> void:
+	career.hustle = ""
+	if Hustle.ready(career):
+		_picking = true
+		_scroll.scroll_vertical = 0
+		_draw_page()
+	else:
+		work_pressed.emit("drive")
 
 
 func close() -> void:
@@ -199,6 +226,8 @@ func _tab_list() -> Array:
 	if career.licensed:
 		out.append(["property", "Property"])
 		out.append(["record", "Record"])
+	if not PhoneUi.tab(career).is_empty():
+		out.append(PhoneUi.tab(career))
 	return out
 
 
@@ -208,10 +237,29 @@ func _draw_page() -> void:
 	_clear(_list)
 	_clear(_foot)
 	_money.text = ksh(career.money)
+	_goal.visible = true
 	_heading()
 	if not _quiz.is_empty():
 		_bar.visible = false
 		_quiz_page()
+		return
+	if _picking:
+		_bar.visible = false
+		_tabs.visible = false
+		_title.text = "Pick your hustle"
+		_goal.visible = false
+		HustleUi.page(self)
+		HustleUi.footer(self)
+		Help.grow(_list)
+		return
+	if dreaming:
+		_bar.visible = false
+		_tabs.visible = false
+		_title.text = "Pin your dream"
+		_goal.text = "Pick the one thing you are saving for."
+		dreams.page(self)
+		dreams.footer(self)
+		Help.grow(_list)
 		return
 	_bar.visible = true
 	for t: Array in _tab_list():
@@ -230,11 +278,13 @@ func _draw_page() -> void:
 		"staff": _staff()
 		"property": _property()
 		"record": _record()
+		"phone": PhoneUi.page(self)
 		_:
 			_work()
 			if PRIVACY != "":
 				button(_row(_list), "Privacy policy", func() -> void: OS.shell_open(PRIVACY))
 	_footer()
+	Help.grow(_list)
 	_scroll.set_deferred("scroll_vertical", at)
 
 
@@ -262,6 +312,8 @@ func _heading() -> void:
 
 func _work() -> void:
 	var c := career
+	TripSave.card(self)
+	PhoneUi.today(self)
 	for n: String in c.news:
 		text(_list, n, 21, Color("ffe2a0"), true)
 	if c.waiting_money != 0:
@@ -269,11 +321,13 @@ func _work() -> void:
 		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
 			c.news.clear()
 			c.collect(), true)
+	PassengerUi.lost(self)
 	if c.shifts + c.trips > 0:
+		dreams.card(self)
 		StandingUi.summary(self)
 	if not c.licensed:
 		if c.shifts == 0:
-			_card("New in town", "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
+			_card("New in town", ("It was only a dream: Dhahabu, the highway, the cameras. " if c.opened else "") + "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
 		var v := _card("Conductor shift", "Call out the route, collect fares and give the right change. Pay is %s, and up to %s more for accurate change." % [ksh(Career.CONDUCTOR_PAY), ksh(100)], "%d done" % c.shifts)
 		button(_row(v), "Start shift", func() -> void: work_pressed.emit("conduct"), true)
 		v = _card("Driving lessons and licence", "Learn the road rules, pass a short test, and Otis's boss will let you drive.", ksh(Career.LICENCE_COST))
@@ -292,6 +346,7 @@ func _work() -> void:
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 			if car.wear >= 1.0:
 				button(_row(v), "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+		PassengerUi.night(self)
 		if not car.is_empty():
 			var free := _card("Free roam", "Drive any road you like, turn round where you want and look for hidden cars. It costs fuel, and the day waits for you.", "Your car", SOFT)
 			button(_row(free), "Drive freely", func() -> void: work_pressed.emit("roam")).disabled = c.broken(car)
@@ -331,7 +386,8 @@ func _garage() -> void:
 		if car.loan > 0:
 			text(v, "Loan left: %s, %s a trip" % [ksh(car.loan), ksh(car.pay)], 21, SOFT)
 		var r := _row(v)
-		button(r, "Close" if open_now else "Upgrades and paint", func() -> void:
+		button(r, "Workshop", func() -> void: workshop_pressed.emit(int(car.uid)), true)
+		button(r, "Close" if open_now else "Upgrades and name", func() -> void:
 			_open_car = -1 if open_now else int(car.uid)
 			_draw_page())
 		if car.wear >= 1.0:
@@ -369,10 +425,6 @@ func _workshop(car: Dictionary, v: VBoxContainer) -> void:
 		else:
 			var cost := c.upgrade_cost(car, id)
 			button(h, ksh(cost), func() -> void: c.upgrade(car.uid, id), c.money >= cost).disabled = c.money < cost
-	text(v, "Paint, %s" % ksh(Career.PAINT_COST), 23, Color.WHITE)
-	var r := _row(v)
-	for p: String in Career.PAINTS:
-		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < Career.PAINT_COST
 	text(v, "Name on the back", 23, Color.WHITE)
 	var edit := LineEdit.new()
 	edit.text = car.name
@@ -475,10 +527,10 @@ func _record() -> void:
 
 
 func _footer() -> void:
-	if not career.can_drive():
+	if not career.can_drive() or TripSave.footer(self):
 		return
 	var worn := career.broken(career.active_car())
-	var b := button(_foot, "Repair it before you drive" if worn else "Drive", func() -> void: work_pressed.emit("drive"), true, 26)
+	var b := button(_foot, "Repair it before you drive" if worn else "Drive", _drive, true, 26)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = worn
 

@@ -11,6 +11,8 @@ signal turn_pressed           # the first button on the traffic report
 signal choice_pressed(i: int) # any button on it
 signal round_pressed
 signal home_pressed
+signal radio_pressed
+signal counted               # one coin of a sum that is counting up
 
 const INK := Color("16181d")
 const YELLOW := Color("f2b632")
@@ -31,6 +33,11 @@ var _fade_text: Label
 var _touch := {}
 var _money: Label
 var _seats: Label
+var _radio: Label
+var _job: Label
+var _smooth: Label
+var _shown := 0.0             # the money on screen, which runs after the real sum
+var _left: Control
 var _next: Label
 var _clock: Label
 var _speed: Label
@@ -41,6 +48,7 @@ var _comfort_fill: StyleBoxFlat
 var _target: Label
 var _msg: Label
 var _msg_time := 0.0
+var _sitting := false         # the driver's view
 var _strip: RouteStrip
 var _panel: PanelContainer
 var _panel_box: VBoxContainer
@@ -55,7 +63,7 @@ class Pad extends Control:
 		var c := size * 0.5
 		draw_circle(c, r, Color(INK, 0.75 if down else 0.42))
 		draw_arc(c, r - 1.5, 0, TAU, 64, Color(1, 1, 1, 0.9 if down else 0.38), 2.0, true)
-		var w := {"gas": Color("8fe0ae"), "brake": Color("ff8f84")}.get(kind, Color(1, 1, 1, 0.92)) as Color
+		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84")}.get(kind, Color(1, 1, 1, 0.92)) as Color
 		var u := r * 0.34
 		match kind:
 			"left", "right":
@@ -67,6 +75,10 @@ class Pad extends Control:
 				draw_rect(Rect2(c - Vector2(u, u) * 0.85, Vector2(u, u) * 1.7), w)
 			"horn":
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u, -u * 0.35), c + Vector2(u * 0.3, -u * 0.35), c + Vector2(u * 1.1, -u), c + Vector2(u * 1.1, u), c + Vector2(u * 0.3, u * 0.35), c + Vector2(-u, u * 0.35)]), w)
+			"radio":
+				draw_circle(c + Vector2(-u * 0.45, u * 0.75), u * 0.42, w)
+				draw_line(c + Vector2(-u * 0.12, u * 0.75), c + Vector2(-u * 0.12, -u), w, u * 0.26)
+				draw_line(c + Vector2(-u * 0.12, -u * 0.85), c + Vector2(u * 0.75, -u * 0.45), w, u * 0.42)
 			"camera":
 				draw_rect(Rect2(c - Vector2(u * 1.1, u * 0.65), Vector2(u * 2.2, u * 1.5)), w)
 				draw_circle(c + Vector2(0, u * 0.1), u * 0.5, INK)
@@ -116,6 +128,7 @@ func _ready() -> void:
 	_pad("horn", 96, Vector2(1, 1), Vector2(-132, -322))
 	_pad("camera", 76, Vector2(1, 0), Vector2(-190, 24))
 	_pad("pause", 76, Vector2(1, 0), Vector2(-100, 24))
+	_pad("radio", 76, Vector2(1, 0), Vector2(-280, 24))
 	_pad("more", 96, Vector2(1, 1), Vector2(-252, -322))
 	_pads["more"].visible = false
 	_pad("round", 96, Vector2(1, 1), Vector2(-252, -322))
@@ -134,10 +147,15 @@ func _ready() -> void:
 	_comfort.show_percentage = false
 	_comfort.custom_minimum_size = Vector2(150, 6)
 	_comfort.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_comfort_fill = _style(Color("62bd84"), 3)
+	_comfort_fill = _style(Help.c("62bd84"), 3)
 	_comfort.add_theme_stylebox_override("fill", _comfort_fill)
 	_comfort.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.2), 3))
 	row.add_child(_comfort)
+	_smooth = _label(left, 20, Color.WHITE)
+	_job = _label(left, 20, Color.WHITE)
+	_job.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_radio = _label(left, 20, Color.WHITE)
+	_left = left.get_parent()
 
 	var mid := _card(Vector2(0.5, 0), Vector2(-240, 20), Vector2(480, 0))
 	_next = _label(mid, 26, Color.WHITE)
@@ -173,6 +191,7 @@ func _ready() -> void:
 		_offer_buttons.append(b)
 	_offer_button = _offer_buttons[0]
 	_offer.visible = false
+	_offer.add_to_group("cards")
 	_fade = ColorRect.new()
 	_fade.color = INK
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -292,6 +311,8 @@ func _input(e: InputEvent) -> void:
 				camera_pressed.emit()
 			elif hit == "pause":
 				pause_pressed.emit()
+			elif hit == "radio":
+				radio_pressed.emit()
 			elif hit == "more":
 				squeeze_pressed.emit()
 			elif hit == "round":
@@ -336,13 +357,22 @@ func read_controls() -> void:
 
 
 func refresh(dt: float, t: Trip, p: Player) -> void:
-	_money.text = "KSh %d" % (t.fares + t.tips + t.punctual - t.fines())
+	var sum := t.fares + t.tips + t.punctual + t.streak.extra - t.fines()
+	_shown = move_toward(_shown, sum, maxf(60.0, absf(sum - _shown) * 5.0) * dt)
+	_money.text = "KSh %d" % roundi(_shown)
+	_smooth.visible = not t.free_drive
+	_smooth.text = "Smooth driving x%.2f" % t.streak.times()
+	_smooth.add_theme_color_override("font_color", YELLOW if t.streak.steps >= Streak.MOST else (Help.c("9df5b5") if t.streak.steps > 0 else Color("c3c7ce")))
+	_job.visible = t.hustle != null
+	if t.hustle:
+		_job.text = t.hustle.line(t)
+		_job.add_theme_color_override("font_color", Help.c("9df5b5") if t.hustle.good(t) else Help.c("ff8a7e"))
 	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares < t.target else "Target met. The rest is yours!")
 	_seats.text = "Seats: %d / %d" % [t.aboard.size(), t.seats]
-	_seats.add_theme_color_override("font_color", Color("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
+	_seats.add_theme_color_override("font_color", Help.c("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
 	_pads["more"].visible = t.can_squeeze() and p.kmh() < 1.5
 	_comfort.value = t.comfort
-	_comfort_fill.bg_color = Color("62bd84") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Color("ef4b3f"))
+	_comfort_fill.bg_color = Help.c("62bd84") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Help.c("ef4b3f"))
 	var i := mini(t.next_stage, Route.STAGE_S.size() - 1)
 	var off := maxf(0.0, Route.STAGE_S[i] - p.s)
 	var alight := 0
@@ -356,16 +386,66 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	var left := int(ceilf(t.time_left()))
 	_clock.visible = not t.due.is_empty()
 	_clock.text = "On time: %d:%02d left" % [left / 60, left % 60] if left >= 0 else "Late by %d:%02d" % [-left / 60, -left % 60]
-	_clock.add_theme_color_override("font_color", Color("ffb3a8") if left < 0 else (YELLOW if left < 15 else Color("9df5b5")))
+	_clock.add_theme_color_override("font_color", Help.c("ffb3a8") if left < 0 else (YELLOW if left < 15 else Help.c("9df5b5")))
 	var limit := Route.limit_at(p.s)
 	_speed.text = str(int(p.kmh()))
-	_speed.add_theme_color_override("font_color", Color("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
+	_speed.add_theme_color_override("font_color", Help.c("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
 	_speed_unit.text = "km/h  (limit %d)" % limit
+	if _sitting:
+		_target.visible = false
+		_smooth.visible = false
+		_radio.visible = false
+		_left.size.y = 0.0
 	_strip.at = _frac(p.s)
 	_strip.next = t.next_stage
 	_strip.queue_redraw()
 	_msg_time -= dt
 	_msg.modulate.a = clampf(_msg_time * 2.0, 0.0, 1.0)
+
+
+func show_radio(text: String, fits: bool) -> void:
+	_radio.text = text
+	_radio.add_theme_color_override("font_color", Help.c("9df5b5") if fits else Color("c3c7ce"))
+
+
+## Where the card on the left ends, for whatever goes under it.
+func left_bottom() -> float:
+	_left.size.y = 0.0
+	return _left.position.y + _left.get_combined_minimum_size().y
+
+
+## In the driver's seat the mirror hangs behind the money card and the wheel behind the speed, so both make room.
+func sit(on: bool) -> void:
+	if on == _sitting:
+		return
+	_sitting = on
+	_left.position.y += 92.0 if on else -92.0
+	_target.visible = not on
+	_radio.visible = not on
+	for l: Label in [_speed, _speed_unit]:
+		var by := -232.0 if on else 232.0
+		l.offset_left += by
+		l.offset_right += by
+
+
+## A place for a small card that may give way: under the money card or in the second column, clear of the other
+## cards and of the steering arrows. Vector2.INF when there is none.
+func free_spot(card: Control) -> Vector2:
+	var sz := card.get_combined_minimum_size()
+	var low := _root.size.y - 200.0
+	var taken: Array[Rect2] = []
+	for c: Control in get_tree().get_nodes_in_group("cards"):
+		if c != card and c.is_visible_in_tree():
+			taken.append(c.get_global_rect().grow(6.0))
+	for x: float in [_left.position.x, _left.position.x + 316.0]:
+		var spot := Rect2(Vector2(x, left_bottom() + 10.0), sz)
+		for i in 4:
+			for r in taken:
+				if r.intersects(spot):
+					spot.position.y = r.end.y + 4.0
+		if spot.end.y <= low and not taken.any(func(r: Rect2) -> bool: return r.intersects(spot)):
+			return spot.position
+	return Vector2.INF
 
 
 ## The stages have moved: another route, or a back road.
@@ -408,7 +488,7 @@ func refresh_roam(roam: Roam, fuel: int, fines: int) -> void:
 	_money.text = "Free roam"
 	_target.text = "%.1f km driven" % (roam.metres / 1000.0)
 	_seats.text = "Fuel: KSh %d" % fuel + ("   Fines: KSh %d" % fines if fines > 0 else "")
-	_seats.add_theme_color_override("font_color", Color("ff8a7e") if fines > 0 else Color.WHITE)
+	_seats.add_theme_color_override("font_color", Help.c("ff8a7e") if fines > 0 else Color.WHITE)
 	_next.text = _next.text.replace(": loading", "").replace(": stop here", "")
 
 
@@ -425,12 +505,13 @@ func fade(on: bool, text := "") -> void:
 
 func say(text: String, good: bool) -> void:
 	_msg.text = text
-	_msg.add_theme_color_override("font_color", Color("9df5b5") if good else Color("ffb3a8"))
-	_msg_time = 2.2
+	_msg.add_theme_color_override("font_color", Help.c("9df5b5") if good else Help.c("ffb3a8"))
+	_msg_time = Help.reading(2.2)
 
 
 func show_game(on: bool) -> void:
 	_game.visible = on
+	_shown = 0.0 if not on else _shown
 	_panel.visible = not on
 	_touch.clear()
 
@@ -446,22 +527,90 @@ func panel(title: String, lines: Array, button: String, second := "") -> void:
 	var h := _label(_panel_box, 38 if tight else 46, YELLOW)
 	h.text = title
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# A long bill gets two columns: how the sum came about, then the sum and what it means.
+	var long := tight and lines.any(func(l: Variant) -> bool: return l is Array and l.size() > 2)
+	_panel_box.custom_minimum_size.x = 1000.0 if long else 620.0
+	var box := _panel_box
+	var right := _panel_box
+	if long:
+		var two := HBoxContainer.new()
+		two.add_theme_constant_override("separation", 48)
+		_panel_box.add_child(two)
+		var sides: Array[VBoxContainer] = []
+		for i in 2:
+			var side := VBoxContainer.new()
+			side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			side.size_flags_stretch_ratio = 1.0
+			side.custom_minimum_size.x = 470.0
+			side.add_theme_constant_override("separation", 5)
+			two.add_child(side)
+			sides.append(side)
+		box = sides[0]
+		right = sides[1]
 	for line: Variant in lines:
 		if line is Array:
+			if long and line.size() > 2:
+				box = right          # the sum and what follows it
 			var row := HBoxContainer.new()
-			_panel_box.add_child(row)
+			box.add_child(row)
 			var big: bool = line.size() > 2
 			var a := _label(row, 32 if big else (23 if tight else 25), YELLOW if big else Color("d9dce2"))
 			a.text = line[0]
 			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_label(row, 32 if big else (23 if tight else 25), YELLOW if big else Color.WHITE).text = line[1]
+			var sum := _label(row, 32 if big else (23 if tight else 25), YELLOW if big else Color.WHITE)
+			sum.text = line[1]
+			if big and line[1].begins_with("KSh "):
+				_count_up(sum, int(line[1].trim_prefix("KSh ").replace(",", "")))
+		elif line is Dictionary:
+			_goal(box, line)
 		else:
-			var l := _label(_panel_box, 25, Color("d9dce2"))
+			var l := _label(box, 25, Color("d9dce2"))
 			l.text = line
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if long:
+		var gap := Control.new()
+		gap.custom_minimum_size.y = 14.0
+		_panel_box.add_child(gap)
 	_panel_button(button, true).pressed.connect(func() -> void: start_pressed.emit())
 	if second != "":
 		_panel_button(second, false).pressed.connect(func() -> void: home_pressed.emit())
+	Help.grow(_panel_box, 640.0)
+
+
+## Larger text and safe colours reach what is always on the screen.
+func helped() -> void:
+	Help.grow(_game)
+	for id: String in _pads:
+		_pads[id].queue_redraw()
+
+
+## The next reward and how near it is.
+func _goal(box: Control, goal: Dictionary) -> void:
+	var l := _label(box, 25, Help.c("9df5b5"))
+	l.text = goal.text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var bar := ProgressBar.new()
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 10)
+	bar.max_value = 1.0
+	bar.step = 0.001
+	bar.value = goal.part
+	bar.add_theme_stylebox_override("fill", _style(YELLOW, 5))
+	bar.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.18), 5))
+	box.add_child(bar)
+
+
+## The final sum runs up from nothing, a coin at a time.
+func _count_up(l: Label, sum: int) -> void:
+	if sum <= 0:
+		return
+	var tick := [0]
+	var tw := l.create_tween()
+	tw.tween_method(func(k: float) -> void:
+		l.text = "KSh " + Career.cash(int(round(sum * k)))
+		if int(k * 12.0) > tick[0]:
+			tick[0] = int(k * 12.0)
+			counted.emit(), 0.0, 1.0, 1.1)
 
 
 func _panel_button(text: String, main: bool) -> Button:

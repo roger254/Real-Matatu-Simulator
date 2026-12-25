@@ -6,7 +6,7 @@ extends CanvasLayer
 signal sound(name: String)
 
 const NOTES := [500, 200, 100, 50, 20, 10]
-const PATIENCE := 22.0
+const PATIENCE := 22.0        # at the shortest. Help.wait makes it longer.
 const CALL_BONUS := 20
 const CARD := 470.0
 
@@ -36,6 +36,7 @@ var _say: Label
 var _say_time := 0.0
 var _tray_label: Label
 var _bar: ProgressBar
+var _held := false
 
 
 func setup() -> void:
@@ -109,8 +110,10 @@ func start(t: Trip, p: Player) -> void:
 	_wait = 0.0
 	trip.boarded.connect(_on_boarded)
 	trip.got_off.connect(_on_got_off)
+	_held = false
 	visible = true
 	look_outside(false)
+	Help.grow(_root)
 	_show()
 
 
@@ -144,6 +147,30 @@ func _on_got_off(seat: int) -> void:
 			if i == 0 and question.is_empty():
 				_next()
 			return
+
+
+func _leaving(q: Dictionary) -> bool:
+	return trip.at_stage >= trip.last_stage or q.dest <= trip.at_stage
+
+
+## Otis keeps the door shut while somebody who gets off here has not paid or still wants change.
+func holding() -> bool:
+	return Help.wait != "short" and trip.at_stage >= 0 and _player.kmh() < 1.5 and queue.any(_leaving)
+
+
+## Whoever gets off here is served before the rest.
+func _leavers_first() -> void:
+	for i in queue.size():
+		if _leaving(queue[i]):
+			queue.push_front(queue.pop_at(i))
+			return
+
+
+## The help options have changed.
+func helped() -> void:
+	Help.grow(_root)
+	if visible or is_instance_valid(cabin):
+		_show()
 
 
 ## Serve this passenger now. The tags call it, and so does a tap on the person.
@@ -211,6 +238,7 @@ func _draw_tags() -> void:
 			var nb := CareerUi.button(_tags, "", func() -> void: serve(seat), false, 18)
 			nb.custom_minimum_size = Vector2(64, 0)
 			tags[seat] = nb
+			Help.grow(_tags)
 		var b: Button = tags[seat]
 		var kind := status(seat)
 		var words := "%d  Paid" % seat
@@ -257,7 +285,14 @@ func step(dt: float) -> void:
 	_say.modulate.a = clampf(_say_time * 2.0, 0.0, 1.0)
 	var i := mini(trip.next_stage, trip.last_stage)
 	_head.text = "At %s" % trip.route.stage_name(trip.at_stage) if trip.at_stage >= 0 else "Next: %s" % trip.route.stage_name(i)
-	_score.text = "Right: %d of %d" % [right, asked]
+	_score.text = "Paid: %d of %d    Right: %d of %d" % [trip.aboard.size() - queue.size(), trip.aboard.size(), right, asked]
+	var hold := holding()
+	if hold:
+		_head.text += ". Otis waits for fares"
+		if not _held and question.is_empty() and tray == 0 and not _leaving(queue[0]):
+			_leavers_first()
+			_next()
+	_held = hold
 	if trip.at_stage >= 0 and trip.at_stage < trip.last_stage and trip.at_stage != _stage_called and question.is_empty():
 		_stage_called = trip.at_stage
 		_ask_call()
@@ -270,12 +305,15 @@ func step(dt: float) -> void:
 	else:
 		_wait += dt
 	if _bar:
-		_bar.value = 1.0 - _wait / PATIENCE
-	if _wait > PATIENCE:
+		_bar.visible = Help.patience(PATIENCE) < INF
+		_bar.value = 1.0 - _wait / Help.patience(PATIENCE)
+	if _wait > Help.patience(PATIENCE):
 		if question.is_empty():
 			var q: Dictionary = queue.pop_front()
 			cabin.hold(q.seat, 0)
 			paid_seats.append(q.seat)
+			if holding():
+				_leavers_first()
 			asked += 0 if q.owed else 1
 			_tell("Too slow! The passenger got tired of waiting.", false)
 		question = {}
@@ -284,8 +322,8 @@ func step(dt: float) -> void:
 
 func _tell(words: String, good: bool) -> void:
 	_say.text = words
-	_say.add_theme_color_override("font_color", Color("9df5b5") if good else Color("ffb3a8"))
-	_say_time = 2.6
+	_say.add_theme_color_override("font_color", Help.c("9df5b5") if good else Help.c("ffb3a8"))
+	_say_time = Help.reading(2.6)
 	sound.emit("coin" if good else "door")
 
 
@@ -337,6 +375,13 @@ func add_note(n: int) -> void:
 		_tray_label.text = "Your change: KSh %d" % tray
 
 
+## The help option: the fare is taken and the right change goes back in one tap.
+func take() -> void:
+	if not queue.is_empty():
+		tray = queue[0].given - queue[0].fare
+		give()
+
+
 func give() -> void:
 	if queue.is_empty() or not question.is_empty():
 		return
@@ -354,11 +399,15 @@ func give() -> void:
 		q.given = due - tray
 		q.owed = true
 		queue.append(q)
+		if holding():
+			_leavers_first()
 		_next()
 		return
 	else:
 		_tell("You gave KSh %d too much." % (tray - due), false)
 	paid_seats.append(q.seat)
+	if holding():
+		_leavers_first()
 	_since_check += 1
 	if _since_check >= 4:
 		_since_check = 0
@@ -386,6 +435,11 @@ func stop() -> void:
 
 
 func _show() -> void:
+	_fill()
+	Help.grow(_box, 600.0)
+
+
+func _fill() -> void:
 	for c in _box.get_children():
 		_box.remove_child(c)
 		c.queue_free()
@@ -424,6 +478,12 @@ func _show() -> void:
 		_box.add_child(row)
 		CareerUi.text(row, "Fare KSh %d" % q.fare, 26, Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		CareerUi.text(row, "Gives you %d" % q.given, 28, Hud.YELLOW)
+	if Help.change:
+		var due: int = q.given - q.fare
+		var one := CareerUi.button(_box, "Give KSh %d" % due if q.owed else "Take %d, give back %d" % [q.given, due], take, true, 28)
+		one.custom_minimum_size = Vector2(0, 110)
+		_others()
+		return
 	var notes := GridContainer.new()
 	notes.columns = 3
 	notes.add_theme_constant_override("h_separation", 8)
@@ -441,5 +501,9 @@ func _show() -> void:
 	add_note(0)
 	CareerUi.button(last, "Clear", func() -> void: add_note(-tray), false, 24)
 	CareerUi.button(last, "Give change", give, true, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_others()
+
+
+func _others() -> void:
 	if queue.size() > 1:
 		CareerUi.text(_box, "%d more to serve. Tap a passenger to pick who is next." % (queue.size() - 1), 20, CareerUi.SOFT, true)

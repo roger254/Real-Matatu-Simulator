@@ -100,8 +100,8 @@ static func rolls_rain(trips: int, shifts: int) -> bool:
 
 
 ## Call after the car, the trip and the light are set up.
-func begin() -> void:
-	raining = rolls_rain(main.career.trips, main.career.shifts)
+func begin(dry := false) -> void:
+	raining = not dry and rolls_rain(main.career.trips, main.career.shifts)
 	damage = 0.0
 	bent = false
 	main.player.wet = raining
@@ -117,8 +117,8 @@ func begin() -> void:
 	main.env.sky.sky_material.panorama = _grey_sky(evening)
 	main.env.fog_light_color = Color("8d8985") if evening else Color("a3abb2")
 	main.env.ambient_light_energy = 0.8 if evening else 0.95
-	main.player.grip *= GRIP
-	main.player.brake *= BRAKE
+	main.player.grip *= minf(GRIP * main.player.in_rain, 1.0)
+	main.player.brake *= minf(BRAKE * main.player.in_rain, 1.0)
 	for i in main.trip.due.size():
 		main.trip.due[i] *= EXTRA_TIME
 
@@ -263,6 +263,13 @@ func _physics_process(dt: float) -> void:
 		_sound.stop()
 
 
+## A bent wheel, until the trip is over.
+func bend() -> void:
+	bent = true
+	main.player.top_speed *= 0.85
+	main.player.grip *= 0.9
+
+
 func _on_bump(_power: float, why: String) -> void:
 	if not raining or not why.begins_with("Pothole"):
 		return
@@ -276,13 +283,11 @@ func _on_bump(_power: float, why: String) -> void:
 		main.hud.say("Lucky! Slow is safe when water hides the holes", true)
 		return
 	var hurt: float = clampf(2.0 + (kmh - SAFE_KMH) * 0.2, 2.0, WORST) / main.trip.comfort_factor
-	hurt = minf(hurt, LIMIT - damage)
+	hurt = minf(hurt * main.player.holes, LIMIT - damage)
 	if hurt > 0.0:
 		damage += hurt
 	if kmh > HARD_KMH and not bent:
-		bent = true
-		main.player.top_speed *= 0.85
-		main.player.grip *= 0.9
+		bend()
 		main.hud.say("A deep hole under the water! A wheel is bent", false)
 	else:
 		main.hud.say("Pothole under the water! The car is damaged", false)

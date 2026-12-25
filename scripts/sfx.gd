@@ -29,6 +29,26 @@ func _ready() -> void:
 		return sin(TAU * f * t) * exp(-maxf(0.0, t - 0.42) * 5.0) * 0.6)
 
 
+	# The conductor's two slaps on the side of the matatu: go!
+	_make("slap", 0.42, -5.0, func(t: float) -> float:
+		var u := t if t < 0.19 else t - 0.19
+		return (sin(TAU * 165.0 * u) * 0.5 + sin(TAU * 410.0 * u) * 0.25 + (randf() - 0.5) * 0.8 * exp(-u * 60.0)) * exp(-u * 26.0))
+	_make("slide", 0.45, -17.0, func(t: float) -> float:
+		return (randf() - 0.5) * 0.7 * sin(PI * minf(1.0, t / 0.36)) + (sin(TAU * 95.0 * t) * exp(-(t - 0.36) * 40.0) if t > 0.36 else 0.0))
+	_make("lose", 0.5, -13.0, func(t: float) -> float: return sin(TAU * (330.0 if t < 0.2 else 247.0) * t) * exp(-fmod(t, 0.2 if t < 0.2 else 1.0) * 5.0) * 0.6)
+	_make("tick", 0.05, -18.0, func(t: float) -> float: return sin(TAU * 1500.0 * t) * exp(-t * 90.0))
+	# One note higher for every step of the smooth driving streak.
+	for i in Streak.MOST:
+		var note: float = 523.25 * pow(2.0, [0, 2, 4, 7, 12][i] / 12.0)
+		_make("smooth%d" % (i + 1), 0.4, -13.0, func(t: float) -> float: return (sin(TAU * note * t) + 0.3 * sin(TAU * note * 2.0 * t)) * exp(-t * 9.0) * 0.6)
+
+
+## Shakes the phone. Does nothing on a computer.
+func buzz(ms: int, strength: float) -> void:
+	if Help.shake and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms, clampf(strength, 0.1, 1.0))
+
+
 func _wav(length: float, f: Callable, loop := false) -> AudioStreamWAV:
 	var n := int(length * RATE)
 	var data := PackedByteArray()

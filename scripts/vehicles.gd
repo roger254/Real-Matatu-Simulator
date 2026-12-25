@@ -16,12 +16,14 @@ const ROWS := 187
 const JOINTS := 20
 ## Metres each person covers in one round of walking; running takes a fifth more.
 const STRIDES := {"p0": 1.63, "p1": 1.57, "p2": 0.8, "p3": 1.47, "p4": 1.51, "p5": 0.96, "p6": 1.63, "p7": 0.91, "p8": 1.62, "p9": 1.58, "p10": 1.05}
+const ANIMALS: Array[String] = ["cow", "goat", "zebra", "giraffe", "warthog"]
 const WHEEL_RADIUS := 0.325
 const PAINTS: Array[Color] = [Color("8f918f"), Color("6f7478"), Color("24282e"), Color("5e1114"), Color("1c2f4c"), Color("6b6f72"), Color("a39e92")]
 
 static var _meshes := {}
 static var _mats := {}
 static var _seen: Array[int] = []
+static var _loud := -1
 
 
 static func mesh(file: String, part := "") -> Mesh:
@@ -130,7 +132,7 @@ static func wheel() -> MeshInstance3D:
 	return mi
 
 
-## kind: car, suv, lorry, boda, matatu, bus. Returns {node, length, width}.
+## kind: car, suv, lorry, boda, matatu, nganya, bus. Returns {node, length, width}.
 static func traffic(kind: String, rng: RandomNumberGenerator) -> Dictionary:
 	var tint: Color = PAINTS[rng.randi() % PAINTS.size()]
 	var pick := rng.randi() % 3
@@ -140,6 +142,18 @@ static func traffic(kind: String, rng: RandomNumberGenerator) -> Dictionary:
 		"matatu":
 			root.add_child(model("matatu_lite", Mats.paint(["livery_a", "livery_b", "livery_c"][pick])))
 			size = Vector2(4.8, 1.8)
+		"nganya":              # the loud ones on the Rongai road, each in turn
+			_loud = (_loud + 1) % 3
+			pick = _loud
+			if pick == 2:
+				root.add_child(model("matatu_lite", Mats.paint("livery_tufani")))
+				size = Vector2(4.8, 1.8)
+			else:
+				var art := Mats.paint(["livery_radi", "livery_chui"][pick])
+				art.vertex_color_use_as_albedo = true
+				art.vertex_color_is_srgb = false
+				root.add_child(model("nganya", art))
+				size = Vector2(7.2, 2.2)
 		"lorry":
 			root.add_child(model("lorry", body_paint("pan_lorry", [Color("83878b"), Color("2b4a78"), Color("8a2a1c")][pick])))
 			size = Vector2(7.6, 2.4)
@@ -164,6 +178,20 @@ static func traffic(kind: String, rng: RandomNumberGenerator) -> Dictionary:
 			size = Vector2([4.5, 3.7, 4.3][pick], 1.75)
 	root.add_child(ground_shadow(size.x, size.y))
 	return {"node": root, "length": size.x, "width": size.y}
+
+
+## An animal for the roadside, standing at the ground: one of ANIMALS.
+static func animal(what: String) -> MeshInstance3D:
+	if not _mats.has("animals"):
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = Mats.tex("animals")
+		m.roughness = 0.85
+		m.metallic_specular = 0.25
+		_mats["animals"] = m
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh("animals", what)
+	mi.material_override = _mats["animals"]
+	return mi
 
 
 static func person(rng: RandomNumberGenerator) -> MeshInstance3D:

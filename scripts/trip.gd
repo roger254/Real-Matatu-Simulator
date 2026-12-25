@@ -28,10 +28,16 @@ var more_waiting := 0
 var comfort_factor := 1.0
 var board_time := 1.0         # less when people trust the driver
 var riders: Riders            # people for other routes, or null
+var extras: Array[TripExtra] = []   # passenger features, set by main before setup()
 var rules: Violations
 var traffic_ahead := false
 var hailers: Array[Dictionary] = []
 var knocks := 0
+var hustle: Hustle            # the side job for this trip, or null
+var streak := Streak.new()
+var tip_times := 1
+var music_fits := false       # set by main while the right music plays
+var music_tips := 0
 var free_drive := false      # a private car: no passengers
 var rng := RandomNumberGenerator.new()
 var waiting: Array = []       # one list of {node, dest} per stage
@@ -51,6 +57,7 @@ var _timer := 0.0
 var _harsh := 0.0
 var _said_full := false
 var _greeted := -1
+var _door := false
 
 
 func setup(r: Route) -> void:
@@ -62,16 +69,26 @@ func setup(r: Route) -> void:
 		var list: Array[Dictionary] = []
 		if i < Route.STAGE_S.size() - 1 and not free_drive:
 			var count := 9 + more_waiting if i == 0 else rng.randi_range(4, 7) + more_waiting
+			waiting.append(list)
 			for j in count:
-				var p := Vehicles.person(rng)
-				_stand(p, i, j)
-				add_child(p)
-				list.append({"node": p, "dest": rng.randi_range(i + 1, Route.STAGE_S.size() - 1)})
-		waiting.append(list)
+				add_waiting(i)
+		else:
+			waiting.append(list)
 	if riders:
 		add_child(riders)
 		riders.setup(self)
+	for x in extras:
+		add_child(x)
+		x.setup(self)
 	_place_hailers()
+
+
+## One more person for this route at a stage.
+func add_waiting(i: int) -> void:
+	var p := Vehicles.person(rng)
+	_stand(p, i, waiting[i].size())
+	add_child(p)
+	waiting[i].append({"node": p, "dest": rng.randi_range(i + 1, Route.STAGE_S.size() - 1)})
 
 
 ## Set once at the start, so a clever way round a jam beats the clock.
@@ -113,6 +130,7 @@ func _stand(p: Node3D, i: int, j: int) -> void:
 ## The trip turned onto a back road: the stages ahead have moved.
 func reroute(r: Route) -> void:
 	route = r
+	streak.moved()
 	for i in waiting.size():
 		for j in waiting[i].size():
 			_stand(waiting[i][j].node, i, j)
@@ -144,6 +162,9 @@ func _place_hailers() -> void:
 
 
 func _hail(dt: float, p: Player) -> void:
+	# Waiting at a red light or behind other cars is not stopping for somebody.
+	if traffic_ahead or rules and rules.signs.stop_in(p.s + p.length * 0.5, 1, 0.0) < 45.0:
+		return
 	for h in hailers:
 		if absf(h.s - p.s) < 8.0 and p.kmh() < 1.5 and p.d < (-1.0 if Route.on_back(h.s) else -5.0) and aboard.size() < seats:
 			h.wait += dt
@@ -155,16 +176,26 @@ func _hail(dt: float, p: Player) -> void:
 				return
 
 
+## What a fare comes to after every feature has had its say.
+func price(paid: int) -> int:
+	for x in extras:
+		paid = x.fare(paid)
+	return paid
+
+
 func _board(w: Dictionary, paid: int, p: Player) -> void:
+	paid = price(paid)
 	var seat := 1
 	while aboard.any(func(a: Dictionary) -> bool: return a.get("seat", 0) == seat):
 		seat += 1
-	aboard.append({"dest": w.dest, "late": false, "seat": seat, "look": w.node.mesh, "size": w.node.scale.x})
+	aboard.append({"dest": w.dest, "late": false, "paid": paid, "seat": seat, "look": w.node.mesh, "size": w.node.scale.x})
 	carried += 1
 	fares += paid
 	boarded.emit(w.dest, paid)
 	sound.emit("coin")
 	message.emit("+ KSh %d fare" % paid, true)
+	for x in extras:
+		x.got_in(aboard.back())
 	var door := route.point(p.s - 0.6, p.d - 1.1, 0.1)
 	Vehicles.act(w.node, "run")
 	var tw := create_tween()
@@ -195,6 +226,7 @@ func step(dt: float, p: Player) -> void:
 	_comfort(dt, p)
 	if rules:
 		rules.step(dt, p, self)
+	streak.step(dt, self, p)
 	_hail(dt, p)
 	if riders:
 		riders.step(p)
@@ -205,10 +237,20 @@ func step(dt: float, p: Player) -> void:
 			at_stage = i
 		if i == next_stage and off > Route.BAY_HALF_LEN + 6.0:
 			_missed(i)
+	for x in extras:
+		x.step(dt, p)
 	if at_stage >= 0 and p.kmh() < 1.5:
+		if not _door:
+			_door = true
+			sound.emit("slide")
 		_serve(dt, p)
 	else:
 		_timer = 0.35
+		if _door and p.kmh() > 6.0:
+			_door = false
+			sound.emit("slide")
+	if hustle and not done:
+		hustle.step(self, p)
 
 
 func _missed(i: int) -> void:
@@ -232,6 +274,7 @@ func _serve(dt: float, p: Player) -> void:
 		return
 	if at_stage >= next_stage:
 		next_stage = at_stage + 1
+		streak.stage(self)
 		if _clock_in(at_stage):
 			_timer = 1.0         # a moment to read the good news
 			return
@@ -246,6 +289,9 @@ func _serve(dt: float, p: Player) -> void:
 	var list: Array = waiting[at_stage]
 	if not list.is_empty() and aboard.size() < seats:
 		var w: Dictionary = list.pop_front()
+		if extras.any(func(x: TripExtra) -> bool: return x.turns_away(w)):
+			_timer = 0.4
+			return
 		if w.dest <= at_stage:
 			w.dest = at_stage + 1
 		_board(w, fare(w.dest - at_stage), p)
@@ -255,19 +301,28 @@ func _serve(dt: float, p: Player) -> void:
 	elif aboard.size() >= seats and not _said_full:
 		_said_full = true
 		message.emit("Full! Twende, let's go!", true)
+		sound.emit("slap")
 	elif list.is_empty() and _greeted != at_stage:
 		_greeted = at_stage
 		message.emit("Safari njema!" if free_drive else "Everyone is in. Twende!", true)
+		if not free_drive:
+			sound.emit("slap")
 
 
 func _drop(a: Dictionary, p: Player) -> void:
 	aboard.erase(a)
 	got_off.emit(a.get("seat", 0))
+	for x in extras:
+		x.got_off(a)
 	_said_full = false
 	if a.has("wrong"):
 		riders.let_down(a)
+	streak.paid(a.get("paid", 0))
 	if comfort >= 70.0 and not a.late:
-		var tip := 5 if comfort < 90.0 else 10
+		var tip := (5 if comfort < 90.0 else 10) * tip_times
+		if music_fits:
+			tip += Radio.TIP
+			music_tips += Radio.TIP
 		tips += tip
 		message.emit("Asante! + KSh %d tip" % tip, true)
 		sound.emit("coin")
@@ -300,7 +355,7 @@ func _comfort(dt: float, p: Player) -> void:
 			message.emit("Pole pole, dereva! (Gently, driver!)", false)
 	else:
 		_harsh = move_toward(_harsh, 0.0, dt)
-		comfort = minf(100.0, comfort + 0.22 * dt)
+		comfort = minf(100.0, comfort + (0.45 if music_fits else 0.22) * dt)
 
 
 func jolt(strength: float, text: String) -> void:
@@ -315,7 +370,17 @@ func jolt(strength: float, text: String) -> void:
 func _finish() -> void:
 	done = true
 	finished.emit({"fares": fares, "tips": tips, "fines": fines(), "offences": rules.caught if rules else [], "knocks": knocks, "carried": carried, "comfort": comfort,
-		"time": time, "target": target, "on_time": punctual, "stages_on_time": stages_on_time, "stages": last_stage})
+		"time": time, "target": target, "on_time": punctual, "stages_on_time": stages_on_time, "stages": last_stage, "extra": _extra()})
+
+
+## Lines for the bill from the side job and the smooth driving streak.
+func _extra() -> Array:
+	var out: Array = []
+	if streak.extra > 0:
+		out.append(["Smooth driving, best x%.2f" % (1.0 + Streak.STEP * streak.best), streak.extra])
+	if hustle and hustle.pay > 0:
+		out.append(hustle.bill(self))
+	return out
 
 
 func fines() -> int:

@@ -19,6 +19,9 @@ var top_speed := TOP_SPEED
 var accel := 4.2
 var brake := 8.5
 var grip := 1.0
+var on_dirt := 1.0            # how well the tyres and springs take dirt, rain and holes
+var in_rain := 1.0
+var holes := 1.0
 var length := 4.9
 var width := 1.9
 var _radius := 0.325
@@ -31,6 +34,7 @@ var d := Route.BAY_D
 var track := 0.8              # from the middle of the car to its wheels
 var steer := 0.0
 var brake_time := 0.0
+var brake_cap := INF          # the braking help keeps it gentle
 var slowing := 0.0           # current braking force, m/s2
 var side_force := 0.0
 var locked := true
@@ -59,6 +63,9 @@ func use_car(id: String, mods := {}) -> void:
 	accel = car.accel * float(mods.get("accel", 1.0))
 	brake = car.brake * float(mods.get("brake", 1.0))
 	grip = car.grip * float(mods.get("grip", 1.0))
+	on_dirt = mods.get("dirt", 1.0)
+	in_rain = mods.get("wet", 1.0)
+	holes = mods.get("holes", 1.0)
 	length = car.length
 	width = car.width
 
@@ -108,10 +115,10 @@ func step(dt: float) -> void:
 	brake_time = brake_time + dt if brk else 0.0
 	slowing = 0.0
 	var dirt := Route.surface_at(s) == "dirt"
-	var hold := DIRT_GRIP if dirt else 1.0
+	var hold := minf(DIRT_GRIP * on_dirt, 1.0) if dirt else 1.0
 	if brk and speed > 0.05:
 		# Braking builds up while held: short presses are gentle, long ones throw passengers forward.
-		slowing = lerpf(3.0, brake, clampf(brake_time / 1.3, 0.0, 1.0)) * (DIRT_BRAKE if dirt else 1.0)
+		slowing = lerpf(3.0, minf(brake, brake_cap), clampf(brake_time / 1.3, 0.0, 1.0)) * (minf(DIRT_BRAKE * on_dirt, 1.0) if dirt else 1.0)
 		speed = maxf(0.0, speed - slowing * dt)
 	elif brk and brake_time > 0.35:
 		speed = maxf(-3.5, speed - 2.5 * dt)
@@ -126,7 +133,7 @@ func step(dt: float) -> void:
 		speed = move_toward(speed, 0.0, 9.0 * dt)
 	if dirt:
 		# Loose stones drag at speed, and washboard shakes the car.
-		speed = move_toward(speed, 0.0, maxf(absf(speed) - DIRT_SPEED, 0.0) * 0.5 * dt)
+		speed = move_toward(speed, 0.0, maxf(absf(speed) - DIRT_SPEED * on_dirt, 0.0) * 0.5 * dt)
 		_hop_v += randf_range(-1.0, 1.0) * absf(speed) * 0.9 * dt
 	_kick_dust(dirt)
 	if (d < -Route.half_at(s) - 0.4) and not Route.near_stage(s, 14.0):
