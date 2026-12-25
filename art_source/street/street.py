@@ -1,10 +1,11 @@
 """Builds the City Centre street (0..LEN m) with real depth, packs a lightmap, and writes street/street.npz for baking and export.
 Local axes: x = metres right of the road centre, y = metres along the road, z = up."""
-import numpy as np, random, math, pickle, sys
+import numpy as np, random, math, pickle, sys, os
 # Also park_a, park_b (game fence and dry grass on the left, open plots on the right), rongai_a, rongai_b (packed town on dirt shoulders)
 # tea_a, tea_b (tea fields on slopes in the highlands), dry_a, dry_b (narrow dirt road through dry country)
+# coast_a (old plastered town), sea_a (beach, sea on the right), lake_a (reeds and boats on the right): shapes are in coast.py
 # Tile name: city_a, city_b (tall streets), town_a, town_b (low shop streets), estate_a, estate_b (dirt shoulders, walls, flats)
-NAME=sys.argv[1]; KIND=NAME[:-2]; random.seed(dict(city_a=11,city_b=23,town_a=31,town_b=47,estate_a=59,estate_b=71,park_a=83,park_b=97,rongai_a=101,rongai_b=113,back_a=131,back_b=149,tea_a=163,tea_b=179,dry_a=191,dry_b=211)[NAME]); LEN=160.0
+NAME=sys.argv[1]; KIND=NAME[:-2]; random.seed(dict(city_a=11,city_b=23,town_a=31,town_b=47,estate_a=59,estate_b=71,park_a=83,park_b=97,rongai_a=101,rongai_b=113,back_a=131,back_b=149,tea_a=163,tea_b=179,dry_a=191,dry_b=211,coast_a=227,sea_a=241,lake_a=257)[NAME]); LEN=160.0
 Q=[]      # (material, 4 corner points, 4 uvs, 4 colours, lightmap rect id, 4 lightmap corner fractions, normal jitter)
 RECT=[]   # lightmap rectangles in metres
 def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
@@ -14,8 +15,9 @@ def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
     c=np.array(col,float); c=np.tile(c,(4,1)) if c.ndim==1 else c
     Q.append((m,p,np.array(uv,float),c,lm,lf,jit))
 def ruv(u0,v0,u1,v1): return [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]
+COAST=KIND in('coast','sea','lake')
 SC=dict(wall=.35,conc=.35,pave=.42,asph=.3,metal=.5,shut=.55,glass=.2,iron=.5,block=.45,soil=.3,veld=.3)
-ROUGH=KIND in('estate','park','rongai','back','tea','dry')   # dirt shoulders instead of a kerb and pavement
+ROUGH=KIND in('estate','park','rongai','back','tea','dry','coast','sea','lake')   # dirt shoulders instead of a kerb and pavement
 class F:
     """A facade frame: u runs left to right as seen from the road, z up, o out towards the road."""
     def __init__(s,d,y,face): s.d,s.y,s.f=d,y,face
@@ -288,6 +290,7 @@ elif NAME=='dry_a':
 elif NAME=='dry_b':
     low_row(1,-16.4,[('open',88),('shops',11.1),('gap',12),('open',200)])
 elif NAME=='tea_a': pass
+elif COAST: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'coast.py'),encoding='utf8').read(),'coast.py','exec'))
 elif NAME=='city_a':
     row(1,-18.4,-30,LEN,[(17.2,5,'bands',PALE),(12.9,3,'old',YEL),(20.4,6,'flats',WARM),(15,8,'fins',GREY),(18,9,'glass',GREY),(13.6,4,'flats',MINT),(17.2,6,'bands',CREAM),(12.9,2,'old',PINK),(20,7,'fins',PALE)])
     row(-1,18.4,-30,LEN,[(15,7,'fins',PALE),(20.4,5,'flats',CREAM),(12.9,2,'old',BLUE),(18.4,6,'bands',MINT),(20.4,7,'flats',PALE),(18,8,'glass',GREY),(12.9,3,'old',CREAM),(17.2,5,'bands',WARM),(17,6,'flats',YEL)])
@@ -317,7 +320,7 @@ def sheet(m,x0,x1,y0,y1,z,nx,ny,colf,scale,zf=None):
         for j in range(ny):
             c=[(X[i],Y[j]),(X[i+1],Y[j]),(X[i+1],Y[j+1]),(X[i],Y[j+1])]
             quad(m,[(a,b,z if zf is None else zf(a,b)) for a,b in c],[(a*scale,b*scale) for a,b in c],[colf(a,b) for a,b in c],r,[((a-x0)/(x1-x0),(b-y0)/(y1-y0)) for a,b in c])
-DIRT=dict(city=0,town=.3,estate=.75,park=.6,rongai=1.0,back=1.0,tea=.45,dry=1.0)[KIND]
+DIRT=dict(city=0,town=.3,estate=.75,park=.6,rongai=1.0,back=1.0,tea=.45,dry=1.0,coast=1.0,sea=1.0,lake=1.0)[KIND]
 def tar(x,y):
     if KIND=='back': # one lane each way with broken edges, dirt beyond
         a=abs(x); v=.9+.34*(noise(x,y)-.5)-.12*math.exp(-((a-2.15)/.35)**2)-.12*math.exp(-((a-3.65)/.35)**2); e=5.5+1.1*(noise(x*.2+31,y*2.1)-.5); dust=min(1,max(0,(a-e+.35)/.7)+.25*max(0,noise(x*1.4,y*1.2+77)-.5)); c=np.array([v,v,v]); return tuple(c*(1-dust)+np.array([1.18,.93,.7])*(.75+.3*noise(x,y))*dust)
@@ -330,7 +333,7 @@ def murram(x,y):
     a=abs(x); v=.86+.5*(noise(x*1.2,y*.8)-.5); track=sum(math.exp(-((a-l)/.38)**2) for l in(2.1,3.75)); v+=.2*track-.16*math.exp(-((a-5.5-.6*(noise(3,y)-.5))/.5)**2)
     v*=1-.1*max(0,math.sin(y*7.9))*max(0,noise(5,y*.35)-.45)*3; g=min(1,max(0,(a-5.6-1.4*noise(x+20,y*1.1))/1.6)); v*=1-.22*g; return (v*(1.1-.18*g),v*(1.06-.0*g),v*(.92-.02*g))
 if KIND=='dry': sheet('soil',-12.4,12.4,-30,LEN,0,40,190,murram,.3)
-else: sheet('asph',-12.4,12.4,-30,LEN,0,40 if KIND=='back' else 34,190,tar,.3)
+else: sheet('asph',-12.4,12.4,-30,LEN,0,40 if KIND=='back' else 34,72 if KIND=='lake' else 100 if KIND=='sea' else 80 if KIND=='coast' else 190,tar,.3)
 def pav(x,y):
     a=abs(x); v=.8+.35*(noise(x*1.5,y*1.5)-.5); edge=np.clip((a-17.6)/.8,0,1)*.22+np.clip((13.2-a)/.6,0,1)*.15; v-=edge; return (v,v*.965,v*.92)
 def dirt(x,y):
@@ -356,12 +359,13 @@ elif KIND=='dry':
     for sx in(-1,1): a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('veld',a,b,-30,LEN,-.02,8,60,scrub,.3)
 elif KIND=='park':
     for sx in(-1,1): a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('veld',a,b,-30,LEN,-.02,8,60,veld,.3)
+elif COAST: coast_ground()
 elif KIND!='city':
     for sx in(-1,1):
         a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('soil',a,b,-30,LEN,.02 if KIND=='town' else -.02,6,40,dirt,.3)
 for sx in(-1,1):
     if ROUGH:
-        a,b=(12.4,18.45) if sx>0 else (-18.45,-12.4); sheet('veld' if KIND=='dry' else 'soil',a,b,-30,LEN,0,7,95,scrub if KIND=='dry' else dirt,.3,lambda x,y:-.02+.05*noise(x*2,y*2)*min(1,(abs(x)-12.4)*2)*min(1,(18.45-abs(x))*2)); continue
+        a,b=(12.4,18.45) if sx>0 else (-18.45,-12.4); sheet('veld' if KIND=='dry' else 'conc' if COAST and KIND!='lake' else 'soil',a,b,-30,LEN,0,5 if COAST else 7,56 if COAST else 95,scrub if KIND=='dry' else sandy if COAST and KIND!='lake' else dirt,.3,lambda x,y:-.02+.05*noise(x*2,y*2)*min(1,(abs(x)-12.4)*2)*min(1,(18.45-abs(x))*2)); continue
     a,b=(12.62,18.45) if sx>0 else (-18.45,-12.62); sheet('pave',a,b,-30,LEN,.16,6,95,pav,.42)
     y=-30.
     while y<LEN:
@@ -370,6 +374,7 @@ for sx in(-1,1):
         p=lambda x,yv,z:(x,yv,z)
         quad('conc',[p(xa,yy[0],0),p(xa,yy[1],0),p(xa,yy[1],.17),p(xa,yy[0],.17)] if sx<0 else [p(xa,yy[1],0),p(xa,yy[0],0),p(xa,yy[0],.17),p(xa,yy[1],.17)],ruv(y*.35,0,y*.35+.35,.06),[tuple(k*.62 for k in c)]*2+[c]*2)
         quad('conc',[p(xa,yy[0],.17),p(xb,yy[0],.17),p(xb,yy[1],.17),p(xa,yy[1],.17)] if sx>0 else [p(xb,yy[0],.17),p(xa,yy[0],.17),p(xa,yy[1],.17),p(xb,yy[1],.17)],ruv(.3,y*.35,.38,y*.35+.35),c); y+=1
+if KIND in('sea','lake'): coast_life()
 # median barrier
 y=-30. if KIND not in('back','dry') else LEN
 prof=[(.34,0),(.34,.09),(.2,.34),(.1,.86),(0,.88)]
