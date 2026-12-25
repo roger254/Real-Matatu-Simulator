@@ -465,7 +465,7 @@ func fade(on: bool, text := "") -> void:
 func say(text: String, good: bool) -> void:
 	_msg.text = text
 	_msg.add_theme_color_override("font_color", Help.c("9df5b5") if good else Help.c("ffb3a8"))
-	_msg_time = 2.2
+	_msg_time = Help.reading(2.2)
 
 
 func show_game(on: bool) -> void:
