@@ -205,6 +205,7 @@ func _saving() -> void:
 	old.load_save()
 	ok(old.money == 780 and old.trips == 3 and old.licensed and old.stage == "driver", "saves from the first test build carry on as a hired driver")
 	for junk: String in ["", "[1,2]", "{\"version\":2,\"cars\":[{\"id\":\"nope\",\"uid\":1},5],\"staff\":\"x\",\"money\":\"lots\",\"home\":99}"]:
+		SafeFile.drop(Career.test_path)      # or the save from before the damage would be used
 		f = FileAccess.open(Career.test_path, FileAccess.WRITE)
 		f.store_string(junk)
 		f.close()

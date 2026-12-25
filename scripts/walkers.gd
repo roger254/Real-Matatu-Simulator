@@ -5,13 +5,13 @@ extends Node3D
 ## Add it to the WorldBuilder after build(). It finds people by their group, so a rebuilt street is picked up too.
 
 const NEAR := 120.0            # people further off than this stand still
-const CLOSE := 45.0            # and past this they are moved on one frame in four
 const SHARE := 0.6             # of the passers-by who walk
 const ROOM := 0.34             # half the width a person needs
 const BLOCK := 8.0
 const KERB := 12.75            # nobody walks closer to the road than this, except on a back road
 const WALL := 0.88             # height of the wall between the two sides of the road
 
+var close := 45.0              # past this they are moved on one frame in four; less on weak phones
 var route: Route
 var player: Player
 var rng := RandomNumberGenerator.new()
@@ -19,6 +19,7 @@ var _people: Array[Dictionary] = []
 var _known := {}
 var _things: Array[Vector3] = []   # what stands on the pavement: metres along, metres from the centre, radius
 var _near := {}                    # the same, by stretch of BLOCK metres and side of the road
+var _marks := PackedVector3Array() # the middle of the road every 20 m
 var _look := 0.0
 var _frame := 0
 
@@ -42,7 +43,7 @@ func _process(dt: float) -> void:
 			_people.remove_at(i)
 			continue
 		var far := absf(w.s - player.s)
-		if far < CLOSE:
+		if far < close:
 			_move(w, step)
 		elif far < NEAR and (_frame + i) % 4 == 0:
 			_move(w, minf(step * 4.0, 0.15))
@@ -106,8 +107,11 @@ func _note(t: Vector3) -> void:
 func _guess(p: Vector3) -> float:
 	var best := 0.0
 	var least := INF
-	for i in int(Route.LENGTH / 20.0) + 8:
-		var far := p.distance_squared_to(route.point(i * 20.0))
+	if _marks.is_empty():
+		for i in int(Route.LENGTH / 20.0) + 8:
+			_marks.append(route.point(i * 20.0))
+	for i in _marks.size():
+		var far := p.distance_squared_to(_marks[i])
 		if far < least:
 			least = far
 			best = i * 20.0

@@ -99,6 +99,16 @@ func _fares() -> void:
 
 
 func _screen() -> void:
+	var q: Quality = main.quality
+	var about := "Automatic picks what your phone can draw smoothly." + (" Now: %s." % Quality.NAMES[q.level()] if Quality.mode == "auto" else "")
+	CareerUi.text(_list, "Picture", 25, Color.WHITE)
+	CareerUi.text(_list, about, 19, CareerUi.SOFT, true)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	_list.add_child(row)
+	for id: String in Quality.NAMES:
+		CareerUi.button(row, Quality.NAMES[id], func() -> void: _pick("picture", id), Quality.mode == id).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_switch("rate", "Show picture speed", "A small line at the top while you play. 30 or more feels smooth.", Quality.show_rate)
 	_switch("big", "Larger text", "Bigger words on the menus, the maps, and while you work.", Help.big)
 	_switch("safe", "Colour-safe signs", "Blue and orange in place of green and red, on the lights, the maps and the screen.", Help.safe)
 	_switch("shake", "Vibration", "The phone shakes on bumps, crashes and the conductor's slap.", Help.shake)
@@ -132,6 +142,10 @@ func _pick(what: String, value: Variant) -> void:
 		"wait": Help.wait = value
 		"change": Help.change = value
 		"calls": Help.calls = value
+		"picture": main.quality.pick(value)
+		"rate":
+			Quality.show_rate = value
+			main.quality.store()
 	Help.store()
 	_draw_page()
 	changed.emit()

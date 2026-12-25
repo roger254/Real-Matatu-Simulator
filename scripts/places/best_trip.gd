@@ -23,7 +23,7 @@ func _file() -> String:
 func restore(data: Variant) -> void:
 	points.clear()
 	if data is Dictionary:
-		on = data.get("on") != false
+		on = data.on if data.get("on") is bool else true
 		if data.get("points") is Dictionary:
 			for k: Variant in data.points:
 				if Route.ALL.has(str(k).trim_suffix("<")):
@@ -131,6 +131,4 @@ func finish(r: Dictionary) -> void:
 	# As JSON would give it back, so a path is the same before and after a restart.
 	_paths[_key] = _now.map(func(x: Array) -> Array: return [float(x[0]), float(x[1]), float(x[2])])
 	hub.career.roadside[key] = save()
-	var f := FileAccess.open(_file(), FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(_paths))
+	SafeFile.put(_file(), JSON.stringify(_paths).to_utf8_buffer())

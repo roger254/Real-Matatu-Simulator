@@ -39,8 +39,7 @@ var cam_mode := 0
 var _cam_yaw := 0.0
 var _auto: AutoDriver
 var _paused_from := MENU
-var _slow_time := 0.0
-var _detail := 2
+var quality := Quality.new()
 var take_turns := false       # the test driver takes every back road
 var roam: Roam                # set while driving freely
 var _choice := -1
@@ -85,8 +84,6 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 95.0
 	sun.shadow_opacity = 0.92
 	add_child(sun)
-	if OS.has_feature("mobile") or OS.has_feature("web"):
-		get_viewport().mesh_lod_threshold = 3.0
 	cam = Camera3D.new()
 	cam.far = 420.0
 	add_child(cam)
@@ -170,6 +167,9 @@ func _ready() -> void:
 	career.changed.connect(_dress)
 	weather.setup(self)
 	night.setup(self)
+	quality.watch = not "--autodrive" in args
+	add_child(quality)
+	quality.setup(self)
 	town = TownRadio.new()
 	add_child(town)
 	town.setup(self)
@@ -270,6 +270,7 @@ func _new_trip(conducting := false) -> void:
 	weather.begin(places.tests.running >= 0)
 	night.begin(night_shift)
 	town.begin()
+	quality.begin()
 	_camera(1.0)
 
 
@@ -304,6 +305,7 @@ func _build_world() -> void:
 	Decorations.add(world, route, Story.today())
 	world.add_child(Walkers.new(route, player))
 	world.add_child(Herds.new(route))
+	quality.dress()
 	hud.new_road()
 
 
@@ -601,12 +603,38 @@ func _horn() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if area and area.is_open():
-			if what == NOTIFICATION_WM_GO_BACK_REQUEST:
-				area.close()
-		elif hud:
-			_pause()
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED:
+			# Android may close the game any time after this.
+			if hud and state in [DRIVING, CONDUCTING]:
+				_pause()
+			elif hud and state == PAUSED and _paused_from == DRIVING:
+				_save_trip()
+			quality.driving(false)
+		NOTIFICATION_OS_MEMORY_WARNING:
+			WorldBuilder.forget()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if hud:
+				_back()
+
+
+## The back button of the phone closes whatever is open, and leaves the game only from the menu.
+func _back() -> void:
+	if help_ui.is_open():
+		help_ui.close()
+	elif area.is_open():
+		area.close()
+	elif state in [DRIVING, CONDUCTING]:
+		_pause()
+	elif state == PAUSED:
+		_panel_pressed()
+	elif state == RESULT:
+		_panel_pressed(true)
+	elif state == MENU and garage.visible:
+		garage.close()
+	elif state == MENU:
+		quality.driving(false)
+		get_tree().quit()
 
 
 func _on_finished(r: Dictionary) -> void:
@@ -753,18 +781,6 @@ func _end_shift() -> void:
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	conductor.stop()
 	_result("Shift done", lines)
-
-
-## Weaker phones get a slightly softer picture, then no moving shadows, instead of a jerky drive.
-func _process(dt: float) -> void:
-	if not state in [DRIVING, CONDUCTING] or _auto or _detail == 0:
-		return
-	_slow_time = maxf(0.0, _slow_time + (dt if dt > 1.0 / 38.0 else -dt * 2.0))
-	if _slow_time > 3.0:
-		_slow_time = 0.0
-		_detail -= 1
-		get_viewport().scaling_3d_scale = 0.75 if _detail == 1 else 0.6
-		sun.shadow_enabled = _detail > 0 and not night.on
 
 
 func _unhandled_key_input(e: InputEvent) -> void:
