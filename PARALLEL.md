@@ -5,11 +5,13 @@ Work moves in one direction: `feature/<name>` to `development` to `main` to a re
 | Branch | Who it is for | How work gets in |
 | --- | --- | --- |
 | `feature/<name>` | One piece of work | Start it from the newest `development` |
-| `development` | Developers pull from here | Merge a feature when `tools/test.sh` passes |
-| `main` | Testers | Merge `development` when a version is ready to try |
+| `development` | Developers pull from here | Pull request from a feature, merged when its GitHub runs have passed |
+| `main` | Testers | Pull request from `development` when a version is ready to try, merged when its GitHub runs have passed |
 | tag `v0.7.0` on `main` | Players | A release. The tag must match the version in the game |
 
-Before merging a feature, merge `development` into it and run `tools/test.sh` again.
+Work gets into `development` and `main` through a pull request only, merged with a merge commit. GitHub's rules on both branches ask for the check `test` and refuse direct pushes, forced pushes and deleting.
+Before merging a feature, merge `development` into it, run `tools/test.sh`, push it and wait for GitHub. Merge only when every run on that very commit is green: "Tests", and "Gradle build" where it started. A run that failed, was cancelled or is still going means wait, and passing on your own computer does not replace it.
+The same goes for `main`, also for an urgent fix: only a commit whose runs are green gets in.
 Raise the version name and code (`project.godot`, `export_presets.cfg`) on `development` before each merge to `main`. Google Play never accepts a version code twice.
 An urgent fix starts from `main` as `feature/<name>`, and goes into both `main` and `development`.
 Never commit keys or passwords.
