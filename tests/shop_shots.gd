@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of the shop and what it sells: godot --path . -s tests/shop_shots.gd -- DIR [cars|money|bill]
+## Pictures of the shop and what it sells: godot --path . -s tests/shop_shots.gd -- DIR [cars|money|bill|0 to 5]
 
 func _shot(path: String, frames := 40) -> void:
 	for i in frames:
@@ -41,7 +41,7 @@ func _initialize() -> void:
 	Shop.take(Shop.GOODS.keys(), [])
 	var looks := [["matatu_14", "leso", "teal", "yellow", "white"], ["matatu_14", "kitenge", "navy", "orange", "red"], ["matatu_14", "speakers", "night", "sky", "pink"], ["matatu_14", "crown", "maroon", "gold", "white"],
 		["matatu_14", "legend", "cream", "orange", "brown"], ["nyota", "legend", "sky", "white", "navy"]]
-	for i in (looks.size() if not part in ["money", "bill"] else 0):
+	for i in ([int(part)] if part.is_valid_int() else range(looks.size()) if not part in ["money", "bill"] else []):
 		var l: Array = looks[i]
 		var car := c._add_car(l[0], 55.0)
 		c.workshop.put_on(car, {"graphic": l[1], "paint": l[2], "accent": l[3], "third": l[4], "under": "aqua", "strips": "pink", "covers": "kitenge" if i % 2 else "neon"})
@@ -52,7 +52,7 @@ func _initialize() -> void:
 			main.garage._look_from("inside")
 			await _shot("%s/inside_%d.jpg" % [dir, i], 60)
 		main.garage.close()
-	if part == "cars":
+	if part == "cars" or part.is_valid_int():
 		quit()
 		return
 	if c.cars.is_empty():
