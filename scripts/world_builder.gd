@@ -494,6 +494,9 @@ func _footbridge(s: float) -> void:
 	_sign("ENDESHA SALAMA   DRIVE SAFELY", route.point(s, -5.0, 7.35) + basis * Vector3(0, 0, 1.46), basis, 62, Color("f4f4f0"))
 
 
+var officers: Array[MeshInstance3D] = []      # the two at the police post, moved about by PoliceStop
+
+
 func _police() -> void:
 	var s := Route.POLICE_S
 	var v := Node3D.new()
@@ -509,6 +512,8 @@ func _police() -> void:
 		var o := MeshInstance3D.new()
 		o.mesh = Vehicles.mesh("people", "p6")
 		o.material_override = Mats.people()
+		o.set_meta("who", "p6")
+		officers.append(o)
 		o.position = route.point(s - z, -9.6)
 		o.rotation.y = route.yaw_at(s) + PI + 0.3 * (z - 4.8)
 		add_child(o)

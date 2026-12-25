@@ -61,6 +61,7 @@ func _shape(r: Route, what: String) -> void:
 
 
 func _play() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://route_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
@@ -81,7 +82,7 @@ func _play() -> void:
 	ok(c.route_now() == "rongai" and not c.way_back("rongai"), "an owner may drive to Rongai")
 	main.career_ui.open()
 	await frames(2)
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(3)
 	ok(main.route.id == "rongai" and main.route.stage_name(4) == "Rongai", "the trip goes to Rongai")
 	ok(main.hud._offer.visible, "the traffic report shows at the first stage")

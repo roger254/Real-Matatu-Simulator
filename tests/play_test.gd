@@ -18,6 +18,7 @@ func frames(n: int) -> void:
 
 func _initialize() -> void:
 	var part: String = OS.get_cmdline_user_args()[0]
+	PoliceStop.always = 0
 	Career.test_path = "user://play_%s.json" % part
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
@@ -30,7 +31,7 @@ func _initialize() -> void:
 
 func _conduct() -> void:
 	ok(main.career_ui.visible, "starts on the career screen")
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	ok(main.state == 4, "shift starts")
 	var g: ConductorGame = main.conductor
 	var n := 0
@@ -57,7 +58,7 @@ func _conduct() -> void:
 
 
 func _cabin() -> void:
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	var g: ConductorGame = main.conductor
 	ok(g.inside() and not main.player._body.visible, "a shift starts inside the matatu")
 	while main.trip.aboard.size() < 9:
@@ -94,7 +95,7 @@ func _cabin() -> void:
 	main._pause()
 	await frames(2)
 	ok(g.inside() and not g.visible, "a pause keeps the inside view behind the menu")
-	main.hud._panel_box.get_child(-1).pressed.emit()
+	main.menu.carry_on()
 	await frames(2)
 	ok(g.inside(), "still inside after a pause")
 	main._end_shift()
@@ -118,8 +119,9 @@ func ids() -> Array:
 
 
 func _offences() -> void:
+	PoliceStop.always = -1
 	main.career.licensed = true
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(30)
 	for i in Route.STAGE_S.size() - 1:
 		main.rules._cameras[i] = true
@@ -149,6 +151,7 @@ func _offences() -> void:
 	for i in 20:
 		main.trip.aboard.append({"dest": 4, "late": false})
 	main.rules._police_done = false
+	main.police.begin(true)
 	put(1320.0, -6.2, 97.0)
 	await frames(30)
 	print("     ", ids(), " fines ", main.rules.fines())
@@ -186,7 +189,7 @@ func _rain() -> void:
 	c.money = 60000
 	c.buy_car(CarData.FIRST, false)
 	Weather.force = 0
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(3)
 	var grip: float = main.player.grip
 	var fast: float = main.player.top_speed
@@ -195,7 +198,7 @@ func _rain() -> void:
 	ok(not main.weather.visible and main.weather.damage == 0.0 and main.trip.knocks > 0, "a dry pothole only shakes the passengers")
 	Weather.force = 1
 	main._menu()
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(3)
 	ok(main.weather.visible and main.player.grip < grip and main.trip.due[4] > due, "rain takes grip and gives more time")
 	ok(main.weather._water != null and not main.sun.visible, "the holes fill up and the sun is gone")
@@ -245,7 +248,7 @@ func _own() -> void:
 		main.career_ui.open(t)
 		await frames(2)
 	ok(main.career_ui._list.get_child_count() > 0, "every page opens")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(2)
 	ok(main.player.accel > 4.2 and main.trip.target == 0, "your own matatu has its upgrades and no target")
 	ok(main.player._body.get_node("name").text == "Baraka", "its name is on the back")

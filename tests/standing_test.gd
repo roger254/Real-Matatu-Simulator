@@ -17,6 +17,7 @@ func frames(n: int) -> void:
 
 
 func fresh() -> Career:
+	PoliceStop.always = 0
 	Career.test_path = "user://standing_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	return Career.new()
@@ -120,7 +121,7 @@ func _saving() -> void:
 
 func _start(main: Node, anyone: bool) -> void:
 	main.career.standing.anyone = anyone
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 
 
 func _play() -> void:

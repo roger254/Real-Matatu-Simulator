@@ -46,6 +46,7 @@ func _initialize() -> void:
 	Career.test_path = "user://share_test.json"
 	for f: String in [Career.test_path, Help._path()]:
 		DirAccess.remove_absolute(f)
+	PoliceStop.always = 0
 	Help.notice = false
 	_when()
 	await _game()
@@ -106,14 +107,14 @@ func _game() -> void:
 	var who: MeshInstance3D = r._near[0] if not r._near.is_empty() else null
 	var gone := who.get_instance_id() if who else 0
 	main._pause()
-	var buttons: Array = main.hud._panel_box.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Replay")
-	ok(buttons.size() == 1, "the pause screen offers the replay")
+	var button := main.menu._box.find_child("Replay", true, false) as Button
+	ok(button != null, "the pause menu offers the replay")
 	var there: Transform3D = main.player.global_transform
 	var cars: Array = main.traffic.cars.map(func(k: Dictionary) -> Transform3D: return k.node.global_transform)
 	if who:
 		who.free()
 	PhoneLink.stand_in = null
-	buttons[0].pressed.emit()
+	button.pressed.emit()
 	ok(main.replay_ui.is_open() and r.playing, "it opens")
 	ok(_texts(main.replay_ui).contains("saved in the Android app"), "without the phone it says where videos can be saved")
 	r.pose(0.0, main.replay_ui._cam)

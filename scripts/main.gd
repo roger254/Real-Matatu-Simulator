@@ -31,6 +31,8 @@ var hud: Hud
 var mini: MiniMap
 var area: AreaMap
 var places: Places
+var police: PoliceStop
+var scare: CloseCall
 var sfx: Sfx
 var radio: Radio
 var cam: Camera3D
@@ -51,6 +53,7 @@ var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
 var replay: Replay
@@ -132,7 +135,10 @@ func _ready() -> void:
 	traffic.crashed.connect(func(power: float) -> void:
 		sfx.play("crash")
 		sfx.buzz(200, 1.0)
-		trip.jolt(power * 1.6, "Ouch! Keep your distance"))
+		if police.state == PoliceStop.PULLING:
+			return
+		trip.jolt(power * 1.6, "Ouch! Keep your distance")
+		scare.hit(power))
 	weather = Weather.new()
 	add_child(weather)
 	night = Night.new()
@@ -150,7 +156,7 @@ func _ready() -> void:
 	career_ui = CareerUi.new()
 	add_child(career_ui)
 	career_ui.setup(career)
-	career_ui.work_pressed.connect(_on_work)
+	career_ui.work_pressed.connect(_wanted)
 	conductor = ConductorGame.new()
 	add_child(conductor)
 	conductor.setup()
@@ -158,6 +164,7 @@ func _ready() -> void:
 	otis = AutoDriver.new()
 	otis.npc = true
 	otis.main = self
+	conductor.otis = otis
 	add_child(otis)
 	MapData.roads()              # before the first trip: it borrows the numbers in Route
 	mini = MiniMap.new()
@@ -170,10 +177,20 @@ func _ready() -> void:
 	garage = WorkshopUi.new()
 	add_child(garage)
 	garage.setup(self)
+	police = PoliceStop.new()
+	add_child(police)
+	police.setup(self)
+	scare = CloseCall.new()
+	add_child(scare)
+	scare.setup(self)
 	places = Places.new()
 	add_child(places)
 	places.setup(self)
 	area.places = places
+	menu = GameMenu.new()
+	add_child(menu)
+	menu.setup(self)
+	conductor.menu_pressed.connect(_pause)
 	mini.guide = places.guide
 	help_ui = HelpUi.new()
 	add_child(help_ui)
@@ -229,6 +246,7 @@ func _menu() -> void:
 	state = MENU
 	hud.show_game(false)
 	hud._panel.visible = false
+	menu.close()
 	career_ui.open(next_page)
 	next_page = "work"
 
@@ -242,6 +260,9 @@ func _new_trip(conducting := false) -> void:
 		route = Route.new(false, convoy.road)
 	if opening:
 		route = Opening.road()
+	if conducting:
+		# The shift is short, so the police stand between its stages.
+		Route.POLICE_S = lerpf(Route.STAGE_S[SHIFT_END - 1], Route.STAGE_S[SHIFT_END], 0.7)
 	_saved_stage = 0
 	_turning = false
 	_build_world()
@@ -311,6 +332,8 @@ func _new_trip(conducting := false) -> void:
 	weather.begin(places.tests.running >= 0)
 	night.begin(night_shift)
 	town.begin()
+	police.begin(opening == null and _crews == 0 and places.tests.running < 0)
+	scare.begin()
 	quality.begin()
 	_camera(1.0)
 
@@ -524,15 +547,14 @@ func _second_pressed() -> void:
 	if state == RESULT:
 		_panel_pressed(true)
 	elif opening:
+		menu.close()
 		_wake_up()
 	elif roam:
+		menu.close()
 		_go_home()
 	else:
 		# The trip was written down when the game paused.
-		night_shift = false
-		career.hustle = ""
-		_new_trip()
-		_menu()
+		stop_drive()
 
 
 func _dream() -> void:
@@ -585,11 +607,43 @@ func _panel_pressed(home := false) -> void:
 		elif again:
 			career_ui.open_offers()
 	elif state == PAUSED:
+		menu.close()
 		state = _paused_from
 		hud.show_game(state == DRIVING)
-		conductor.visible = state == CONDUCTING
+		conductor.visible = state == CONDUCTING and not police.busy()
 	else:
 		_on_start()
+
+
+## Work picked on the menu. Another trip would end the one that waits, so the player is asked first.
+func _wanted(kind: String) -> void:
+	var saved := TripSave.peek(career) if kind in ["drive", "night"] else {}
+	if not TripSave.keeps(career, saved):
+		_on_work(kind)
+		return
+	var fine := TripSave.fines(saved)
+	menu.ask("Your trip to %s is still waiting" % saved.to, "Starting another one ends it. Nobody pays for it%s." % (", and the fines of %s stay" % CareerUi.ksh(fine) if fine > 0 else ""),
+		"End that trip", _on_work.bind(kind), "Keep it", func() -> void:
+			menu.close()
+			career_ui.open())
+
+
+## Ends whatever is being driven and stands at the menu. A trip is kept, see TripSave.
+func stop_drive() -> void:
+	menu.close()
+	if opening:
+		opening = null
+	elif conductor.trip == trip and _paused_from == CONDUCTING:
+		conductor.stop()
+	elif roam:
+		_go_home()
+		_panel_pressed(true)
+		return
+	_crews = 0
+	night_shift = false
+	career.hustle = ""
+	_new_trip()
+	_menu()
 
 
 func _on_work(kind: String) -> void:
@@ -657,9 +711,9 @@ func _pause() -> void:
 		state = PAUSED
 		conductor.visible = false
 		sfx.engine(false)
-		hud.panel("Paused", ["Steer with the arrows on the left. The triangle drives, the square brakes, and holding the square when stopped reverses.",
-			"The arrow button turns you round. At the end of a road you choose where to go next." if roam else "Pull into the marked bay on the left at each stage to load passengers."], "Carry on", "Go home" if roam else ("Skip this" if opening else ("Stop for now" if _paused_from == DRIVING else "")))
-		replay_ui.offer()
+		hud.show_game(false)
+		hud._panel.visible = false
+		menu.open()
 
 
 ## Opens the area map, on one of its pages if you name it. Also from the pause menu of a drive.
@@ -732,10 +786,12 @@ func _back() -> void:
 		_pause()
 	elif state == PAUSED:
 		# Without the panel something else is on top, such as a repair, and that has to be finished.
-		if hud._panel.visible:
+		if menu.is_open():
 			_panel_pressed()
 	elif state == RESULT:
 		_panel_pressed(true)
+	elif state == MENU and menu.is_open():
+		menu.close()
 	elif state == MENU and garage.visible:
 		garage.close()
 	elif state == MENU:
@@ -762,7 +818,7 @@ func _on_finished(r: Dictionary) -> void:
 	places.finish(r)
 	TripSave.drop(career)
 	var done := career.finish_trip(r)
-	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
+	var lines: Array = [["Passengers carried", str(r.carried)], ["Safety and comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
 		if b[1] != 0 or b[0] == "Fares collected":
 			lines.append([b[0], ("- " if b[1] < 0 else "") + "KSh " + Career.cash(absi(b[1]))])
@@ -841,6 +897,12 @@ func _physics_process(dt: float) -> void:
 			player.in_gas = hud.gas
 			player.in_brake = hud.brake
 			Help.assist(player, traffic, world.signs)
+		if police.step(dt):
+			traffic.step(dt, player)
+			_camera(dt)
+			return
+		var close := scare.step(dt)
+		player.load = trip.overload()
 		player.step(dt)
 		_rules_of_the_road()
 		jams.step(player)
@@ -848,7 +910,8 @@ func _physics_process(dt: float) -> void:
 		hidden.step(dt, player)
 		parts.step(dt, player)
 		_music(trip.aboard.size())
-		trip.step(dt, player)
+		if not close:
+			trip.step(dt, player)
 		if state == DRIVING:
 			if opening == null and _auto == null:
 				replay.step(dt)
@@ -889,6 +952,10 @@ func _rules_of_the_road() -> void:
 
 func _conduct(dt: float) -> void:
 	otis.drive()
+	if police.step(dt):
+		traffic.step(dt, player)
+		return
+	player.load = trip.overload()
 	player.step(dt)
 	_rules_of_the_road()
 	traffic.step(dt, player)
@@ -906,11 +973,15 @@ func _end_shift() -> void:
 	sfx.engine(false)
 	sfx.play("win")
 	var good := conductor.accuracy()
-	var pay := career.finish_shift(good, conductor.bonus, conductor.right)
+	var pay := career.finish_shift(good, conductor.bonus + conductor.pocket - conductor.fines, conductor.right, conductor.fines > 0)
 	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
 	if conductor.bonus > 0:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
-	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus)])
+	if conductor.pocket > 0:
+		lines.append(["From those who stood, and for hurrying", "+ KSh %d" % conductor.pocket])
+	if conductor.fines > 0:
+		lines.append(["Police fines", "- KSh %d" % conductor.fines])
+	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus - conductor.pocket + conductor.fines)])
 	lines.append(["You earned", "KSh %d" % pay, true])
 	lines.append(career.standing.line(career.last_shift))
 	if career.last_shift.note != "":
@@ -935,6 +1006,8 @@ func _camera(dt: float) -> void:
 	cam.h_offset = 0.0
 	if replay.playing:
 		look.inside(player, false)
+		return
+	if police.film(cam) or scare.film(cam):
 		return
 	if conductor.inside():
 		conductor.cabin.place(cam, player._body)

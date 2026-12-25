@@ -32,6 +32,7 @@ func _initialize() -> void:
 	Career.test_path = "user://share_shots.json"
 	DirAccess.remove_absolute(Career.test_path)
 	Weather.force = 0
+	PoliceStop.always = 0
 	var phone := Phone.new()
 	phone.dir = dir
 	PhoneLink.stand_in = phone

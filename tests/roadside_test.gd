@@ -49,7 +49,7 @@ func tap(at: Vector2, down := true) -> void:
 
 
 func drive() -> void:
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(2)
 	hub.breakdown._at = -1.0
 	hub.help.kind = ""
@@ -60,6 +60,7 @@ func _initialize() -> void:
 		dir = OS.get_cmdline_user_args()[0]
 	if OS.get_cmdline_user_args().size() > 1:
 		only = OS.get_cmdline_user_args()[1]
+	PoliceStop.always = 0
 	Career.test_path = "user://roadside_test%s.json" % only
 	for f: String in [Career.test_path, _best_file()]:
 		DirAccess.remove_absolute(f)

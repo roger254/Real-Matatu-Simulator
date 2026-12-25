@@ -35,7 +35,7 @@ func _initialize() -> void:
 		await process_frame
 	main.career.licensed = true
 	await snap("r0_menu")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await create_timer(1.0).timeout
 	var hole: Vector3 = Route.POTHOLES[1]
 	put(hole.x - 12.0, hole.y - 3.2 if hole.y > -4.5 else hole.y + 3.2)
@@ -71,13 +71,13 @@ func _initialize() -> void:
 	main._auto = null
 	main.career.trips = 9
 	main._menu()
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await create_timer(0.5).timeout
 	put(1000.0, -6.2)
 	await create_timer(0.5).timeout
 	await snap("r3_evening")
 	main._menu()
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	await create_timer(4.0).timeout
 	await snap("r4_inside")
 	quit()

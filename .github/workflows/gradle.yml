@@ -88,7 +88,7 @@ jobs:
           name: emulator-only
       - name: Start the game on an emulator
         run: |
-          sudo chmod 666 /dev/kvm; sudo apt-get install -y -q ffmpeg > /dev/null
+          sudo chmod 666 /dev/kvm; (sudo apt-get update && sudo apt-get install -y ffmpeg) > /dev/null 2>&1 || echo "No ffmpeg, so the colours are not looked at"
           tools/try_on_emulator.sh emulator.apk shots
       - uses: actions/upload-artifact@v7
         if: always()

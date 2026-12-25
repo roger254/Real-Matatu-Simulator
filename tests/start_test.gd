@@ -40,6 +40,7 @@ func words(n: Node) -> String:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://start_test.json"
 	fresh()
 	Weather.force = 0
@@ -151,7 +152,7 @@ func _help() -> void:
 	ok(p.in_gas and not p.in_brake and p.brake_cap == INF, "without the help the driver decides alone")
 	main._pause()
 	await frames(2)
-	ok(main.help_ui._open.visible, "the help can be opened from the pause screen")
+	ok(words(main.menu._box).contains("Settings and help"), "the help can be opened from the pause screen")
 	main.help_ui.open()
 	main.help_ui._pick("safe", true)
 	ok(CareerUi.GOOD == Color("8fd0ff") and main.world.signs._lamps[0].green[0].material_override.albedo_color == Help.SAFE_LIGHTS.green, "safe colours reach the words and the traffic lights")
@@ -213,11 +214,11 @@ func _carry_on() -> void:
 	var due: float = t.due[4]
 	var at := p.s
 	main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	ok(main.state == 2 and words(main.hud._panel_box).contains("Stop for now"), "a phone call pauses the game")
+	ok(main.state == 2 and words(main.menu._box).contains("Save and leave"), "a phone call pauses the game")
 	await again()
 	c = main.career
 	ok(main.state == 0 and words(main.career_ui).contains("Carry on"), "after closing the app the menu offers to carry on")
-	main.career_ui.work_pressed.emit("resume")
+	main._on_work("resume")
 	t = main.trip
 	p = main.player
 	ok(main.state == 1 and t.route.detour == 1 and absf(p.s - at) < 0.1 and p.speed == 0.0, "at the same place on the back road")
@@ -232,7 +233,7 @@ func _carry_on() -> void:
 	main._pause()
 	main.hud.home_pressed.emit()
 	ok(main.state == 0 and words(main.career_ui).contains("Carry on to"), "it can be stopped by hand")
-	main.career_ui.work_pressed.emit("resume")
+	main._on_work("resume")
 	var money: int = c.money
 	main.trip._finish()
 	ok(main.state == 3 and not FileAccess.file_exists(TripSave.path(c)) and c.money != money, "a finished trip is paid once and gone")
@@ -254,7 +255,7 @@ func _leave() -> void:
 	f.store_string("this is not a trip at all")
 	f.close()
 	ok(TripSave.peek(c).is_empty(), "a broken file is thrown away")
-	# Another vehicle means the old trip is over.
+	# Another vehicle does not end the trip: it waits in the one it was driven with.
 	main._on_work("drive")
 	main._pause()
 	main.hud.home_pressed.emit()
@@ -262,4 +263,9 @@ func _leave() -> void:
 	c.trust = 5
 	c.buy_car(CarData.FIRST, false)
 	await frames(3)
-	ok(not FileAccess.file_exists(TripSave.path(c)) and main.career_ui.visible, "a trip does not follow you into another vehicle")
+	ok(c.active != -1 and words(main.career_ui).contains("the owner's matatu"), "a trip waits in the vehicle it was driven with")
+	TripSave.go_back(c, TripSave.peek(c))
+	ok(TripSave.fits(c, TripSave.peek(c)), "and going back to that vehicle carries on with it")
+	main._wanted("drive")
+	ok(main.menu.is_open() and main.state == main.MENU and not TripSave.peek(c).is_empty(), "another trip asks before it ends the one that waits")
+	main.menu.close()

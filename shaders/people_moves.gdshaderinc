@@ -3,7 +3,7 @@
 // Each corner's colour says which two joints move it and the share of the first.
 
 const float JOINTS = 20.0;
-const float ROWS = 220.0; // for one person
+const float ROWS = 341.0; // for one person; six people high must stay under 2048
 
 uniform highp sampler2D moves : filter_linear, repeat_disable;
 // First row of the clip, its length in rows, times per second, and where in the clip to start (below zero: by place).

@@ -17,6 +17,7 @@ func drive(q: Quality, each: float, seconds: float) -> void:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://quality_test.json"
 	for f: String in ["user://quality_test.json", "user://quality_test_picture.cfg"]:
 		SafeFile.drop(f)
@@ -152,7 +153,7 @@ func _steps() -> void:
 
 func _levels() -> void:
 	var q: Quality = main.quality
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	for l: String in ["low", "ultra", "medium", "low", "high"]:
 		q.pick(l)
 		for i in 3:

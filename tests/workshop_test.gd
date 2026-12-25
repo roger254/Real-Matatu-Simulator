@@ -10,6 +10,7 @@ func ok(what: bool, words: String) -> void:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://workshop_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	_rules()

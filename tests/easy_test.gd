@@ -17,6 +17,7 @@ func frames(n: int) -> void:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://easy_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	DirAccess.remove_absolute(Help._path())
@@ -51,7 +52,7 @@ func _options() -> void:
 
 
 func _conductor() -> void:
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	var g: ConductorGame = main.conductor
 	while main.trip.aboard.size() < 9:
 		await frames(10)
@@ -101,7 +102,7 @@ func _conductor() -> void:
 func _requests() -> void:
 	main.career.licensed = true
 	Help.wait = "none"
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(200)
 	var q: Requests = main.trip.extras.filter(func(x: TripExtra) -> bool: return x is Requests)[0]
 	main.trip.at_stage = -1

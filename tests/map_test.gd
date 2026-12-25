@@ -75,6 +75,7 @@ func _layout() -> void:
 
 
 func _play() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://map_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
@@ -92,7 +93,7 @@ func _play() -> void:
 	await snap("m3_locked")
 	main.area.close()
 	ok(main.state == 0 and main.career_ui.visible, "closing it goes back to the menu")
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	await frames(5)
 	ok(not main.mini.is_visible_in_tree() and not main.area._open.visible, "no maps in the conductor's inside view")
 	main._open_map()
@@ -109,7 +110,7 @@ func _play() -> void:
 	c.standing.xp = Standing.xp_for(Route.ALL.rongai.level)
 	c.pick_route("rongai")
 	await frames(2)
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(3)
 	ok(not main.area._open.visible, "no menu button while driving")
 	main.jams.levels = [2, 1, 0, 0] as Array[int]

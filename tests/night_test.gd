@@ -22,6 +22,7 @@ func trip(more := {}) -> Dictionary:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://night_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	Weather.force = 0
@@ -124,7 +125,7 @@ func _play() -> void:
 	c.lost.found = "phone"
 	main.career_ui.open("work")
 	var cars: int = main.traffic.cars.size()
-	main.career_ui.work_pressed.emit("night")
+	main._on_work("night")
 	await frames(2)
 	var run: NightRun = main.trip.extras.filter(func(x: TripExtra) -> bool: return x is NightRun)[0]
 	ok(main.night.on and main.env.sky.sky_material.panorama == Night._sky, "it is dark")
@@ -181,7 +182,7 @@ func _play() -> void:
 	ok(not main.night.on and main.env.sky.sky_material.panorama != Night._sky, "and the morning comes")
 	# The test driver takes a whole night home.
 	c.standing.days = 2
-	main.career_ui.work_pressed.emit("night")
+	main._on_work("night")
 	var auto := AutoDriver.new()
 	auto.npc = true
 	auto.main = main

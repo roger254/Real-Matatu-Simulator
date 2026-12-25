@@ -49,13 +49,14 @@ func snap(id: String, s: float, d: float, high: float, at: Vector2, up := 1.0) -
 func _initialize() -> void:
 	if not OS.get_cmdline_user_args().is_empty():
 		dir = OS.get_cmdline_user_args()[0]
+	PoliceStop.always = 0
 	Career.test_path = "user://street_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await frames(5)
 	main.career.licensed = true
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(70)
 	var walkers: Walkers = main.world.find_children("*", "Walkers", true, false)[0]
 	ok(walkers._people.size() > 60, "%d people walk along the road" % walkers._people.size())

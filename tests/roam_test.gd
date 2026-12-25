@@ -67,6 +67,7 @@ func go(s: float) -> void:
 
 
 func _play() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://roam_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
@@ -84,7 +85,7 @@ func _play() -> void:
 	main.career_ui.open()
 	await frames(2)
 	await snap("r0_menu")
-	main.career_ui.work_pressed.emit("roam")
+	main._on_work("roam")
 	await frames(3)
 	ok(main.state == 1 and main.trip.free_drive and main.trip.waiting[0].is_empty(), "a free drive with nobody waiting")
 	ok(main.hud._pads["round"].visible and not main.hud._comfort_row.visible, "the turn round button shows")
@@ -130,6 +131,6 @@ func _play() -> void:
 	main._panel_pressed()
 	await frames(2)
 	ok(main.state == 0 and main.career_ui.visible, "home")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(2)
 	ok(not main.trip.free_drive and main.trip.last_stage == Route.STAGE_S.size() - 1 and not main.hud._pads["round"].visible, "the next trip is ordinary work")

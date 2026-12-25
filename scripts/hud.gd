@@ -90,8 +90,11 @@ class Pad extends Control:
 				draw_line(c + Vector2(u * 0.75, -u * 0.1), c + Vector2(u * 0.75, u), w, u * 0.42)
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 1.35, 0), c + Vector2(-u * 0.15, 0), c + Vector2(-u * 0.75, u)]), w)
 			"pause":
+				# The way to everything else, so it is the one button nobody should have to look for.
+				draw_circle(c, r, YELLOW.darkened(0.2) if down else YELLOW)
 				for g: float in [-1.0, 1.0]:
-					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 0.9), Vector2(u * 0.5, u * 1.8)), w)
+					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 1.35), Vector2(u * 0.5, u * 1.5)), INK)
+				draw_string(get_theme_default_font(), Vector2(0.0, c.y + u * 1.35), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, INK)
 
 
 class RouteStrip extends Control:
@@ -126,9 +129,9 @@ func _ready() -> void:
 	_pad("gas", 168, Vector2(1, 1), Vector2(-204, -204))
 	_pad("brake", 140, Vector2(1, 1), Vector2(-372, -176))
 	_pad("horn", 96, Vector2(1, 1), Vector2(-132, -322))
-	_pad("camera", 76, Vector2(1, 0), Vector2(-190, 24))
-	_pad("pause", 76, Vector2(1, 0), Vector2(-100, 24))
-	_pad("radio", 76, Vector2(1, 0), Vector2(-280, 24))
+	_pad("camera", 76, Vector2(1, 0), Vector2(-200, 20))
+	_pad("pause", 92, Vector2(1, 0), Vector2(-108, 12))
+	_pad("radio", 76, Vector2(1, 0), Vector2(-288, 20))
 	_pad("more", 96, Vector2(1, 1), Vector2(-252, -322))
 	_pads["more"].visible = false
 	_pad("round", 96, Vector2(1, 1), Vector2(-252, -322))
@@ -142,10 +145,10 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 10)
 	left.add_child(row)
 	_comfort_row = row
-	_label(row, 20, Color.WHITE).text = "Comfort"
+	_label(row, 20, Color.WHITE).text = "Safety, comfort"
 	_comfort = ProgressBar.new()
 	_comfort.show_percentage = false
-	_comfort.custom_minimum_size = Vector2(150, 6)
+	_comfort.custom_minimum_size = Vector2(105, 6)
 	_comfort.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_comfort_fill = _style(Help.c("62bd84"), 3)
 	_comfort.add_theme_stylebox_override("fill", _comfort_fill)
@@ -367,8 +370,8 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	if t.hustle:
 		_job.text = t.hustle.line(t)
 		_colour(_job, Help.c("9df5b5") if t.hustle.good(t) else Help.c("ff8a7e"))
-	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares < t.target else "Target met. The rest is yours!")
-	_seats.text = "Seats: %d / %d" % [t.aboard.size(), t.seats]
+	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares - t.standing_fares < t.target else "Target met. The rest is yours!")
+	_seats.text = "Seats: %d / %d%s" % [t.aboard.size(), t.seats, ", %d standing" % t.overload() if t.overload() > 0 else ""]
 	_colour(_seats, Help.c("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
 	_pads["more"].visible = t.can_squeeze() and p.kmh() < 1.5
 	_comfort.value = t.comfort
