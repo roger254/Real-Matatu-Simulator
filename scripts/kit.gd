@@ -100,7 +100,7 @@ func node(shadow := true) -> MeshInstance3D:
 	for m: Material in _st:
 		var s: SurfaceTool = _st[m]
 		s.index()
-		if m is StandardMaterial3D and m.normal_enabled:
+		if m is StandardMaterial3D and m.normal_texture:     # weak phones switch the relief off, but it may come back
 			s.generate_tangents()
 		s.set_material(m)
 		s.commit(mesh)

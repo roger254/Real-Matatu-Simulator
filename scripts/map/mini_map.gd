@@ -22,6 +22,8 @@ var player: Player
 var traffic: Traffic
 var jams: Jams
 var trip: Trip
+var every := 2                # drawn once in so many moves of the car: it is small, and drawing it takes time
+var _turn := 0
 var _view := Transform2D()
 
 
@@ -44,7 +46,9 @@ func show_drive(r: Route, p: Player, t: Traffic, j: Jams, on: Trip) -> void:
 	traffic = t
 	jams = j
 	trip = on
-	queue_redraw()
+	_turn += 1
+	if _turn % every == 0:
+		queue_redraw()
 
 
 ## Read here like the other driving buttons, so it works while a thumb holds the pedal.
@@ -72,7 +76,7 @@ func _stretch(from: float, to: float, d := 0.0) -> PackedVector2Array:
 
 
 func _draw() -> void:
-	if route == null:
+	if route == null or not is_instance_valid(trip):     # drawn a moment later than asked: the trip may be over
 		return
 	_view = Transform2D(0.0, CAR_AT) * Transform2D(player.yaw, Vector2.ZERO).scaled(Vector2.ONE * SCALE) * Transform2D(0.0, -Vector2(player.position.x, player.position.z))
 	var from := maxf(player.s - BEHIND, 0.0)

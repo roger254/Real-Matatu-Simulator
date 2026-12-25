@@ -237,8 +237,7 @@ func _process(dt: float) -> void:
 	_rings.set_shader_parameter("rise", ahead * main.route.slope_at(p.s))
 	_rings.set_shader_parameter("amount", amount)
 	_splash.visible = not inside
-	# The game has already lowered the picture size on a slow phone: draw half the rain there.
-	_rain[1].visible = get_viewport().scaling_3d_scale > 0.99
+	_rain[1].visible = main.quality.look.rain > 1
 	_listen(paused, inside)
 
 
