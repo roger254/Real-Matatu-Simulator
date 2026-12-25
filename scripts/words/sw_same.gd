@@ -2,6 +2,7 @@
 
 const WORDS := [
 	"English",
+	"Tester menu",
 	"Kiswahili",
 	"theAngryBot254",
 	"Hip-hop",
