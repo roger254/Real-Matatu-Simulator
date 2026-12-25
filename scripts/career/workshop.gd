@@ -15,7 +15,13 @@ const COLOURS := {
 }
 const GLOWS := {
 	"none": ["None", 0, ""], "white": ["White", 2500, ""], "blue": ["Blue", 2500, ""], "green": ["Green", 2500, ""],
-	"red": ["Red", 2500, ""], "purple": ["Purple", 2500, ""], "amber": ["Amber", 2500, ""],
+	"red": ["Red", 2500, ""], "purple": ["Purple", 2500, ""], "amber": ["Amber", 2500, ""], "aqua": ["Turquoise", 0, ""], "pink": ["Hot pink", 0, ""],
+}
+## What comes from the shop: "slot:option" -> the thing to buy. It costs no game money, changes nothing about the drive and brings no fans.
+const PACKS := {
+	"graphic:leso": Shop.PACK, "graphic:kitenge": Shop.PACK, "graphic:speakers": Shop.PACK, "graphic:crown": Shop.PASS, "graphic:legend": Shop.LEGEND,
+	"horn:mixtape": Shop.PACK, "horn:choir": Shop.PACK, "horn:goal": Shop.PACK, "covers:kitenge": Shop.PACK, "covers:neon": Shop.PACK,
+	"under:aqua": Shop.PACK, "under:pink": Shop.PACK, "strips:aqua": Shop.PACK, "strips:pink": Shop.PACK, "cabin_glow:aqua": Shop.PACK, "cabin_glow:pink": Shop.PACK,
 }
 const GROUPS := [["paint", "Paint"], ["graphics", "Graphics"], ["wheels", "Wheels"], ["body", "Body"], ["lights", "Lights"], ["horn", "Horn"], ["inside", "Inside"], ["engine", "Engine"], ["chassis", "Chassis"], ["share", "Share"]]
 
@@ -34,7 +40,9 @@ const SLOTS := {
 		"flames": ["Flames", 3000, "Hot from the front wheels back"], "zebra": ["Zebra", 3000, "Straight from the park"],
 		"beads": ["Beadwork", 3500, "Rows of bright diamonds"], "checks": ["Falling checks", 2500, "Squares that scatter towards the front"],
 		"bolt": ["Lightning", 2200, "A sharp bolt along each side"], "splash": ["Paint splash", 2800, "As if a bucket flew off the roof"],
-		"skyline": ["City at dusk", 0, "Painted for this matatu alone"], "rays": ["Rising sun", 0, "Painted for this matatu alone"], "tiger": ["Leopard run", 0, "Painted for this matatu alone"]}],
+		"skyline": ["City at dusk", 0, "Painted for this matatu alone"], "rays": ["Rising sun", 0, "Painted for this matatu alone"], "tiger": ["Leopard run", 0, "Painted for this matatu alone"],
+		"leso": ["Leso", 0, "A wide border, like the cloth"], "kitenge": ["Kitenge", 0, "Circles in circles"], "speakers": ["Loud speakers", 0, "You can see the bass"],
+		"crown": ["Owner's Crown", 0, "Only for owners"], "legend": ["Legend edition", 0, "Chrome and stripes from the seventies", {}, ["sungura", "mzee", "shamba", "kifaru", "umeme"]]}],
 	"slogan": ["graphics", "Words on the glass", "back", {
 		"none": ["None", 0, ""], "pole": ["Pole pole", 600, "Slowly, slowly"], "hakuna": ["Hakuna haraka", 600, "There is no hurry"], "baraka": ["Baraka tupu", 600, "Nothing but blessings"],
 		"nyumbani": ["Twende nyumbani", 600, "Let's go home"], "mama": ["Mama's pride", 600, ""], "kazi": ["Kazi ni kazi", 600, "Work is work"], "mdogo": ["Mdogo mdogo", 600, "Little by little"],
@@ -43,10 +51,10 @@ const SLOTS := {
 	"horn": ["horn", "Horn", "front", {
 		"stock": ["As it came", 0, "Beep beep"], "twotone": ["Two trumpets", 1500, "Everybody looks"], "rise": ["Good morning", 2200, "Four notes up"], "fall": ["Down the hill", 2200, "Five notes down"],
 		"gallop": ["Gallop", 3000, "Like a horse with somewhere to be"], "benga": ["Guitar run", 3500, "You will hum it all day"], "sunday": ["Sunday best", 2600, "Polite but proud"], "cheeky": ["Cheeky", 2800, "Your mother would not approve"],
-		"train": ["The train", 4500, "Is there a railway here?"]}],
+		"train": ["The train", 4500, "Is there a railway here?"], "mixtape": ["Mixtape", 0, "The part everybody knows"], "choir": ["Choir practice", 0, "All together now"], "goal": ["Goal!", 0, "The whole stadium"]}],
 	"covers": ["inside", "Seat covers", "inside", {
 		"stock": ["As it came", 0, ""], "quilt": ["Stitched leather", 6000, "", {"comfort": 0.06}], "velvet": ["Purple velvet", 5000, "", {"comfort": 0.06}], "leopard": ["Leopard", 3500, "", {"comfort": 0.03}],
-		"tartan": ["Shuka check", 2500, "", {"comfort": 0.03}], "beads": ["Beaded", 3000, "", {"comfort": 0.02}], "fur": ["White fur", 4500, "", {"comfort": 0.05}]}],
+		"tartan": ["Shuka check", 2500, "", {"comfort": 0.03}], "beads": ["Beaded", 3000, "", {"comfort": 0.02}], "fur": ["White fur", 4500, "", {"comfort": 0.05}], "kitenge": ["Kitenge", 0, ""], "neon": ["Neon stitches", 0, ""]}],
 	"board": ["inside", "Dashboard", "inside", {
 		"stock": ["As it came", 0, ""], "wood": ["Polished wood", 3000, ""], "fur": ["White fur", 1800, "Nobody knows how to wash it"], "leopard": ["Leopard", 2000, ""], "beads": ["Beaded", 2400, ""], "chrome": ["Chrome", 2800, ""]}],
 	"grip_cover": ["inside", "Steering wheel", "inside", {
@@ -113,6 +121,7 @@ const FEWER_IS_BETTER := ["fuel", "holes"]
 
 var art := Callable()          # says whether the painter has made a design for a car
 var earned := Callable()       # says whether a chapter has given its colour
+var bought := Callable()       # says whether something from the shop is the player's
 var _cars := {}      # car uid -> {"fit": {slot: option}, "own": ["slot:option"]}
 
 
@@ -164,9 +173,15 @@ func owned(car: Dictionary, slot: String, id: String) -> bool:
 	return id == first(slot) or (_cars.has(car.uid) and "%s:%s" % [slot, id] in _cars[car.uid].own)
 
 
+## What has to be bought or earned first, or "" when nothing stands in the way.
+func locked(slot: String, id: String) -> String:
+	var good: String = PACKS.get("%s:%s" % [slot, id], "")
+	return "" if good == "" or (bought.is_valid() and bought.call(good)) else good
+
+
 ## Art from the painter is only for the matatu it was made for.
 func may_use(uid: int, slot: String, id: String) -> bool:
-	return (slot != "graphic" or not NganyaBuild.ART.has(id) or (art.is_valid() and art.call(uid, id))) and (not COLOUR_SLOTS.has(slot) or open_colour(id))
+	return locked(slot, id) == "" and (slot != "graphic" or not NganyaBuild.ART.has(id) or (art.is_valid() and art.call(uid, id))) and (not COLOUR_SLOTS.has(slot) or open_colour(id))
 
 
 ## What it costs to put this on now. Parts already bought go back on for nothing.

@@ -31,6 +31,8 @@ rm -rf build/gradle android/build; mkdir -p build/gradle android/build; touch bu
 unzip -q "${ANDROID_SOURCE:?}" -d android/build
 cp "$(dirname "$ANDROID_SOURCE")/version.txt" android/.build_version
 chmod +x android/build/gradlew
+mkdir -p android/build/src/main/java/com/theangrybot254/shop
+cp addons/matatu_shop/java/*.java android/build/src/main/java/com/theangrybot254/shop/
 
 # The APK packs its libraries as today's does. Google Play wants them unpacked in the AAB.
 export_as() { # number of the format (0 APK, 1 AAB), pack the libraries, file

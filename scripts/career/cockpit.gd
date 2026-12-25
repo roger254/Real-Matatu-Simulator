@@ -7,6 +7,7 @@ const SKIN := {      # option -> [pattern, three colours, roughness]
 	"stock": [0, "5a1c1f", "5a1c1f", "5a1c1f", 0.85], "leopard": [1, "c08a43", "23160c", "8a5522", 0.95], "tartan": [2, "8c1418", "15301d", "e8d9a0", 0.95],
 	"beads": [3, "b3161a", "f1efe6", "1b57a8", 0.5], "quilt": [4, "17181b", "c9a24a", "17181b", 0.45], "velvet": [4, "5b1470", "e0b84c", "5b1470", 0.8], "fur": [5, "e9e4d8", "e9e4d8", "e9e4d8", 1.0],
 	"wood": [6, "4a2510", "8a5426", "8a5426", 0.35], "plain": [0, "26272a", "26272a", "26272a", 0.8], "red": [5, "b0141c", "b0141c", "b0141c", 1.0], "chrome": [0, "d4d6d9", "d4d6d9", "d4d6d9", 0.2], "white": [5, "f0eee8", "f0eee8", "f0eee8", 1.0],
+	"kitenge": [7, "123a7a", "f2a81d", "d2371f", 0.9], "neon": [4, "121317", "19f0d8", "121317", 0.5],
 }
 const PULL := 38.0           # how quickly things swing
 const DRAG := 1.1

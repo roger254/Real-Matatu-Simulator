@@ -132,6 +132,53 @@ vec2 laid(vec3 p, vec3 n) {
 		near += 0.07 * sin(g.x * 6.0 + who * 20.0) * sin(g.y * 5.0);
 		return vec2(edge(0.24 * fade - near), edge(0.40 * fade - near) * (1.0 - edge(0.26 * fade - near)) * step(0.25, fract(atan(g.y - floor(g.y) - 0.5, g.x - floor(g.x) - 0.5) * 0.48 + who)));
 	}
+	if (design == 15) {
+		// A cloth border: two lines, big rounds between them and small dots outside.
+		float b = y - 0.40;
+		vec2 g = vec2(fract(p.z / 0.52) - 0.5, b * span.y / 0.52);
+		float r = length(g);
+		float lines = edge(0.010 - abs(abs(b) - 0.135)) + edge(0.005 - abs(abs(b) - 0.165));
+		vec2 s = vec2(fract(p.z / 0.13) - 0.5, (abs(b) - 0.205) * span.y / 0.13);
+		vec2 q = vec2(fract(p.z / 0.52 + 0.5) - 0.5, g.y);
+		float leaf = edge(0.16 - abs(q.x) * 1.9 - abs(q.y) * 0.62) * edge(0.135 - abs(b));
+		return vec2(edge(0.34 - r) - edge(0.25 - r) + edge(0.17 - r) + leaf + lines, edge(0.25 - r) - edge(0.17 - r) + edge(0.24 - length(s)) + edge(0.05 - r) * 2.0) * beside;
+	}
+	if (design == 16) {
+		vec2 g = p.zy / 0.44;
+		g.x += 0.5 * mod(floor(g.y), 2.0);
+		float who = rnd(floor(g));
+		float r = length(fract(g) - 0.5);
+		float ray = step(0.0, sin(atan(fract(g.y) - 0.5, fract(g.x) - 0.5) * 14.0));
+		float ring = edge(0.46 - r) - edge(0.38 - r) + (edge(0.33 - r) - edge(0.2 - r)) * ray + edge(0.07 - r);
+		return vec2(ring, edge(0.18 - r) - edge(0.07 - r) + (edge(0.38 - r) - edge(0.35 - r)) * step(0.5, who)) * mix(0.0, 1.0, max(beside, smoothstep(0.7, 0.9, n.y)));
+	}
+	if (design == 17) {
+		// The bars of a music player, standing on the sill.
+		float col = floor(p.z / 0.115);
+		float tall = 0.20 + 0.17 * sin(col * 0.55) * sin(col * 0.21 + 1.0) + 0.16 * rnd(vec2(col, 2.0));
+		vec2 f = vec2(fract(p.z / 0.115), fract(y / 0.038));
+		float block = step(0.16, f.x) * step(0.22, f.y) * step(0.07, y) * beside;
+		float up = floor(y / 0.038) * 0.038;
+		return vec2(step(up, tall - 0.05), step(tall - 0.05, up) * step(up, tall)) * block;
+	}
+	if (design == 18) {
+		// Fine lines that part round a crown.
+		vec2 c = vec2(p.z - span.z * 0.46, (y - 0.325) * span.y) / 1.15;
+		float part = 0.21 * exp(-c.x * c.x * 5.0);
+		float line = edge(0.011 - abs(abs(c.y) - 0.075 - part)) + edge(0.005 - abs(abs(c.y) - 0.115 - part));
+		float peak = 0.03 + 0.12 * abs(fract(c.x / 0.18 + 0.5) - 0.5) * 2.0 * (1.0 - 0.5 * abs(c.x) / 0.27);
+		peak = 0.17 - peak;
+		float crown = edge(0.27 - abs(c.x)) * edge(c.y + 0.12) * edge(peak - 0.02 - c.y + 0.02);
+		float gems = edge(0.02 - length(vec2(mod(c.x + 0.09, 0.18) - 0.09, c.y + 0.075))) * edge(0.25 - abs(c.x));
+		float balls = edge(0.024 - length(vec2(mod(c.x + 0.09, 0.18) - 0.09, c.y - 0.155))) * edge(0.24 - abs(c.x));
+		return vec2(line + crown + balls, gems) * beside;
+	}
+	if (design == 19) {
+		// Three stripes that run low, then climb behind the back wheel.
+		float c = 0.20 + 0.52 * smoothstep(0.52, 0.93, z);
+		float d = y - c;
+		return vec2(edge(0.024 - abs(d)) + edge(0.024 - abs(d - 0.13)), edge(0.024 - abs(d - 0.065))) * beside;
+	}
 	return vec2(0.0);
 }
 

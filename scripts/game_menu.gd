@@ -170,6 +170,8 @@ func _draw_page() -> void:
 		main.radio.next()
 		c.station = main.radio.station
 		_draw_page())
+	if main.shop.on():
+		_low(low, "Shop", "shop", "Shop", main.shop.open)
 	_low(low, "Settings and help", "gear", "Settings", main.help_ui.open)
 	if main.tester:
 		_low(low, "Tester menu", "plus", "Tester", main.tester.open)
@@ -214,6 +216,7 @@ func _low(row: Node, id: String, sign: String, head: String, act: Callable) -> v
 	b.name = id
 	b.custom_minimum_size.y = 70.0
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_stretch_ratio = head.length() + 7.0      # long words get more room
 	b.clip_text = true
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	Board.with_icon(b, sign, 28, Board.YELLOW)
