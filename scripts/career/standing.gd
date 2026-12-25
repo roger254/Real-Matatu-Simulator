@@ -98,6 +98,7 @@ func after_trip(r: Dictionary) -> Dictionary:
 	if carried > 0:
 		by += 2 if r.comfort >= 90.0 else (1 if r.comfort >= 70.0 else (-3 if r.comfort < 40.0 else 0))
 		by += 1 if r.get("stages", 0) > 0 and r.get("stages_on_time", 0) * 2 >= r.stages else 0
+		by += 1 if r.get("helped", 0) >= 2 and r.get("ignored", 0) == 0 else 0
 		gain = carried - wrong + (10 if r.comfort >= 90.0 else (5 if r.comfort >= 70.0 else 0)) + (10 if clean else 0)
 	return {"rep": _move(by), "xp": gain, "note": _learn(gain)}
 
