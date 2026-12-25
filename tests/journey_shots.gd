@@ -33,6 +33,7 @@ func tick() -> void:
 		return
 	seen[c.lesson] = true
 	var id := c.lesson
+	c._time = 0.5             # the darkness has come in fully
 	await shot(id)
 	match Lessons.ALL[id].get("until", ""):
 		"horn": main.hud.horn_pressed.emit()

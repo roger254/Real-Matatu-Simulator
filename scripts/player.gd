@@ -54,6 +54,7 @@ var locked := true
 var in_steer := 0.0
 var in_gas := false
 var in_brake := false
+var signals := TurnSignal.new()
 var in_hand := false
 
 var running := true          # the engine
@@ -61,6 +62,7 @@ var hand := false            # the hand brake is holding the wheels
 var _hand_from := 0.0        # km/h when it was pulled
 
 var _body: Node3D
+var _lamps: SignalLamps
 var _wheels: Array[Node3D] = []
 var _roll := 0.0
 var _pitch := 0.0
@@ -95,6 +97,8 @@ func setup(r: Route, dest: String) -> void:
 	_wheels.clear()
 	_body = Vehicles.car_body(car_id)
 	add_child(_body)
+	_lamps = null
+	signals = TurnSignal.new()
 	add_child(Vehicles.ground_shadow(length - 0.1, width - 0.1))
 	var axles: Array = CarData.of(car_id).axles
 	_radius = axles[3]
@@ -216,6 +220,15 @@ func step(dt: float) -> void:
 	position = route.point(s, d)
 	rotation = Vector3(atan(route.slope_at(s)), yaw, 0.0)
 	_animate(dt, yaw_rate)
+	signals.step(dt, self)
+	_blink()
+
+
+func _blink() -> void:
+	if _lamps == null and signals.side != 0:
+		_lamps = SignalLamps.on(_body, CarData.of(car_id).model, length, width)
+	if _lamps:
+		_lamps.show_side(signals.side, signals.lit())
 
 
 ## Dust behind the back wheels. Rain lays it.

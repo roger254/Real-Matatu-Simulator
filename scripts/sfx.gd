@@ -48,6 +48,7 @@ func _ready() -> void:
 	_make("engine_off", 0.5, -12.0, func(t: float) -> float: return sin(TAU * (42.0 - 30.0 * t) * t) * exp(-t * 6.0) * 0.8)
 	_make("pump", 0.16, -20.0, func(t: float) -> float: return (sin(TAU * 118.0 * t) * 0.5 + sin(TAU * 236.0 * t) * 0.25 + (randf() - 0.5) * 0.15) * minf(1.0, (0.16 - t) * 40.0))
 	_make("tick", 0.05, -18.0, func(t: float) -> float: return sin(TAU * 1500.0 * t) * exp(-t * 90.0))
+	_make("blink", 0.04, -20.0, func(t: float) -> float: return (sin(TAU * 900.0 * t) * 0.6 + (randf() - 0.5) * 0.5) * exp(-t * 130.0))
 	# One note higher for every step of the smooth driving streak.
 	for i in Streak.MOST:
 		var note: float = 523.25 * pow(2.0, [0, 2, 4, 7, 12][i] / 12.0)

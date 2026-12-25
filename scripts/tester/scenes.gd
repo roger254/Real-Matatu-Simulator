@@ -63,6 +63,14 @@ static func all() -> Array[Dictionary]:
 		at(m, Route.STAGE_S[1] + 120.0, 14.0)
 		fill(m, 17)
 		m.scare.happen()}))
+	out.append(scene("Road", "Indicators and giving way", "In the outer lane with cars coming up in the inner one. Tap the right arrow: some let you in, some are too close.", {"kind": "drive", "rain": 0, "roads": 0, "after": func(m: Node) -> void:
+		at(m, Route.STAGE_S[1] + 90.0, 9.0)
+		beside(m, [-4.0, -34.0, -62.0])}))
+	out.append(scene("Road", "Pulling out of a stage", "Standing in the bay while traffic goes by. Indicate and somebody stops for you.", {"kind": "drive", "rain": 0, "roads": 0, "after": func(m: Node) -> void:
+		at(m, Route.STAGE_S[1] + 4.0, 0.0, Route.BAY_D)
+		beside(m, [-12.0, -45.0, -75.0], Route.LANE_OUTER)}))
+	out.append(scene("Road", "Keeping to the lane", "Drive on a line or beside the road: a warning first, then a fine.", {"kind": "drive", "rain": 0, "roads": 0, "after": func(m: Node) -> void:
+		at(m, Route.STAGE_S[1] + 90.0, 9.0, LaneKeeping.WHITE)}))
 	out.append(scene("Road", "Light about to turn red", "A pedestrian crossing in the city centre.", {"kind": "drive", "after": func(m: Node) -> void:
 		at(m, Route.LIGHTS[0] - 70.0, 11.0)
 		m.world.signs.time = RoadSigns.GREEN - 2.0}))
@@ -343,6 +351,19 @@ static func at(m: Node, s: float, speed := 0.0, d := INF) -> void:
 	m._fill_road()
 	m._cam_yaw = p.yaw
 	m._camera(1.0)
+
+
+## Puts cars beside and behind the player, these many metres ahead of it, in the lane of your choice.
+static func beside(m: Node, places: Array, lane := Route.LANE_INNER) -> void:
+	var some: Array = m.traffic.cars.filter(func(c: Dictionary) -> bool: return c.dir == 1 and c.kind != "boda" and not c.has("spare") and not c.has("jam") and not c.has("own"))
+	for i in some.size():
+		var c: Dictionary = some[i]
+		c.s = m.player.s + (float(places[i]) if i < places.size() else 120.0 + i * 25.0)
+		if i < places.size():
+			c.lane = lane
+			c.d = lane
+			c.want = 13.0
+			c.v = 13.0
 
 
 ## This many people on board; those without a seat stand.

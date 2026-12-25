@@ -38,6 +38,7 @@ const ALL := {
 	"served": {"at": "drive", "say": "That is the job: some get off, others get in. Drive on when you are ready.", "spot": "seats", "stop": true},
 	"bump": {"at": "drive", "say": "A speed bump ahead. Take it under 28, or heads hit the roof.", "spot": "brake", "stop": true, "soon": true},
 	"light": {"at": "drive", "say": "Red light. Stop before the line, or it goes on your driving record.", "spot": "brake", "stop": true, "soon": true},
+	"signal": {"at": "drive", "say": "Before you move over, tap the arrow for that side. Drivers with enough room let you in. When it says Wait, somebody is too close to stop.", "spot": "signals", "stop": true},
 	"missed": {"at": "drive", "say": "You drove past somebody's stop. They get off at the next one, and they are not happy.", "spot": "next", "stop": true},
 	"jam": {"at": "drive", "say": "Here you can leave the main road. Read how the traffic is ahead: in a jam the back road is quicker, but it is rough.", "spot": "offer", "stop": true, "soon": true},
 	"more": {"at": "drive", "say": "Every seat is taken. The plus lets one more person stand. It pays, but the police count heads.", "spot": "more", "stop": true},
@@ -108,6 +109,7 @@ static func now(id: String, m: Node) -> bool:
 		"served": return t.at_stage > 0 and t.at_stage < t.last_stage and p.kmh() < 1.5 and t.next_stage > t.at_stage and not t.aboard.any(func(a: Dictionary) -> bool: return a.dest <= t.at_stage)
 		"bump": return p.kmh() > 24.0 and Route.BUMPS.any(func(b: float) -> bool: return b - p.s > 32.0 and b - p.s < 75.0)
 		"light": return p.kmh() > 15.0 and m.world.signs.stop_in(p.s + p.length * 0.5, 1, p.speed) < 65.0 and m.world.signs.stop_in(p.s + p.length * 0.5, 1, p.speed) > 25.0
+		"signal": return c.trips > 0 and t.at_stage > 0 and t.at_stage < t.last_stage and p.kmh() < 1.5 and t.next_stage > t.at_stage
 		"missed": return t.aboard.any(func(a: Dictionary) -> bool: return a.late)
 		"jam": return m.hud._offer.visible and m.hud._offer.size.y < 400.0
 		"more": return c.trips > 0 and m.hud._pads["more"].visible

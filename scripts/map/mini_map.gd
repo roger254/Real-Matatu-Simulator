@@ -119,7 +119,7 @@ func _draw() -> void:
 			draw_circle(_at(s, -Route.ROAD_HALF - 6.0), 4.5, LIGHTS[now])
 	for c in traffic.cars:
 		if c.node.visible and c.s > from and c.s < to:
-			draw_circle(_flat(c.node.position), 2.2 if c.kind == "boda" else 3.2, Color("20242b"))
+			draw_circle(_flat(c.node.position), 2.2 if c.kind == "boda" else 3.2, Color("20242b") if not is_same(c, traffic.manners.giver) else Color("8fe0ae"))
 	for i in Route.STAGE_S.size():
 		var s := Route.STAGE_S[i]
 		if s + Route.BAY_HALF_LEN > from and s - Route.BAY_HALF_LEN < to:

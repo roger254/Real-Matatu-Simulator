@@ -5,7 +5,7 @@ class_name Controls
 const WAYS := {"arrows": "Arrows", "wheel": "Wheel", "tilt": "Tilt the phone"}
 # The buttons that can be moved, and what they are called. "more" and "round" are never there at once and share a place.
 const PADS := {"left": "Left", "right": "Right", "wheel": "Wheel", "gas": "Go", "brake": "Brake", "hand": "Hand brake", "horn": "Horn", "camera": "View",
-	"radio": "Music", "engine": "Engine", "pause": "Menu", "more": "Extra"}
+	"radio": "Music", "engine": "Engine", "pause": "Menu", "more": "Extra", "signal_l": "Left indicator", "signal_r": "Right indicator"}
 const LOW := ["left", "right", "wheel", "gas", "brake", "hand", "horn", "more"]     # what changes sides
 const SMALLEST := 0.7         # times the normal size
 const LARGEST := 1.5
@@ -25,10 +25,16 @@ const ACTIONS := {
 	"horn": ["Horn", KEY_H, JOY_BUTTON_A],
 	"camera": ["Change the view", KEY_C, JOY_BUTTON_Y],
 	"radio": ["Change the music", KEY_R, JOY_BUTTON_X],
-	"more": ["Let one stand, turn round", KEY_E, JOY_BUTTON_RIGHT_SHOULDER],
+	"more": ["Let one stand, turn round", KEY_E, JOY_BUTTON_DPAD_UP],
 	"map": ["Map", KEY_M, JOY_BUTTON_BACK],
 	"pause": ["Menu", KEY_P, JOY_BUTTON_START],
+	"signal_l": ["Left indicator", KEY_Z, JOY_BUTTON_LEFT_SHOULDER],
+	"signal_r": ["Right indicator", KEY_X, JOY_BUTTON_RIGHT_SHOULDER],
 }
+# Files from before the indicators don't have these. When their usual button is taken there, they get the first free one.
+const LATER := ["signal_l", "signal_r"]
+const FREE := {1: [KEY_Z, KEY_X, KEY_N, KEY_B, KEY_COMMA, KEY_PERIOD, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7],
+	2: [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_B, JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_STICK]}
 const AXIS := 100             # a stick or trigger is this, plus twice its number, plus one when it is pushed the negative way
 # These always work as well, unless the player gives them another job.
 const SPARE := {"left": KEY_LEFT, "right": KEY_RIGHT, "gas": KEY_UP, "brake": KEY_DOWN, "pause": KEY_ESCAPE}
@@ -81,6 +87,8 @@ static func _bindings(f: ConfigFile, part: String, column: int) -> Dictionary:
 	var out := {}
 	for a: String in ACTIONS:
 		var v: Variant = f.get_value(part, a, ACTIONS[a][column])
+		if a in LATER and not f.has_section_key(part, a) and out.values().has(v):
+			v = FREE[column].filter(func(n: int) -> bool: return not out.values().has(n)).front()
 		if not v is int or v < 0 or out.values().has(v):
 			return first(column)
 		out[a] = v
