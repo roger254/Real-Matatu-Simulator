@@ -56,14 +56,55 @@ static func _plain(a: Dictionary) -> Dictionary:
 
 ## The saved trip, or nothing.
 static func peek(c: Career) -> Dictionary:
-	if not FileAccess.file_exists(path(c)):
-		return {}
-	var f := FileAccess.open(path(c), FileAccess.READ)
-	var data: Variant = f.get_var() if f and f.get_length() > 8 else null
-	if data is Dictionary and data.get("stamp") is Array and data.has_all(KEPT + ["detour", "s", "d", "aboard", "waiting", "streak", "hustle", "lost", "damage", "bent", "to", "near"]):
-		return data
-	drop(c)
+	for file in SafeFile.copies(path(c)):
+		var f := FileAccess.open(file, FileAccess.READ)
+		var data: Variant = f.get_var() if f and f.get_length() > 8 else null
+		if data is Dictionary and _whole(data):
+			return data
+	if FileAccess.file_exists(path(c)):
+		drop(c)
 	return {}
+
+
+## Says whether every part is there and of the right kind, so that a damaged file, or one from another version of the
+## game, can't stop a trip from being put back halfway.
+static func _whole(data: Dictionary) -> bool:
+	for k: String in KEPT + ["detour", "s", "d", "damage"]:
+		if k != "due" and not _number(data.get(k)):
+			return false
+	var stamp: Variant = data.get("stamp")
+	if not (stamp is Array and stamp.size() == 3 and _number(stamp[0]) and stamp[1] is String and Route.ALL.has(stamp[1]) and _number(stamp[2])):
+		return false
+	var stages: int = Route.ALL[stamp[1]].stages.size()
+	if data.next_stage < 1 or data.next_stage > stages or data.detour < -1 or data.detour >= stages - 1:
+		return false
+	if not (_list(data.get("due"), _number) and data.due.size() in [0, stages] and _list(data.get("streak"), _number) and data.streak.size() == 3):
+		return false
+	var stop := func(x: Variant) -> bool: return x is int and x >= 0 and x < stages
+	if not (_list(data.get("waiting"), _list.bind(stop)) and _list(data.get("aboard"), func(a: Variant) -> bool:
+			return a is Dictionary and stop.call(a.get("dest")) and a.get("late") is bool and a.get("seat") is int and _number(a.get("paid", 0)))):
+		return false
+	for k: String in ["hustle", "to", "near"]:
+		if not data.get(k) is String:
+			return false
+	if not (data.hustle == "" or Hustle.ALL.has(data.hustle)) or not data.get("lost") is bool or not data.get("bent") is bool or not data.get("night", false) is bool:
+		return false
+	var riders: Variant = data.get("riders", [0, 0, []])
+	if not (riders is Array and riders.size() == 3 and _number(riders[0]) and _number(riders[1]) and _list(riders[2], _number)):
+		return false
+	if not _list(data.get("extras", []), func(x: Variant) -> bool: return x is Dictionary and x.values().all(_number)):
+		return false
+	var rules: Variant = data.get("rules", [[], false, {}])
+	return rules is Array and rules.size() == 3 and rules[1] is bool and rules[2] is Dictionary \
+		and _list(rules[0], func(o: Variant) -> bool: return o is Dictionary and _number(o.get("fine")) and _number(o.get("points")) and o.get("label") is String)
+
+
+static func _number(x: Variant) -> bool:
+	return x is int or (x is float and is_finite(x))
+
+
+static func _list(x: Variant, good: Callable) -> bool:
+	return x is Array and x.all(good)
 
 
 static func fits(c: Career, data: Dictionary) -> bool:
