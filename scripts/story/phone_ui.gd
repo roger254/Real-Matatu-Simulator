@@ -206,7 +206,7 @@ static func _week(ui: CareerUi) -> void:
 		share.pressed.connect(func() -> void:
 			DisplayServer.clipboard_set(w.share_text())
 			share.text = "Copied. Paste it in any chat")
-	CareerUi.text(ui._list, "Any trip on Thika Road with 14 seats or fewer counts, and only your best one matters. Every phone has the same challenge this week. Stars won so far: %d." % w.total, 20, CareerUi.SOFT, true)
+	CareerUi.text(ui._list, "Any trip on %s with 14 seats or fewer counts, and only your best one matters. Every phone has the same challenge this week. Stars won so far: %d." % [Route.ALL[Route.FIRST].road, w.total], 20, CareerUi.SOFT, true)
 
 
 static func _titles(ui: CareerUi) -> void:

@@ -69,6 +69,7 @@ func _initialize() -> void:
 			"nearly": right = c.trust == Career.TRUST_NEEDED and c.cars.is_empty()
 			"owner": right = c.cars.size() == 1 and c.cars[0].loan > 0 and c.standing.level() == 4
 			"fleet": right = c.cars.size() == 4 and c.staff.size() >= 2 and c.standing.level() == 8
+			"boss": right = Cities.why_not(c) == "" and FleetBoard.open(c) and not Ladder.manager(c).is_empty()
 			"all": right = c.money == 2000000 and CarData.CARS.keys().all(func(k: String) -> bool: return c.cars.any(func(x: Dictionary) -> bool: return x.id == k))
 		ok(right, "%s: starts where it should" % id)
 
@@ -78,6 +79,15 @@ func _initialize() -> void:
 			await arrived()
 			ok(Route.current == route and main.is_evening() == back and absf(main.player.s - Route.STAGE_S[2]) < 8.0, "%s %s: starts at the third stage" % [route, "back" if back else "out"])
 			ok(main.weather.raining and main.jams.levels[0] == 2, "%s: rain and jams as asked" % route)
+	main.tester.go({"kind": "drive", "point": "driver", "city": "kisumu", "route": "awasi", "back": true, "stage": 1})
+	await arrived()
+	ok(Route.city == "kisumu" and Route.current == "awasi" and main.career.city == "kisumu", "a drive in another city")
+	main.tester.page = "Drive"
+	main.tester.drive.city = "mombasa"
+	main.tester.open()
+	ok(main.tester.drive.route == "mtwapa", "the Drive page offers that city's roads")
+	main.tester.drive.city = "nairobi"
+	main.tester.page = "Career"
 	main.tester.go({"kind": "roam", "point": "owner", "route": "rongai"})
 	await arrived()
 	ok(main.roam != null and Route.current == "rongai", "free roam starts on the road asked for")
@@ -95,7 +105,7 @@ func _initialize() -> void:
 		if s.group == "Driving tests":
 			kind = "drive"
 		var there: bool = main.career_ui.visible or main.garage.visible if kind == "" else not (main.career_ui.visible and main.state == main.MENU)
-		ok(there and main.career.path == SLOT, "%s: %s" % [s.group, s.name])
+		ok(there and main.career.path == SLOT and Route.city == s.get("city", "nairobi"), "%s: %s" % [s.group, s.name])
 	print("%d scenes in %.0f s" % [scenes.size(), (Time.get_ticks_msec() - began) / 1000.0])
 
 	main.tester.leave()

@@ -10,6 +10,7 @@ const ALL := {
 	"nearly": ["About to buy the first matatu", "The deposit is saved and the SACCO trusts you."],
 	"owner": ["First owner", "Your own 14-seater, still on a loan. Level 4, Rongai is open."],
 	"fleet": ["Fleet owner", "Four matatus with crews, a yard, a flat and two businesses. Level 8, every route is open."],
+	"boss": ["Transport boss", "Six matatus, full crews and a manager. Two roads won and ready for another city."],
 	"all": ["Everything", "Every vehicle, home, garage and business, and KSh 2,000,000."],
 }
 
@@ -66,6 +67,22 @@ static func make(c: Career, id: String) -> void:
 	_known(c, 8, 80)
 	if id == "fleet":
 		return
+	c.garages = Career.GARAGES.keys()
+	for i in 2:
+		own(c, CarData.FIRST, true)
+	c.active = c.cars[0].uid
+	c.staff.clear()
+	for i in range(1, c.cars.size()):
+		worker(c, "driver", c.cars[i].uid)
+		worker(c, "conductor", c.cars[i].uid)
+	worker(c, "manager", -1, {"skill": 5, "ask": 430, "wage": 430})
+	c.empire.newcomer.state = "done"
+	c.empire.turf.share = {"kasarani": 66.0, "rongai": 61.0, "limuru": 20.0, "magadi": 6.0}
+	c.empire.turf.won = ["kasarani", "rongai"]
+	c.empire.board.after_round(c)
+	c.money = 150000
+	if id == "boss":
+		return
 	c.home = Career.HOMES.size() - 1
 	c.garages = Career.GARAGES.keys()
 	c.property = Career.PROPERTY.keys()
@@ -82,6 +99,17 @@ static func _known(c: Career, level: int, rep: int) -> void:
 	c.standing.xp = maxi(c.standing.xp, Standing.xp_for(level))
 	c.standing.rep = rep
 	c.standing.days = c.trips / 2
+
+
+## Someone who works for the player.
+static func worker(c: Career, role: String, car: int, more := {}) -> Dictionary:
+	var ask := 330 if role == "driver" else 210
+	var p := {"uid": c.next_uid, "name": Career.NAMES[c.staff.size() % Career.NAMES.size()], "role": role, "skill": 3, "habit": Career.HABITS.keys()[c.staff.size() % 4], "ask": ask, "wage": ask,
+		"mood": 75.0, "car": car, "done": 5, "lessons": 0}
+	p.merge(more, true)
+	c.next_uid += 1
+	c.staff.append(p)
+	return p
 
 
 ## Puts a vehicle in the garage and makes it the one you drive.

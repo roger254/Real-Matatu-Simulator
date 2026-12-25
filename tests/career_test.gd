@@ -134,6 +134,9 @@ func _garages() -> void:
 	ok(c.buy_garage("lockup") and c.held.is_empty() and c.cars.size() == 2, "a garage makes room for it")
 	ok(not c.buy_garage("lockup"), "a garage is bought once")
 	ok(not c.buy_car("mzee", false), "hidden cars are not for sale")
+	ok(not c.drive_car(c.cars[1].uid), "a found car needs its parts first")
+	for part: String in c.restoring.missing(c.cars[1].uid).duplicate():
+		c.part_found(c.cars[1].uid, part)
 	ok(c.drive_car(c.cars[1].uid) and c.active_car().id == "mzee", "you can drive a found car")
 	var homes := 0
 	while c.buy_home():
@@ -205,6 +208,7 @@ func _saving() -> void:
 	old.load_save()
 	ok(old.money == 780 and old.trips == 3 and old.licensed and old.stage == "driver", "saves from the first test build carry on as a hired driver")
 	for junk: String in ["", "[1,2]", "{\"version\":2,\"cars\":[{\"id\":\"nope\",\"uid\":1},5],\"staff\":\"x\",\"money\":\"lots\",\"home\":99}"]:
+		SafeFile.drop(Career.test_path)      # or the save from before the damage would be used
 		f = FileAccess.open(Career.test_path, FileAccess.WRITE)
 		f.store_string(junk)
 		f.close()

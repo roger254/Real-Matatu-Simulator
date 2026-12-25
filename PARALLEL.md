@@ -22,6 +22,8 @@ Who owns what:
 - Career and ownership: new scripts under `scripts/career/`, saving, menus. Keep edits in `main.gd`, `hud.gd` and `trip.gd` small, and commit them apart from new files.
 - People, traffic and hidden cars: `scripts/vehicles.gd`, `traffic.gd`, `assets/models/`, `art_source/` vehicle and people scripts. Keep the function names and return values in `vehicles.gd` as they are, because the streets call them. Keep models near today's triangle counts (car 10k, person 4k) or lower: the picture already draws 300-450k triangles.
 
+Lists that only grow at the end: colours and parts in `scripts/career/workshop.gd`, and `ORDER` in `livery_code.gd`. A livery code that players share counts places in these lists, so anything put in the middle, moved or removed breaks every code made before.
+
 Hidden cars: the model side supplies the look (`Vehicles`), the career side supplies stats, prices and saving. Agree on one id string per car.
 
 New feature, new scene: add a line to `scripts/tester/scenes.gd`, so testers can go straight to it. What a line may say is at the top of that file, and `tools/test.sh tester` opens them all.

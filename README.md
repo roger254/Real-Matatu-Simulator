@@ -7,6 +7,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/world_builder.gd`, `vehicles.gd` scenery, vehicles, people; `mats.gd` all materials; `kit.gd` builds textured geometry
 - `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, their moves from `moves.py`, saved with `tools/moves.gd`
 - `scripts/player.gd` driving feel; `traffic.gd` other vehicles; `road_feel.gd` how those take bumps and potholes
+- `assets/street/coast_a`, `sea_a` and `lake_a` are the coast town, the beach road and the lake road, shaped in `art_source/street/coast.py` through `street.py`, `bake.py` and `lm.py`. The coconut palm (`palm.glb`, `palm.png`) comes from `art_source/palm.py`
 - `scripts/herds.gd` animals beside the park and in dry country; their models come from `art_source/animals.py`. The loud matatus come from `art_source/nganya.py`
 - `scripts/walkers.gd` people who walk along and across the road. `Vehicles.act(person, "walk")` sets what anyone does; `shaders/people.gdshader` moves them
 - `scripts/map/` the maps: `map_data.gd` lays out every road in `Route.ALL`, `mini_map.gd` is the small one while driving, `area_map.gd` the whole area
@@ -22,8 +23,12 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/trip_extra.gd` the base for passenger features that live for one trip: `fill_or_go.gd`, `requests.gd`, `fare_run.gd` and `night_run.gd` in `scripts/career/`. `scripts/night.gd` draws the dark, `lost_found.gd` holds the lost property stories
 - `assets/music/` radio tracks, one folder for each time of day. Its README says how to add one and which licences are allowed
 - A trip's result may hold `extra`, a list of `[label, amount]` lines that `Career.finish_trip` adds to the bill
+- `scripts/quality.gd` picture levels, Low to Ultra: `LOOK` says what each one draws, `STEPS` what automatic picks from. New scenery needs nothing special: anything with a `visibility_range_end` follows the level. `shaders/street_plain.gdshader` is the simple street for Low
+- `WorldBuilder` keeps the shapes of the last two roads, so `_chunk()` may only add `MeshInstance3D` and signs
+- `scripts/career/safe_file.gd` writes every save, and keeps the one before it
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts
 - `scripts/story/` the player's phone and reasons to come back. `story.gd` holds the parts and is told about every trip and shift: crew jobs, family, chama, weekly challenge, welcome back, titles, monthly chapters, town radio, and `kenya_calendar.gd` with its street decorations. Add new chapters in `chapters.gd` and new years of Idd in `kenya_calendar.gd`
+- `scripts/empire/` the long game. `empire.gd` holds the parts: driver skills, crew training, the newcomer, the morning board, shares of each route, convoys and moving to another city. The roads of Mombasa and Kisumu are in `route.gd`; `Route.ALL` and `Route.FIRST` always mean the city the career is in
 - `scripts/career/violations.gd` traffic offences. Fines are a tenth of the published Kenyan schedule; overloading, "more than 20 over" and the points per offence are our own values
 
 Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/test.sh map drive`.
@@ -40,6 +45,7 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --headless --fixed-fps 60 -s tests/fun_test.gd` checks side jobs, the streak, goals and the radio; `tests/fun_shots.gd` takes their pictures
 - `godot --headless --fixed-fps 60 -s tests/story_test.gd` checks the phone and the story on chosen dates; `tests/story_shots.gd -- DIR` takes pictures of them
+- `tests/empire_test.gd` checks the long game's rules and both new cities, `tests/convoy_test.gd` drives a convoy, and `tests/empire_shots.gd -- DIR` takes pictures
 - `godot --headless --fixed-fps 60 -s tests/start_test.gd` checks the opening, the pinned dream, the driving help and a stopped trip; `tests/start_shots.gd` takes their pictures
 - `godot --headless --fixed-fps 60 -s tests/tester_test.gd` opens every career point and scene of the tester menu; `tests/tester_shots.gd -- DIR [part of a scene's name ...]` takes pictures of the scenes named
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens

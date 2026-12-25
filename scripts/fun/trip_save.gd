@@ -18,7 +18,7 @@ static func _stamp(c: Career) -> Array:
 static func put(main: Node) -> void:
 	var t: Trip = main.trip
 	var p: Player = main.player
-	if t.done or main.roam != null or main.opening != null:
+	if t.done or main.roam != null or main._crews > 0 or main.opening != null:
 		return
 	var data := {"stamp": _stamp(main.career), "detour": t.route.detour, "s": p.s, "d": p.d, "damage": main.weather.damage, "bent": main.weather.bent,
 		"streak": [t.streak.steps, t.streak.best, t.streak.extra], "to": t.route.stage_name(t.last_stage), "near": t.route.stage_name(mini(t.next_stage, t.last_stage)),
@@ -36,13 +36,13 @@ static func put(main: Node) -> void:
 		return own)
 	if t.rules:
 		data["rules"] = [t.rules.caught.duplicate(true), t.rules._police_done, t.rules._cameras.duplicate()]
-	# Written beside the old file first, like the career.
-	var to := path(main.career)
-	var f := FileAccess.open(to + ".new", FileAccess.WRITE)
-	if f:
-		f.store_var(data)
-		f.close()
-		DirAccess.rename_absolute(to + ".new", to)
+	# In the form that FileAccess.get_var() reads: the length first.
+	var bytes := var_to_bytes(data)
+	var whole := PackedByteArray()
+	whole.resize(4)
+	whole.encode_u32(0, bytes.size())
+	whole.append_array(bytes)
+	SafeFile.put(path(main.career), whole)
 
 
 ## Everything about a passenger except how they look.
@@ -71,8 +71,7 @@ static func fits(c: Career, data: Dictionary) -> bool:
 
 
 static func drop(c: Career) -> void:
-	if FileAccess.file_exists(path(c)):
-		DirAccess.remove_absolute(path(c))
+	SafeFile.drop(path(c))
 
 
 static func fines(data: Dictionary) -> int:

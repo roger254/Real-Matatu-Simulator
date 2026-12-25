@@ -239,8 +239,9 @@ func _key(colour: Color, words: String) -> void:
 ## The drawing. Drag to move, pinch or use the buttons to zoom, tap a road to choose it.
 class MapCanvas extends Control:
 	const GROUND := Color("23282a")
-	const LAND := {"city": Color("343942"), "town": Color("31363b"), "estate": Color("30362f"), "park": Color("23402c"), "rongai": Color("3a342c"), "tea": Color("24482a"), "dry": Color("4a3f28")}
-	const HOUSE := {"city": Color("4d5562"), "town": Color("474d54"), "estate": Color("474f45"), "park": Color("33603f"), "rongai": Color("554b3e"), "tea": Color("3b6d3a"), "dry": Color("6a5a37")}
+	const LAND := {"city": Color("343942"), "town": Color("31363b"), "estate": Color("30362f"), "park": Color("23402c"), "rongai": Color("3a342c"), "tea": Color("24482a"), "dry": Color("4a3f28"), "coast": Color("3f3a30"), "sea": Color("4a4430"), "lake": Color("2c4030")}
+	const HOUSE := {"city": Color("4d5562"), "town": Color("474d54"), "estate": Color("474f45"), "park": Color("33603f"), "rongai": Color("554b3e"), "tea": Color("3b6d3a"), "dry": Color("6a5a37"), "coast": Color("5f5747"), "sea": Color("6b6244"), "lake": Color("3f5f42")}
+	const WATER := Color("24506b")
 	const FREE := Color("c3c9d2")
 	const LOCKED := Color("6d747e")
 
@@ -359,6 +360,11 @@ class MapCanvas extends Control:
 			for i in r.line.size():
 				if i % 3 == 0:
 					draw_circle(_to_screen(r.line[i]), 270.0 * _scale, LAND.get(r.land_at(i * MapData.STEP), LAND.town))
+			for i in r.line.size():
+				var side := r.water_at(i * MapData.STEP)
+				if side != 0.0:
+					var along := (r.at((i + 1) * MapData.STEP) - r.at((i - 1) * MapData.STEP)).normalized()
+					draw_circle(_to_screen(r.line[i] + along.orthogonal() * -side * 165.0), 125.0 * _scale, WATER)
 		for h: Array in _plots:
 			var p := _to_screen(h[0])
 			if h[3] in ["park", "tea", "dry"]:

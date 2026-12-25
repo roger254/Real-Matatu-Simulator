@@ -6,6 +6,7 @@ signal crashed(strength: float)
 
 const AHEAD := 230.0
 const BEHIND := 90.0
+const ROCKS := 90.0           # further off than this nobody sees a car rock on a bump
 const GHOST := 0.14           # how much of a vehicle is left when it hides the player's car
 
 var route: Route
@@ -55,6 +56,23 @@ func add_spare(kind: String) -> Dictionary:
 	return c
 
 
+## One of the player's own crews in a convoy. Convoy sets its lane and pace; it is never moved to another place.
+func add_own(node: Node3D, length: float, width: float, s: float) -> Dictionary:
+	var c := {"node": node, "length": length, "width": width, "kind": "matatu", "dir": 1, "s": s, "d": Route.LANE_OUTER, "v": 0.0, "want": 0.0, "push": 0.0, "lane": Route.LANE_OUTER,
+		"box": _bounds(node), "fade": 1.0, "own": true}
+	# Nobody else stands where it starts.
+	for o in cars:
+		if o.dir == 1 and not o.has("own") and absf(o.s - s) < 18.0:
+			o.s = -9999.0 if o.has("spare") else o.s + 60.0
+	cars.append(c)
+	return c
+
+
+## Room beside a crew's vehicle to change lanes.
+func lane_clear(me: Dictionary, d: float) -> bool:
+	return not cars.any(func(o: Dictionary) -> bool: return not is_same(o, me) and absf(o.d - d) < 1.8 and absf(o.s - me.s) < (o.length + me.length) * 0.5 + 2.5)
+
+
 func _assign(c: Dictionary) -> void:
 	var inner: bool = rng.randf() < 0.45 and c.kind != "boda"
 	c.d = (Route.LANE_INNER if inner else Route.LANE_OUTER) * c.dir
@@ -85,18 +103,38 @@ func _free_spot(s: float, d: float, me: Dictionary) -> bool:
 func step(dt: float, p: Player) -> void:
 	_cooldown = maxf(0.0, _cooldown - dt)
 	time += dt
-	for c in cars:
+	# Every car looks at every other one, so the numbers it needs lie in plain lists, which are much quicker to read.
+	var at := PackedFloat64Array()
+	var across := PackedFloat64Array()
+	var pace := PackedFloat64Array()
+	var size := PackedFloat64Array()
+	var wide := PackedFloat64Array()
+	var same := {1: PackedInt32Array(), -1: PackedInt32Array()}
+	for i in cars.size():
+		var c := cars[i]
+		at.append(c.s)
+		across.append(c.d)
+		pace.append(c.v)
+		size.append(c.length)
+		wide.append(c.width)
+		same[c.dir].append(i)
+	for me in cars.size():
+		var c := cars[me]
 		if c.s < -9000.0:
 			continue
 		var gap := 999.0
 		var lead := 99.0
-		for o in cars:
-			if is_same(o, c) or o.dir != c.dir or absf(o.d - c.d) > (o.width + c.width) * 0.5 + 0.1:
-				continue
-			var g: float = (o.s - c.s) * c.dir - (o.length + c.length) * 0.5
-			if g > -1.0 and g < gap:
+		var way := float(c.dir)
+		var here: float = c.s
+		var line: float = c.d
+		var long: float = c.length
+		var girth: float = c.width
+		var near: PackedInt32Array = same[c.dir]
+		for i in near:
+			var g := (at[i] - here) * way - (size[i] + long) * 0.5
+			if g > -1.0 and g < gap and i != me and absf(across[i] - line) <= (wide[i] + girth) * 0.5 + 0.1:
 				gap = g
-				lead = o.v
+				lead = pace[i]
 		if c.dir == 1 and absf(p.d - c.d) < (p.width + c.width) * 0.5 + 0.25:
 			var g2: float = p.s - c.s - (p.length + c.length) * 0.5
 			if g2 > -1.0 and g2 < gap:
@@ -118,7 +156,7 @@ func step(dt: float, p: Player) -> void:
 		c.d = move_toward(c.d, _lane_at(c) + RoadFeel.aside(c), dt * 1.2)  # road feel
 		c.push = move_toward(c.push, 0.0, dt * 0.8)
 		var rel: float = c.s - p.s
-		if c.has("jam"):
+		if c.has("jam") or c.has("own"):
 			pass
 		elif c.has("spare") and (rel < -BEHIND or rel > AHEAD + 30.0):
 			c.s = -9999.0
@@ -137,9 +175,13 @@ func step(dt: float, p: Player) -> void:
 			var yaw := route.yaw_at(c.s)
 			c.node.position = route.point(c.s, c.d + c.push)
 			c.node.rotation = Vector3(atan(route.slope_at(c.s)) * c.dir, yaw if c.dir == 1 else yaw + PI, 0.0)
-			RoadFeel.ride(c, dt)  # road feel
+			if absf(rel) < ROCKS:
+				RoadFeel.ride(c, dt)  # road feel
 		if c.dir == 1 and c.node.visible:
 			_touch(c, p)
+		at[me] = c.s
+		across[me] = c.d
+		pace[me] = c.v
 
 
 func _bounds(n: Node3D) -> AABB:

@@ -362,14 +362,14 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	_money.text = "KSh %d" % roundi(_shown)
 	_smooth.visible = not t.free_drive
 	_smooth.text = "Smooth driving x%.2f" % t.streak.times()
-	_smooth.add_theme_color_override("font_color", YELLOW if t.streak.steps >= Streak.MOST else (Help.c("9df5b5") if t.streak.steps > 0 else Color("c3c7ce")))
+	_colour(_smooth, YELLOW if t.streak.steps >= Streak.MOST else (Help.c("9df5b5") if t.streak.steps > 0 else Color("c3c7ce")))
 	_job.visible = t.hustle != null
 	if t.hustle:
 		_job.text = t.hustle.line(t)
-		_job.add_theme_color_override("font_color", Help.c("9df5b5") if t.hustle.good(t) else Help.c("ff8a7e"))
+		_colour(_job, Help.c("9df5b5") if t.hustle.good(t) else Help.c("ff8a7e"))
 	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares < t.target else "Target met. The rest is yours!")
 	_seats.text = "Seats: %d / %d" % [t.aboard.size(), t.seats]
-	_seats.add_theme_color_override("font_color", Help.c("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
+	_colour(_seats, Help.c("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
 	_pads["more"].visible = t.can_squeeze() and p.kmh() < 1.5
 	_comfort.value = t.comfort
 	_comfort_fill.bg_color = Help.c("62bd84") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Help.c("ef4b3f"))
@@ -386,10 +386,10 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	var left := int(ceilf(t.time_left()))
 	_clock.visible = not t.due.is_empty()
 	_clock.text = "On time: %d:%02d left" % [left / 60, left % 60] if left >= 0 else "Late by %d:%02d" % [-left / 60, -left % 60]
-	_clock.add_theme_color_override("font_color", Help.c("ffb3a8") if left < 0 else (YELLOW if left < 15 else Help.c("9df5b5")))
+	_colour(_clock, Help.c("ffb3a8") if left < 0 else (YELLOW if left < 15 else Help.c("9df5b5")))
 	var limit := Route.limit_at(p.s)
 	_speed.text = str(int(p.kmh()))
-	_speed.add_theme_color_override("font_color", Help.c("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
+	_colour(_speed, Help.c("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
 	_speed_unit.text = "km/h  (limit %d)" % limit
 	if _sitting:
 		_target.visible = false
@@ -401,6 +401,12 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	_strip.queue_redraw()
 	_msg_time -= dt
 	_msg.modulate.a = clampf(_msg_time * 2.0, 0.0, 1.0)
+
+
+## Setting a colour again makes the words be laid out again, even when it is the same one.
+static func _colour(l: Label, c: Color) -> void:
+	if l.get_theme_color("font_color") != c:
+		l.add_theme_color_override("font_color", c)
 
 
 func show_radio(text: String, fits: bool) -> void:
@@ -490,6 +496,16 @@ func refresh_roam(roam: Roam, fuel: int, fines: int) -> void:
 	_seats.text = "Fuel: KSh %d" % fuel + ("   Fines: KSh %d" % fines if fines > 0 else "")
 	_seats.add_theme_color_override("font_color", Help.c("ff8a7e") if fines > 0 else Color.WHITE)
 	_next.text = _next.text.replace(": loading", "").replace(": stop here", "")
+
+
+func refresh_convoy(line: String, good: bool, pay: int) -> void:
+	_money.text = "Convoy"
+	_target.text = "Pays up to KSh %d" % pay
+	_seats.text = "Keep the line together"
+	_job.visible = true
+	_job.text = line
+	_job.add_theme_color_override("font_color", Color("9df5b5") if good else Color("ff8a7e"))
+	_next.text = _next.text.replace(": loading", "").replace(": stop here", ": park here")
 
 
 ## Darkens the picture for a moment. The new streets are built while it is dark.
