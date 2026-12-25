@@ -77,7 +77,11 @@ func sit(seat: int, look: Mesh, size: float) -> void:
 	if seat < 1 or seat > _spots.size() or look == null:
 		return
 	var mi := MeshInstance3D.new()
-	mi.mesh = seated(look)
+	mi.mesh = look
+	# How high they are when they sit. The shape itself still stands: the clothes shader seats it.
+	mi.set_meta("top", seated_height(look))
+	mi.extra_cull_margin = 1.0
+	mi.set_instance_shader_parameter("act", Vector4(Vehicles.ACTS["chat"][0], Vehicles.ACTS["chat"][1], Vehicles.ACTS["chat"][2] * randf_range(0.8, 1.2), randf()))
 	var twins := []
 	for r: MeshInstance3D in _riders.values():
 		if r.mesh == mi.mesh:
@@ -121,7 +125,7 @@ const NOTE_COLOURS := {50: Color("7f9c6a"), 100: Color("8a74b8"), 200: Color("5f
 
 ## Just above the passenger's head, in the world.
 func head(seat: int) -> Vector3:
-	var up: float = _riders[seat].mesh.get_aabb().end.y * _riders[seat].scale.y if _riders.has(seat) else 0.8
+	var up: float = _riders[seat].get_meta("top") * _riders[seat].scale.y if _riders.has(seat) else 0.8
 	return global_transform * (_spots[seat - 1] + Vector3(0, SEAT_HIGH + up, 0))
 
 
@@ -149,14 +153,15 @@ static func _clothes(nth: int) -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://scripts/career/rider.gdshader")
 		m.set_shader_parameter("people", Mats.tex("people"))
+		m.set_shader_parameter("moves", Mats.people().get_shader_parameter("moves"))
 		m.set_shader_parameter("shift", [0.0, 0.55, 0.3, 0.78][nth])
 		m.set_shader_parameter("pale", [Color.WHITE, Color("8fc3d8"), Color("e8c877"), Color("a9cf9a")][nth])
 		_cloth[nth] = m
 	return _cloth[nth]
 
 
-## The same person sitting down, with the hips at height 0.
-static func seated(look: Mesh) -> Mesh:
+## How far a seated person's head is above the hips.
+static func seated_height(look: Mesh) -> float:
 	if not _seated.has(look):
-		_seated[look] = Vehicles.posed(look, "sit")
+		_seated[look] = Vehicles.posed(look, "sit").get_aabb().end.y
 	return _seated[look]
