@@ -89,6 +89,10 @@ func setup(m: Node) -> void:
 		mark.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 6)
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		move_child(mark, 0)
+	if "--try-phone" in OS.get_cmdline_user_args():
+		var one: Node = preload("phone_try.gd").new()
+		one.main = main
+		add_child(one)
 
 
 func _process(_dt: float) -> void:
@@ -122,6 +126,7 @@ func go(plan: Dictionary) -> void:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 	Weather.force = plan.get("rain", -1)
+	PoliceStop.always = -1
 	Story.test_now = plan.get("date", 0)
 	# A plan without a city plays in Nairobi. The old game stands still from here: its road may be gone.
 	main.process_mode = Node.PROCESS_MODE_DISABLED
@@ -156,6 +161,7 @@ func _send(c: Career, id: String, back: bool) -> void:
 func leave() -> void:
 	Career.slot = Career.PATH
 	Weather.force = -1
+	PoliceStop.always = -1
 	Story.test_now = 0
 	_restart({})
 

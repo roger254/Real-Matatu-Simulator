@@ -10,6 +10,8 @@ const SAID := {
 	"wrong": [1, ["I said Westlands. WEST. LANDS.", "Nilibebwa vibaya. I am now in a place I can't name.", "Conductor said \"twende\". He didn't say where."]],
 	"overpriced": [1, ["For that fare I expected wings and a cold soda.", "Bei ya ndege, speed ya punda.", "I paid for my seat and, I think, the driver's rent."]],
 	"rough": [1, ["My mandazi went out of the window. I nearly followed.", "I have found muscles I didn't know I had.", "Dereva, this is a road, not a rodeo."]],
+	"crammed": [2, ["Fourteen seats, and I met all nineteen of us.", "I stood on one foot. The other foot was someone else's.", "Matatu haijai, they said. My ribs disagree."]],
+	"scared": [1, ["I held the seat, my neighbour held me, and we both prayed.", "Dereva, tuko na familia nyumbani!"]],
 	"passed": [2, ["Shouted \"shukisha\" three times. Enjoyed a free tour.", "My stage waved at me as we passed it."]],
 	"fined": [2, ["The police know this driver by name.", "We stopped for the officer longer than for lunch."]],
 	"pothole": [2, ["Tulipata swimming pool kwa barabara.", "We found every pothole. Every one."]],
@@ -34,7 +36,7 @@ var stars := 0                # all of them added up
 static func themes(r: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var late: bool = r.get("stages", 0) > 0 and r.get("stages_on_time", 0) * 2 < r.stages
-	for t: Array in [["wrong", r.get("wrong", 0) > 0], ["overpriced", r.get("overpriced", false)], ["rough", r.comfort < 50.0], ["passed", r.get("passed", 0) > 0],
+	for t: Array in [["wrong", r.get("wrong", 0) > 0], ["overpriced", r.get("overpriced", false)], ["scared", r.get("scares", 0) > 0], ["rough", r.comfort < 50.0], ["crammed", r.get("standing", 0) > 3], ["passed", r.get("passed", 0) > 0],
 			["fined", not r.get("offences", []).is_empty()], ["pothole", r.get("damage", 0.0) > 0.0], ["ignored", r.get("ignored", 0) > 1], ["sick", r.get("cleaning", 0) > 0], ["late", late],
 			["waited", r.get("waited_for", 0) >= 6], ["cheap", r.get("cheap", false)], ["helped", r.get("helped", 0) > 1],
 			["on_time", r.get("stages", 0) > 0 and r.get("stages_on_time", 0) == r.stages], ["smooth", r.comfort >= 90.0], ["night", r.get("night", false) and r.comfort >= 70.0]]:

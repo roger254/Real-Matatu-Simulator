@@ -75,10 +75,21 @@ jobs:
           path: build/emulator.apk
           retention-days: 1
           compression-level: 0
+      # A branch called feature/try-<version> also gets the version to try on a phone, with the tester menu.
+      - name: Build for testers
+        if: startsWith(github.ref_name, 'feature/try-')
+        run: TESTER=1 tools/build_gradle.sh
+      - uses: actions/upload-artifact@v7
+        if: startsWith(github.ref_name, 'feature/try-')
+        with:
+          name: tester
+          path: build/gradle/
+          retention-days: 1
+          compression-level: 0
   start:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -88,7 +99,7 @@ jobs:
           name: emulator-only
       - name: Start the game on an emulator
         run: |
-          sudo chmod 666 /dev/kvm
+          sudo chmod 666 /dev/kvm; (sudo apt-get update && sudo apt-get install -y ffmpeg) > /dev/null 2>&1 || echo "No ffmpeg, so the colours are not looked at"
           tools/try_on_emulator.sh emulator.apk shots
       - uses: actions/upload-artifact@v7
         if: always()

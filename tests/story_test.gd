@@ -11,6 +11,7 @@ func ok(cond: bool, what: String) -> void:
 
 
 func fresh(money := 0) -> Career:
+	PoliceStop.always = 0
 	Career.test_path = "user://story_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	var c := Career.new()

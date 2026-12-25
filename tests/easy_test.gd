@@ -17,6 +17,7 @@ func frames(n: int) -> void:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://easy_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	DirAccess.remove_absolute(Help._path())

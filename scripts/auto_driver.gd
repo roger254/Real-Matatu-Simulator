@@ -5,6 +5,8 @@ extends Node
 
 var main: Node
 var rude := false
+var hurry := false           # the conductor asked Otis to step on it
+const HURRY := 14.0           # km/h over the limit then
 var npc := false             # drives for the conductor job in the normal game, without the test logging
 var log_every := 0.0
 var trips := 0
@@ -24,6 +26,8 @@ func _ready() -> void:
 			main.take_turns = true
 		if a == "--rain":
 			Weather.force = 1
+		if a == "--police":
+			PoliceStop.always = 1
 		if a.begins_with("--route="):
 			main.career.any_route = true
 			main.career.route = a.get_slice("=", 1)
@@ -61,7 +65,7 @@ func drive() -> void:
 	var busy := false
 	if t.at_stage >= 0 and p.kmh() < 1.5:
 		var drop := t.aboard.any(func(a: Dictionary) -> bool: return a.dest <= t.at_stage)
-		busy = t.at_stage >= t.last_stage or drop or (not t.waiting[t.at_stage].is_empty() and t.aboard.size() < t.seats) or t.next_stage <= t.at_stage
+		busy = t.at_stage >= t.last_stage or drop or (not t.waiting[t.at_stage].is_empty() and t.aboard.size() < t.seats + mini(t.let_stand, Trip.STANDING)) or t.next_stage <= t.at_stage
 	var dist := stop_s - p.s
 	var lane := Route.LANE_OUTER
 	for c in main.traffic.cars:
@@ -80,7 +84,7 @@ func drive() -> void:
 			lane = Route.LANE_INNER if p.d > -4.5 else Route.LANE_OUTER
 	var top := 26.5 if rude else 17.0
 	if not rude:
-		top = minf(17.0, (Route.limit_at(p.s) - 2.0) / 3.6)
+		top = minf(25.0 if hurry else 17.0, (Route.limit_at(p.s) + (HURRY if hurry else -2.0)) / 3.6)
 		var stop: float = main.world.signs.stop_in(p.s + p.length * 0.5, 1, p.speed)
 		if stop < INF:
 			top = minf(top, sqrt(4.8 * maxf(0.0, stop - 1.0)))

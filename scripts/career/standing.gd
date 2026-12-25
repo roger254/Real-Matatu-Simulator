@@ -14,6 +14,7 @@ const TIERS := [
 ]
 const WRONG := 3            # reputation lost for each passenger who never wanted this route
 const OFFENCE := 2
+const MOST_CRAMMED := 3     # reputation lost for people standing, one for every three of them
 const LEVEL_STEP := 150     # level 2 takes one step, level 3 two more, level 4 three more
 const SHIFT_XP := 15
 
@@ -94,6 +95,7 @@ func after_trip(r: Dictionary) -> Dictionary:
 	var wrong: int = r.get("wrong", 0)
 	var clean: bool = r.get("offences", []).is_empty()
 	var by: int = -OFFENCE * r.get("offences", []).size() - r.get("passed", 0) - WRONG * wrong
+	by -= mini(MOST_CRAMMED, ceili(r.get("standing", 0) / 3.0))
 	var gain := 0
 	if carried > 0:
 		by += 2 if r.comfort >= 90.0 else (1 if r.comfort >= 70.0 else (-3 if r.comfort < 40.0 else 0))
@@ -104,8 +106,8 @@ func after_trip(r: Dictionary) -> Dictionary:
 	return {"rep": _move(by), "xp": gain, "note": _learn(gain)}
 
 
-func after_shift(accuracy: float) -> Dictionary:
-	return {"rep": _move(1 if accuracy >= 0.9 else (-1 if accuracy < 0.5 else 0)), "xp": SHIFT_XP, "note": _learn(SHIFT_XP)}
+func after_shift(accuracy: float, fined := false) -> Dictionary:
+	return {"rep": _move((1 if accuracy >= 0.9 else (-1 if accuracy < 0.5 else 0)) - (OFFENCE if fined else 0)), "xp": SHIFT_XP, "note": _learn(SHIFT_XP)}
 
 
 ## The line for the bill at the end of a trip or shift.

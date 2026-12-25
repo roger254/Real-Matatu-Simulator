@@ -129,12 +129,13 @@ func _shoot(key: String) -> SubViewport:
 	else:
 		port.add_child(_home(int(id)))
 		cam.fov = 31.0
-		var back: float = [0.0, 21.0, 27.0, 17.0][int(id)]
-		cam.look_at_from_position(Vector3(back * 0.45, back * 0.2, back), Vector3(0, [0.0, 4.2, 6.0, 2.2][int(id)], 0))
+		var back: float = [0.0, 21.0, 27.0, 17.0, 23.0][int(id)]
+		cam.look_at_from_position(Vector3(back * 0.45, back * 0.2, back), Vector3(0, [0.0, 4.2, 6.0, 2.2, 2.8][int(id)], 0))
 	return port
 
 
-## 1 a block of bedsitters over a shop, 2 a taller block of flats, 3 a house with a red roof and a gate.
+## 1 a block of bedsitters over a shop, 2 a taller block of flats, 3 a house with a red roof and a gate,
+## 4 a villa with an upper floor and old cars on show.
 func _home(n: int) -> Node3D:
 	var k := Kit.new()
 	var wall := Mats.surface("plaster")
@@ -154,6 +155,8 @@ func _home(n: int) -> Node3D:
 		k.box(wall, Vector3(0, high + 0.35, -deep * 0.5), Vector3(w + 0.3, 0.7, deep + 0.3), Basis.IDENTITY, 0.3, tint)
 		k.box(Mats.plain("plastic", 0.4), Vector3(-x * 0.4, high + 1.5, -deep * 0.5), Vector3(1.6, 1.7, 1.6), Basis.IDENTITY, 0.5, Color("22262c"))
 		return k.node()
+	if n == 4:
+		return _villa()
 	var cream := Color("f4ead2")
 	k.box(wall, Vector3(0, 1.6, -4.0), Vector3(10, 3.2, 7), Basis.IDENTITY, 0.3, cream)
 	var iron := Mats.surface("iron")
@@ -175,3 +178,31 @@ func _home(n: int) -> Node3D:
 	for i in 15:
 		k.box(steel, Vector3(-2.1 + i * 0.3, 0.7, 3.5), Vector3(0.05, 1.3, 0.05), Basis.IDENTITY, 0.5, Color("1d2126"))
 	return k.node()
+
+
+func _villa() -> Node3D:
+	var k := Kit.new()
+	var wall := Mats.surface("plaster")
+	var white := Color("f7f3ea")
+	var slab := Color("8c8f92")
+	var glass := Mats.plain("glass_home", 0.1, 0.2)
+	k.box(wall, Vector3(-1.5, 1.6, -6.0), Vector3(15, 3.2, 8), Basis.IDENTITY, 0.3, white)
+	k.box(wall, Vector3(-3.5, 4.9, -6.4), Vector3(11, 3.0, 7), Basis.IDENTITY, 0.3, white)
+	k.box(wall, Vector3(-3.5, 6.55, -6.2), Vector3(12.4, 0.3, 8.6), Basis.IDENTITY, 0.3, slab)
+	k.box(wall, Vector3(-1.5, 3.35, -5.6), Vector3(16, 0.3, 9.4), Basis.IDENTITY, 0.3, slab)
+	for x: float in [-7.0, -3.5, 0.0]:
+		k.box(glass, Vector3(x, 4.8, -2.88), Vector3(2.4, 1.9, 0.1), Basis.IDENTITY, 0.5, Color("24313c"))
+	for x: float in [-6.6, 3.0]:
+		k.box(glass, Vector3(x, 1.6, -1.98), Vector3(3.6, 2.2, 0.1), Basis.IDENTITY, 0.5, Color("24313c"))
+	k.box(Mats.plain("door_home", 0.6), Vector3(-1.6, 1.2, -1.98), Vector3(1.6, 2.4, 0.1), Basis.IDENTITY, 0.5, Color("5b3420"))
+	k.quad(Mats.surface("grass"), Vector3(-18, 0.02, 6), Vector3(18, 0.02, 6), Vector3(18, 0.02, -16), Vector3(-18, 0.02, -16), Vector3.UP, Rect2(0, 0, 12, 8))
+	k.box(wall, Vector3(1.0, 0.03, 2.4), Vector3(15, 0.06, 5.6), Basis.IDENTITY, 0.3, Color("b9b2a4"), false)
+	var out := k.node()
+	var x := -3.6
+	for id: String in ["sungura", "mzee", "shamba"]:
+		var car := Vehicles.player_car(id)
+		car.position = Vector3(x, 0.06, 2.3)
+		car.rotation.y = PI - 0.35
+		out.add_child(car)
+		x += 4.4
+	return out

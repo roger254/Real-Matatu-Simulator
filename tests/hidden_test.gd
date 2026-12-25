@@ -39,6 +39,7 @@ func put(s: float, d: float) -> void:
 func _initialize() -> void:
 	if not OS.get_cmdline_user_args().is_empty():
 		dir = OS.get_cmdline_user_args()[0]
+	PoliceStop.always = 0
 	Career.test_path = "user://hidden_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()

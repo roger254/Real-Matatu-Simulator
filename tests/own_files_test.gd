@@ -28,6 +28,7 @@ func clean(dir: String) -> void:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://own_files_test.json"
 	OwnMusic.folder = "user://own_files_test_music"
 	DirAccess.remove_absolute(Career.test_path)

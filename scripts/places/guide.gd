@@ -8,9 +8,9 @@ const TURN_COST := 150.0     # metres a turn round is worth, when two ways are c
 const COLOUR := Color("4ea6ff")
 const KINDS := {"fuel": "Fuel", "repair": "Repair", "home": "Home", "garage": "Your garage", "property": "Your property", "yard": "Used vehicles", "stage": "Stage"}
 # Where things stand: [which road of the city, which stage of it].
-const HOMES := [[0, 4], [0, 3], [0, 1], [0, 4]]
-const GARAGES := {"lockup": [0, 1], "yard": [0, 2], "depot": [0, 3]}
-const PROPERTY := {"kiosk": [0, 0], "money_shop": [0, 3], "car_wash": [0, 2], "flats": [0, 4]}
+const HOMES := [[0, 4], [0, 3], [0, 1], [0, 4], [1, 4]]
+const GARAGES := {"lockup": [0, 1], "yard": [0, 2], "depot": [0, 3], "service": [1, 2]}
+const PROPERTY := {"kiosk": [0, 0], "money_shop": [0, 3], "car_wash": [0, 2], "flats": [0, 4], "station": [1, 3], "sacco": [0, 0]}
 const YARD := [1, 1]
 
 var to := {}                 # the place chosen, as spots() gives it, or nothing
@@ -62,7 +62,7 @@ static func spots(c: Career) -> Array[Dictionary]:
 		add.call("home", "home", Career.HOMES[c.home][0], _stage(HOMES[c.home]))
 	for g: String in c.garages:
 		add.call("garage:" + g, "garage", Career.GARAGES[g][0], _stage(GARAGES[g]))
-	for p: String in c.property:
+	for p: String in c.property.filter(func(x: String) -> bool: return x != "station"):      # that one is listed with the fuel
 		add.call("property:" + p, "property", Career.PROPERTY[p][0], _stage(PROPERTY[p]))
 	if c.licensed:
 		add.call("yard", "yard", "Used-vehicle yard", _stage(YARD))
@@ -71,7 +71,7 @@ static func spots(c: Career) -> Array[Dictionary]:
 		for i in names.size():
 			var st := FuelPrices.station(id, i, 0)
 			if not st.is_empty():
-				add.call("fuel:" + names[i], "fuel", st.name, names[i])
+				add.call("fuel:" + names[i], "fuel", st.name if not FuelPrices.yours(c, names[i]) else "Your petrol station", names[i])
 			if RepairShop.at_stage(id, i):
 				add.call("repair:" + names[i], "repair", RepairShop.title(names[i]), names[i])
 	for id: String in Route.ALL:

@@ -10,6 +10,8 @@ const NOTES := [500, 200, 100, 50, 20, 10]
 const PATIENCE := 22.0        # at the shortest. Help.wait makes it longer.
 const CALL_BONUS := 20
 const CARD := 470.0
+const STAND_PAY := 25         # yours for each one who stands: the owner never hears of them
+const HURRY_PAY := 40         # for each stage reached in a hurry
 
 var trip: Trip
 var cabin: Cabin
@@ -23,6 +25,12 @@ var tray := 0
 var question := {}                  # {text, options, answer, kind, seat}
 var _player: Player
 var _look: Button
+var pocket := 0                     # earned by letting people stand and by hurrying
+var fines := 0                      # you asked for it, so you pay
+var _stand: Button
+var _hurry: Button
+var otis: AutoDriver                # set by main
+var _last_stage := 0
 var _panel: PanelContainer
 var _tags: Control
 var _outside := false
@@ -59,6 +67,13 @@ func setup() -> void:
 	_head = _outlined(top, 28)
 	_head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_score = _outlined(top, 28)
+	_stand = CareerUi.button(top, "", func() -> void:
+		trip.let_stand = 0 if trip.let_stand > 0 else Trip.STANDING
+		_choices(), false, 21)
+	_hurry = CareerUi.button(top, "", func() -> void:
+		otis.hurry = not otis.hurry
+		_tell("Otis: \"Sawa, hold on! If the police see us, you pay.\"" if otis.hurry else "Otis: \"Pole pole then.\"", not otis.hurry)
+		_choices(), false, 21)
 	_look = CareerUi.button(top, "Look outside", func() -> void: look_outside(not _outside), false, 21)
 	CareerUi.button(top, "Menu", func() -> void: menu_pressed.emit(), true, 21)
 	top.add_theme_constant_override("separation", 18)
@@ -106,6 +121,11 @@ func start(t: Trip, p: Player) -> void:
 	right = 0
 	asked = 0
 	bonus = 0
+	pocket = 0
+	fines = 0
+	_last_stage = 0
+	otis.hurry = false
+	_choices()
 	tray = 0
 	_since_check = 0
 	_stage_called = -1
@@ -122,6 +142,8 @@ func start(t: Trip, p: Player) -> void:
 func _on_boarded(dest: int, paid: int) -> void:
 	var who: Dictionary = trip.aboard[-1]
 	cabin.sit(who.seat, who.look, who.size)
+	if trip.overload() > 0:
+		pocket += STAND_PAY
 	var notes := [100, 200, 200, 500, 1000].filter(func(n: int) -> bool: return n > paid)
 	var note: int = notes[randi() % notes.size()]
 	queue.append({"seat": who.seat, "dest": dest, "fare": paid, "given": note, "owed": false, "wait": 0.0})
@@ -129,6 +151,23 @@ func _on_boarded(dest: int, paid: int) -> void:
 	if queue.size() == 1 and question.is_empty():
 		_wait = 0.0
 		_show()
+
+
+func _choices() -> void:
+	_stand.text = "Standing: yes" if trip.let_stand > 0 else "Seats only"
+	_hurry.text = "Hurrying" if otis.hurry else "Hurry up, Otis!"
+
+
+## The police have let the matatu go.
+func stopped(cost: int, rows: Array[Dictionary]) -> void:
+	fines += cost
+	if cost > 0:
+		otis.hurry = false
+		trip.let_stand = 0
+		_choices()
+		_tell("Otis: \"%s was your idea, so you pay the KSh %d.\"" % ["That" if rows.filter(func(x: Dictionary) -> bool: return not x.good).size() > 1 else "Hurrying" if rows.any(func(x: Dictionary) -> bool: return x.id == "speed" and not x.good) else "Letting them stand", cost], false)
+	else:
+		_tell("The police found nothing wrong. Twende!", true)
 
 
 ## Whoever leaves before you reach them is lost money, or an angry customer.
@@ -233,7 +272,7 @@ func _draw_tags() -> void:
 	var here := {}
 	for a in trip.aboard:
 		var seat: int = a.get("seat", 0)
-		if seat < 1 or seat > cabin.seat_count():
+		if seat < 1 or seat > cabin.seat_count() + Cabin.AISLE.size():
 			continue
 		here[seat] = true
 		if not tags.has(seat):
@@ -288,6 +327,11 @@ func step(dt: float) -> void:
 	var i := mini(trip.next_stage, trip.last_stage)
 	_head.text = "At %s" % trip.route.stage_name(trip.at_stage) if trip.at_stage >= 0 else "Next: %s" % trip.route.stage_name(i)
 	_score.text = "Paid: %d of %d    Right: %d of %d" % [trip.aboard.size() - queue.size(), trip.aboard.size(), right, asked]
+	if trip.at_stage > _last_stage:
+		_last_stage = trip.at_stage
+		if otis.hurry:
+			pocket += HURRY_PAY
+			_tell("Early! + KSh %d for you" % HURRY_PAY, true)
 	var hold := holding()
 	if hold:
 		_head.text += ". Otis waits for fares"

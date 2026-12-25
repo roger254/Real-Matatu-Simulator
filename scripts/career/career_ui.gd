@@ -104,7 +104,7 @@ func setup(c: Career) -> void:
 	v.add_child(_foot)
 	career.changed.connect(func() -> void:
 		if visible:
-			_draw_page.call_deferred())
+			_draw_later.call_deferred())
 	visible = false
 
 
@@ -234,6 +234,12 @@ func _tab_list() -> Array:
 	return out
 
 
+## Not after the tester menu has stopped this game for another city, whose roads this career does not know.
+func _draw_later() -> void:
+	if can_process():
+		_draw_page()
+
+
 func _draw_page() -> void:
 	var at := _scroll.scroll_vertical
 	_clear(_tabs)
@@ -327,6 +333,8 @@ func _work() -> void:
 		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
 			c.news.clear()
 			c.collect(), true)
+	elif PhoneLink.here() and not Help.notice and Reminder.works(c):
+		text(_list, "Want to know when your crews' earnings are full? Turn on the reminder under Help options.", 20, SOFT, true)
 	PassengerUi.lost(self)
 	if c.shifts + c.trips > 0:
 		dreams.card(self)
@@ -350,10 +358,11 @@ func _work() -> void:
 		elif not c.is_psv(car):
 			_card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.trip_fuel(car)))
 		else:
-			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Career.SACCO_FEE), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
+			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Estate.fee(c)), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 			if car.wear >= 1.0:
 				button(_row(v), "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+			RoadworthyUi.card(self, car)
 		PassengerUi.night(self)
 		if not car.is_empty():
 			var free := _card("Free roam", "Drive any road you like, turn round where you want and look for hidden cars. It costs fuel, and the day waits for you.", "Your car", SOFT)
@@ -390,6 +399,8 @@ func _garage() -> void:
 		_card(CarData.CARS[id].name, "Otis is keeping it for you. Free or buy a parking place.", "Waiting")
 	if c.cars.is_empty():
 		_card("Empty for now", "Your first matatu will stand here. Look under Buy.")
+	if c.repairs == 0 and c.cars.any(func(x: Dictionary) -> bool: return x.wear >= 1.0):
+		text(_list, "Otis knows a mechanic. Your first full repair is half price.", 20, GOOD, true)
 	for car in c.cars:
 		var open_now: bool = car.uid == _open_car
 		var v := _card(c.title(car), _where(car), "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
@@ -496,27 +507,34 @@ func _buy() -> void:
 	text(_list, "Garages", 26, YELLOW)
 	for id: String in Career.GARAGES:
 		var g: Array = Career.GARAGES[id]
-		_offer(g[0], "Room for %d more cars." % g[2], g[1], id in c.garages, func() -> void: c.buy_garage(id))
+		_offer(g[0], "Room for %d more cars." % g[2] + (" Your mechanics mend the crews' matatus before they break down, and every repair is half price." if id == "service" else ""), g[1], id in c.garages, func() -> void: c.buy_garage(id))
 
 
-func _offer(head: String, about: String, price: int, owned: bool, action: Callable) -> void:
+func _offer(head: String, about: String, price: int, owned: bool, action: Callable) -> VBoxContainer:
 	var v := _card(head, about, "Yours" if owned else ksh(price), GOOD if owned else YELLOW)
 	if not owned:
 		button(_row(v), "Buy", action, career.money >= price).disabled = career.money < price
+	return v
 
 
 func _property() -> void:
 	var c := career
 	text(_list, "Home", 26, YELLOW)
 	var now: Array = Career.HOMES[c.home]
-	_card(now[0], now[4], "You live here", GOOD)
+	var here := _card(now[0], now[4], "You live here", GOOD)
+	if c.home >= Estate.VILLA:
+		text(here, "%d restored hidden car%s on show: visitors pay %s a trip." % [Estate.on_show(c), "" if Estate.on_show(c) == 1 else "s", ksh(Estate.visitors(c))], 21, SOFT, true)
 	if c.home + 1 < Career.HOMES.size():
 		var next: Array = Career.HOMES[c.home + 1]
-		_offer(next[0], next[4], next[1], false, func() -> void: c.buy_home())
+		var v := _offer(next[0], next[4], next[1], false, func() -> void: c.buy_home())
+		dreams._picture(v, "home:%d" % (c.home + 1))
+		var shot: TextureRect = v.get_child(-1)
+		shot.custom_minimum_size.y = 250.0
+		v.move_child(shot, 1)
 	text(_list, "Property that earns", 26, YELLOW)
 	for id: String in Career.PROPERTY:
 		var p: Array = Career.PROPERTY[id]
-		_offer(p[0], "%s Brings in %s a trip." % [p[3], ksh(p[2])], p[1], id in c.property, func() -> void: c.buy_property(id))
+		_offer(p[0], Estate.about(c, id), p[1], id in c.property, func() -> void: c.buy_property(id))
 
 
 func _staff() -> void:
@@ -559,7 +577,7 @@ func _record() -> void:
 	var c := career
 	EmpireUi.skills(self)
 	StandingUi.about(self)
-	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Ten clean trips in a row wipe your points." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
+	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Every clean trip takes one point off, and ten in a row wipe them all." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
 	_card("Trips driven: %d" % c.trips, "Best comfort %d%%. Hidden cars found: %d of %d." % [c.best_comfort, c.found.size(), CarData.CARS.values().filter(func(x: Dictionary) -> bool: return x.hidden).size()])
 	if c.record.is_empty():
 		_card("No offences", "Safi. Keep it that way.")

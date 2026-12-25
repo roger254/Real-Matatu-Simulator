@@ -14,6 +14,7 @@ func ok(cond: bool, what: String) -> void:
 
 ## An owner with some matatus. The first is the one the player drives.
 func owner_of(cars := 3, money := 900000) -> Career:
+	PoliceStop.always = 0
 	Career.test_path = FILE
 	DirAccess.remove_absolute(FILE)
 	var c := Career.new()
@@ -272,7 +273,7 @@ func _cities() -> void:
 	ok(c.yard.offers.size() == UsedYard.SIZE and again().restoring.missing(c.cars[-1].uid).size() == parts, "a new yard opens, and the parts still missing are saved")
 	var had := c.waiting_money
 	c._round()
-	ok(c.waiting_money == had + Cities.SENDS, "Nairobi sends money")
+	ok(c.waiting_money == had + Cities.SENDS + Cities.ESTATE, "Nairobi sends money")
 	var d := again()
 	ok(d.city == "mombasa" and d.empire.cities.behind == ["nairobi"] and d.empire.skills.kept == ["ear"] and d.route == "mtwapa", "all of it is saved")
 	MapData.forget()
@@ -293,7 +294,7 @@ func _cities() -> void:
 		d._add_car(CarData.FIRST, 0.0)
 	d.stage = "owner"
 	d.empire.turf.won = ["mtwapa", "ukunda"]
-	ok(d.empire.cities.move(d, "kisumu", "hands") and d.empire.skills.kept.size() == 2 and d.empire.cities.sends() == 2 * Cities.SENDS and Route.FIRST == "maseno", "a third city, a second skill")
+	ok(d.empire.cities.move(d, "kisumu", "hands") and d.empire.skills.kept.size() == 2 and d.empire.cities.sends() == 2 * Cities.SENDS + Cities.ESTATE and Route.FIRST == "maseno", "a third city, a second skill")
 	DirAccess.remove_absolute(FILE)
 	var e := again()
 	ok(e.city == "nairobi" and Route.FIRST == "kasarani", "a new career starts in Nairobi")
