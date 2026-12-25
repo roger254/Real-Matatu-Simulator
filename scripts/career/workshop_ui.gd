@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The workshop: try any part on your car, turn the car round, and pay only for what you keep.
 
 const VIEWS := {      # how far the car is turned, camera height, distance as a share of the car's length, height looked at
-	"side": [-0.6, 1.9, 2.0, 0.95], "front": [-1.1, 1.5, 1.6, 0.85], "back": [1.0, 1.8, 1.65, 0.95], "high": [-0.7, 4.0, 1.9, 1.4], "wheel": [-0.25, 0.8, 0.72, 0.45],
+	"side": [-0.6, 1.9, 2.0, 0.95], "front": [-1.1, 1.5, 1.8, 0.85], "back": [1.0, 1.8, 1.65, 0.95], "high": [-0.7, 4.0, 1.9, 1.4], "wheel": [-0.25, 0.8, 0.72, 0.45],
 }
 const WIDE := 600.0
 
@@ -185,7 +185,7 @@ func place(cam: Camera3D, p: Player) -> void:
 	# Keep the car in the middle of what the panel leaves free.
 	cam.h_offset = -(WIDE + 20.0) / size.x * 0.5 * 2.0 * far * tan(deg_to_rad(22.5)) * size.x / size.y
 	# The figures sit under the car, so it moves up to make room.
-	cam.v_offset = lerpf(cam.v_offset, -far * 0.2 if _stats.visible else 0.0, 0.12)
+	cam.v_offset = lerpf(cam.v_offset, -far * 0.14 if _stats.visible else 0.0, 0.12)
 
 
 # ---- Drawing the page

@@ -118,9 +118,13 @@ static func nose(model: String, x: float, y: float) -> float:
 	return p.z if p != null else INF
 
 
+## The rearmost point. Where the car is open that low, it feels higher up.
 static func tail(model: String, x: float, y: float) -> float:
-	var p: Variant = _touch(model, Vector3(x, y, 8.0), Vector3.FORWARD)
-	return p.z if p != null else -INF
+	for i in 8:
+		var p: Variant = _touch(model, Vector3(x, y + i * 0.08, 8.0), Vector3.FORWARD)
+		if p != null:
+			return p.z
+	return Vehicles.mesh(model).get_aabb().end.z
 
 
 static func flank(model: String, z: float, y: float) -> float:
