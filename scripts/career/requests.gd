@@ -102,7 +102,7 @@ func ask(kind: String) -> void:
 			var due := gave - paid
 			var sums := [due - 50, due, due + 50]
 			sums.shuffle()
-			if Help.change:
+			if Help.fares == "easy":
 				now = {"text": "\"Change yangu? I gave you %d.\" The fare is %d." % [gave, paid], "options": ["Give KSh %d" % due], "good": 0, "due": [due]}
 				now["kind"] = kind
 				trip.sound.emit("door")

@@ -37,10 +37,10 @@ func setup(m: Node) -> void:
 	_open = CareerUi.button(self, "Tester menu", open, testing(), 24)
 	_open.anchor_left = 1.0
 	_open.anchor_right = 1.0
-	_open.offset_left = -204.0
-	_open.offset_right = -24.0
-	_open.offset_top = 168.0
-	_open.offset_bottom = 232.0
+	_open.offset_left = -240.0
+	_open.offset_right = -40.0
+	_open.offset_top = 160.0
+	_open.offset_bottom = 214.0
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
@@ -96,8 +96,8 @@ func setup(m: Node) -> void:
 
 
 func _process(_dt: float) -> void:
-	_open.visible = not is_open() and not main.area.is_open() and not main.help_ui.is_open() and not main.garage.visible \
-		and not main.menu.is_open() and main.career_ui.visible
+	_open.visible = not is_open() and not main.area.is_open() and not main.help_ui.is_open() and not main.controls_ui.is_open() and not main.garage.visible \
+		and not main.menu.is_open() and main.career_ui.in_lobby()
 
 
 func is_open() -> bool:
@@ -187,6 +187,8 @@ func arrive(plan: Dictionary) -> void:
 	elif kind != "":
 		main.career.hustle = plan.get("hustle", "")
 		main._on_work(kind)
+	elif plan.has("about") and not plan.has("after") and not plan.has("city"):
+		main.career_ui.open("work")          # what a scene shows on the menu is there, not in the lobby
 	if plan.get("roads", -1) >= 0 and kind != "":
 		main.jams.levels.fill(plan.roads)
 		main.jams.back_level = mini(plan.roads, 1)

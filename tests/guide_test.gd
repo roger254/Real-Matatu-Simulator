@@ -58,7 +58,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	Career.test_path = "user://guide_test.json"
-	DirAccess.remove_absolute(Career.test_path)
+	SafeFile.drop(Career.test_path)
+	SafeFile.drop("user://guide_test_trip.dat")
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await frames(5)

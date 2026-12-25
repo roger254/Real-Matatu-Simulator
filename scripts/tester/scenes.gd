@@ -22,6 +22,20 @@ static func scene(group: String, name: String, about: String, plan := {}) -> Dic
 static func all() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 
+	# ---- Lobby
+	for p: Array in [["conductor", "The first morning at the stage"], ["driver", "A hired driver, with the owner's matatu"], ["owner", "Your first own matatu"], ["boss", "Everything open"]]:
+		out.append(scene("Lobby", "Lobby: %s" % p[0], p[1] + ".", {"point": p[0], "after": func(m: Node) -> void: m.career_ui.open("lobby")}))
+	out.append(scene("Lobby", "Loading screen", "Stands still at two thirds. Tap Drive to see it move.", {"point": "owner", "after": func(m: Node) -> void:
+		if m.loading == null:
+			m.loading = Loading.new()
+			m.add_child(m.loading)
+		var screen: Loading = m.loading
+		screen.open(m.career, "drive")
+		screen.show_part(0.66)
+		await m.get_tree().create_timer(4.0).timeout
+		if is_instance_valid(screen):
+			screen.close()}))
+
 	# ---- Road
 	out.append(scene("Road", "Jam ahead: stay or turn off", "Leaving Pangani, with every road jammed. Juja Road is the way round.", {"kind": "drive", "roads": 2, "after": func(m: Node) -> void: at(m, Route.STAGE_S[1] + 22.0, 6.0)}))
 	out.append(scene("Road", "Stuck in a jam", "Driving into the queue before Pangani.", {"kind": "drive", "roads": 2, "after": func(m: Node) -> void: at(m, m.jams.jams[0].at - 125.0, 8.0)}))

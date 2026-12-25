@@ -6,13 +6,17 @@ const STEERING := {"gentle": ["Gentle", 0.7], "normal": ["Normal", 1.0], "quick"
 const BIGGER := 1.2
 # How long questions wait for an answer, as a multiple of the shortest time, and how long messages stay.
 const WAITS := {"short": ["Short", 1.0, 1.0], "normal": ["Normal", 1.8, 1.25], "long": ["Long", 3.6, 2.0], "none": ["No limit", INF, 2.0]}
+# How change is given: [name, what it means, share of passengers who pay the exact fare].
+const FARES := {"easy": ["Easy", "One tap takes the fare and gives the right change.", 0.4], "normal": ["Normal", "You see what to give back and make it up from notes and coins. It is always exact.", 0.3],
+	"hard": ["Hard", "You work out the change yourself, and mistakes count. Pays up to KSh 50 more a shift.", 0.1]}
 const CALM := 5.8             # braking that nobody on board complains about, m/s2
 const EARLY := 3.0            # the help starts to brake when this much is needed
 const NOW := 5.5              # and stops being gentle when this much is
 const BUMP_KMH := 28.0
 # What each colour turns into: greens become blue, reds become orange, and the two worst jams differ in brightness too.
 const SAFE := {"9df5b5": "8fd0ff", "8fe0ae": "8fd0ff", "62bd84": "4aa8f0", "4fdc83": "4ab4ff", "ffb3a8": "ffc27a", "ff9a8f": "ffb35c", "ff8a7e": "ffa54a",
-	"ff8f84": "ffa54a", "ff6a5e": "ff9a2e", "ef4b3f": "e8730a", "ff5a4d": "ff7a1a", "ffb03a": "ffe26a", "f08a32": "ffe26a", "e8483c": "d4490c"}
+	"ff8f84": "ffa54a", "ff6a5e": "ff9a2e", "ef4b3f": "e8730a", "ff5a4d": "ff7a1a", "ffb03a": "ffe26a", "f08a32": "ffe26a", "e8483c": "d4490c",
+	"1f7a45": "0b5fa5", "b3261d": "a34700"}
 const SAFE_LIGHTS := {"red": Color(1.0, 0.24, 0.0), "amber": Color(1.0, 0.85, 0.2), "green": Color(0.1, 0.62, 1.0)}
 
 static var steering := "normal"
@@ -21,7 +25,7 @@ static var big := false
 static var safe := false
 static var shake := true
 static var wait := "normal"
-static var change := false    # the game counts the change
+static var fares := "normal"  # how much of the change you work out yourself, from FARES
 static var calls := true      # passengers call out while you drive
 static var music := true      # behind the menus
 static var notice := false    # the phone tells when the crews' earnings are full
@@ -42,7 +46,9 @@ static func load_all() -> void:
 	shake = _flag(f, "shake", true)
 	s = f.get_value("help", "wait", "normal")
 	wait = s if WAITS.has(s) else "normal"
-	change = _flag(f, "change", false)
+	# Earlier versions only knew change given for you, or not.
+	s = f.get_value("help", "fares", "easy" if _flag(f, "change", false) else "normal")
+	fares = s if FARES.has(s) else "normal"
 	calls = _flag(f, "calls", true)
 	notice = _flag(f, "notice", false)
 	music = _flag(f, "music", true)
@@ -55,8 +61,8 @@ static func _flag(f: ConfigFile, key: String, other: bool) -> bool:
 
 static func store() -> void:
 	var f := ConfigFile.new()
-	for k: String in ["steering", "brakes", "big", "safe", "shake", "wait", "change", "calls", "notice", "music"]:
-		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake, "wait": wait, "change": change, "calls": calls, "notice": notice, "music": music}[k])
+	for k: String in ["steering", "brakes", "big", "safe", "shake", "wait", "fares", "calls", "notice", "music"]:
+		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake, "wait": wait, "fares": fares, "calls": calls, "notice": notice, "music": music}[k])
 	f.save(_path())
 
 

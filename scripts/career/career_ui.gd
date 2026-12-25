@@ -10,7 +10,7 @@ const PRIVACY := ""
 
 const INK := Hud.INK
 const YELLOW := Hud.YELLOW
-const SOFT := Color("c3c7ce")
+const SOFT := Board.SOFT
 static var GOOD: Color:
 	get: return Help.c("8fe0ae")
 static var BAD: Color:
@@ -29,7 +29,10 @@ const QUIZ := [
 
 var career: Career
 var tab := "work"
+var lobby: Lobby             # shown in place of the pages, see main
 var _root: Control
+var _page: PanelContainer
+var _home: Button
 var _title: Label
 var _money: Label
 var _goal: Label
@@ -59,32 +62,42 @@ func setup(c: Career) -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	var panel := PanelContainer.new()
+	_page = panel
 	panel.anchor_bottom = 1.0
 	panel.offset_left = 20.0
-	panel.offset_top = 16.0
-	panel.offset_bottom = -16.0
+	panel.offset_top = 14.0
+	panel.offset_bottom = -14.0
 	panel.offset_right = 800.0
-	var st := box(Color(INK, 0.93), 10)
-	st.set_content_margin_all(22)
-	panel.add_theme_stylebox_override("panel", st)
+	panel.add_theme_stylebox_override("panel", box(Color(INK, 0.96), 10))
 	_root.add_child(panel)
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 10)
-	panel.add_child(v)
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 0)
+	panel.add_child(all)
+	var head := _margin(all, 14, 12, 20, 10)
 	var top := HBoxContainer.new()
-	v.add_child(top)
-	_title = text(top, "", 32, Color.WHITE)
+	top.add_theme_constant_override("separation", 14)
+	head.add_child(top)
+	_home = button(top, "", func() -> void: open("lobby"))
+	_home.name = "Home"
+	_home.custom_minimum_size = Vector2(66, 60)
+	_home.icon = Board.sign_of("back")
+	_home.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_home.add_theme_constant_override("icon_max_width", 34)
+	_title = text(top, "", 36, Color.WHITE)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_money = text(top, "", 34, YELLOW)
-	_goal = text(v, "", 21, SOFT)
+	var stripe := ColorRect.new()
+	stripe.color = YELLOW
+	stripe.custom_minimum_size.y = 8.0
+	all.add_child(stripe)
+	var rest := _margin(all, 20, 12, 20, 16)
+	rest.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	rest.add_child(v)
+	_goal = text(v, "", 20, SOFT)
 	_goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_bar = ProgressBar.new()
-	_bar.show_percentage = false
-	_bar.custom_minimum_size = Vector2(0, 8)
-	_bar.max_value = 1.0
-	_bar.step = 0.001
-	_bar.add_theme_stylebox_override("fill", box(YELLOW, 4))
-	_bar.add_theme_stylebox_override("background", box(Color(1, 1, 1, 0.15), 4))
+	_bar = Board.bar()
 	v.add_child(_bar)
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 6)
@@ -107,11 +120,16 @@ func setup(c: Career) -> void:
 	visible = false
 
 
+func _margin(parent: Node, left: int, top: int, right: int, bottom: int) -> MarginContainer:
+	var m := MarginContainer.new()
+	for side: Array in [["left", left], ["top", top], ["right", right], ["bottom", bottom]]:
+		m.add_theme_constant_override("margin_" + side[0], side[1])
+	parent.add_child(m)
+	return m
+
+
 static func box(col: Color, radius: int) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = col
-	b.set_corner_radius_all(radius)
-	return b
+	return Board.box(col, radius)
 
 
 static func text(parent: Node, words: String, size: int, col: Color, wrap := false) -> Label:
@@ -119,6 +137,8 @@ static func text(parent: Node, words: String, size: int, col: Color, wrap := fal
 	l.text = words
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
+	if size >= Board.LARGE:
+		Board.head(l, roundi(size * Board.WIDER))
 	if wrap:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,19 +149,12 @@ static func text(parent: Node, words: String, size: int, col: Color, wrap := fal
 static func button(parent: Node, words: String, action: Callable, main := false, size := 23) -> Button:
 	var b := Button.new()
 	b.text = words
-	b.add_theme_font_size_override("font_size", size)
+	b.add_theme_font_size_override("font_size", roundi(size * Board.WIDER) if main else size)
 	b.custom_minimum_size = Vector2(0, 60)
 	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_filter = Control.MOUSE_FILTER_PASS
-	var base := YELLOW if main else Color("39404b")
-	for state: Array in [["normal", base], ["hover", base.lightened(0.08)], ["pressed", base.darkened(0.2)], ["disabled", Color("2a2e35")]]:
-		var s := box(state[1], 7)
-		s.content_margin_left = 16
-		s.content_margin_right = 16
-		b.add_theme_stylebox_override(state[0], s)
-	for c: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		b.add_theme_color_override(c, INK if main else Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", Color("8b919b"))
+	Board.dress(b, main)
+	Board.springy(b)
 	b.pressed.connect(action)
 	parent.add_child(b)
 	return b
@@ -182,7 +195,7 @@ func close() -> void:
 func _card(head: String, about: String, tag := "", tag_col := YELLOW) -> VBoxContainer:
 	var pc := PanelContainer.new()
 	pc.mouse_filter = Control.MOUSE_FILTER_PASS
-	var st := box(Color(1, 1, 1, 0.06), 8)
+	var st := box(Board.CARD, 8)
 	st.set_content_margin_all(14)
 	pc.add_theme_stylebox_override("panel", st)
 	_list.add_child(pc)
@@ -219,7 +232,7 @@ func _clear(n: Node) -> void:
 
 
 func _tab_list() -> Array:
-	var out := [["work", "Work"]]
+	var out := [["work", "Jobs"]]
 	if career.licensed:
 		out.append(["garage", "Garage"])
 		out.append(["buy", "Buy"])
@@ -239,7 +252,20 @@ func _draw_later() -> void:
 		_draw_page()
 
 
+func in_lobby() -> bool:
+	return visible and lobby != null and lobby.visible
+
+
 func _draw_page() -> void:
+	if lobby:
+		lobby.visible = tab == "lobby" and _quiz.is_empty() and not _picking and not dreaming
+		_page.visible = not lobby.visible
+		if lobby.visible:
+			lobby.draw()
+			return
+	var room := Board.notch(_root)
+	_page.offset_left = maxf(20.0, room.x + 4.0)
+	_page.offset_right = _page.offset_left + 780.0
 	var at := _scroll.scroll_vertical
 	_clear(_tabs)
 	_clear(_list)
@@ -296,24 +322,36 @@ func _draw_page() -> void:
 	_scroll.set_deferred("scroll_vertical", at)
 
 
+func rank() -> String:
+	var c := career
+	if c.suspended > 0:
+		return "Suspended"
+	if not c.licensed:
+		return "Conductor"
+	if not c.is_owner():
+		return "Hired driver"
+	var psv := c.cars.filter(func(x: Dictionary) -> bool: return c.can_work(x)).size()
+	return "Transport boss" if psv >= 5 else ("Fleet owner" if psv >= 2 else "Matatu owner")
+
+
 func _heading() -> void:
 	var c := career
 	if c.suspended > 0:
-		_title.text = "Suspended"
+		_title.text = rank()
 		_goal.text = "Your licence is suspended. Work %d more shift%s as a conductor to get it back." % [c.suspended, "" if c.suspended == 1 else "s"]
 		_bar.value = 0.0
 	elif not c.licensed:
-		_title.text = "Conductor"
+		_title.text = rank()
 		_goal.text = "Goal: save %s for driving lessons and a licence" % ksh(Career.LICENCE_COST)
 		_bar.value = c.money / float(Career.LICENCE_COST)
 	elif not c.is_owner():
 		var need := c.deposit(CarData.FIRST)
-		_title.text = "Hired driver"
+		_title.text = rank()
 		_goal.text = "Goal: your own matatu. Save %s and earn %d good trips (you have %d)" % [ksh(need), Career.TRUST_NEEDED, mini(c.trust, Career.TRUST_NEEDED)]
 		_bar.value = minf(c.money / float(need), 1.0) * 0.5 + minf(c.trust / float(Career.TRUST_NEEDED), 1.0) * 0.5
 	else:
 		var psv := c.cars.filter(func(x: Dictionary) -> bool: return c.can_work(x)).size()
-		_title.text = "Transport boss" if psv >= 5 else ("Fleet owner" if psv >= 2 else "Matatu owner")
+		_title.text = rank()
 		if psv >= 5:
 			EmpireUi.goal(self)
 			return
@@ -333,7 +371,7 @@ func _work() -> void:
 			c.news.clear()
 			c.collect(), true)
 	elif PhoneLink.here() and not Help.notice and Reminder.works(c):
-		text(_list, "Want to know when your crews' earnings are full? Turn on the reminder under Help options.", 20, SOFT, true)
+		text(_list, "Want to know when your crews' earnings are full? Turn on the reminder in the settings.", 20, SOFT, true)
 	PassengerUi.lost(self)
 	if c.shifts + c.trips > 0:
 		dreams.card(self)
@@ -345,7 +383,7 @@ func _work() -> void:
 		var v := _card("Conductor shift", "Call out the route, collect fares and give the right change. Pay is %s, and up to %s more for accurate change." % [ksh(Career.CONDUCTOR_PAY), ksh(100)], "%d done" % c.shifts)
 		button(_row(v), "Start shift", func() -> void: work_pressed.emit("conduct"), true)
 		v = _card("Driving lessons and licence", "Learn the road rules, pass a short test, and Otis's boss will let you drive.", ksh(Career.LICENCE_COST))
-		var b := button(_row(v), "Take the test", _start_quiz, c.money >= Career.LICENCE_COST)
+		var b := button(_row(v), "Take the test", start_quiz, c.money >= Career.LICENCE_COST)
 		b.disabled = c.money < Career.LICENCE_COST
 		return
 	if c.suspended == 0:
@@ -593,7 +631,7 @@ func _footer() -> void:
 
 # ---- The licence test
 
-func _start_quiz() -> void:
+func start_quiz() -> void:
 	_quiz = QUIZ.duplicate()
 	_quiz.shuffle()
 	_quiz = _quiz.slice(0, 5)
