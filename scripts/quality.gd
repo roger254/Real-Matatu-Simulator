@@ -37,6 +37,7 @@ var _time := 0.0
 var _frames := 0
 var _settle := SETTLE
 var _calm := 0
+var _stuck := 0               # long waits in a row
 var _failed := false          # it stuttered since the last trip began
 var _label: Label
 var _rate := [0.0, 0]
@@ -251,7 +252,13 @@ func _process(dt: float) -> void:
 func judge(dt: float) -> void:
 	if dt > HITCH:
 		_restart()
+		# One is a pause, but a row of them is a phone that cannot keep up at all.
+		_stuck += 1
+		if _stuck >= 6:
+			_stuck = 0
+			_down()
 		return
+	_stuck = 0
 	if _settle > 0.0:
 		_settle -= dt
 		return
@@ -264,12 +271,18 @@ func judge(dt: float) -> void:
 	_frames = 0
 	if each <= (SLOW if Engine.max_fps > 30 else 1.0 / 27.0):
 		_good += WINDOW
-	elif step > 0 and Engine.max_fps > 30:
-		step -= 1
-		limit = step
-		_failed = true
-		_good = 0.0
-		_calm = 0
-		_settle = SETTLE
-		apply()
-		store()
+	else:
+		_down()
+
+
+func _down() -> void:
+	if step == 0:
+		return
+	step -= 1
+	limit = step
+	_failed = true
+	_good = 0.0
+	_calm = 0
+	_settle = SETTLE
+	apply()
+	store()

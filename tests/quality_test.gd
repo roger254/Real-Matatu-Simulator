@@ -122,7 +122,7 @@ func _steps() -> void:
 	ok(Quality.step == 6, "after it the next trip looks a step better")
 	drive(q, 1.0 / 24.0, 8.0)
 	ok(Quality.step == 5 and Quality.limit == 5, "a jerky drive goes down a step at once")
-	drive(q, 0.9, 20.0)
+	drive(q, 0.9, 3.0)
 	ok(Quality.step == 5, "loading does not count as jerky")
 	q.begin()
 	drive(q, 1.0 / 60.0, 80.0)
@@ -130,6 +130,9 @@ func _steps() -> void:
 	ok(Quality.step == 5, "it does not try again what just failed")
 	drive(q, 1.0 / 12.0, 200.0)
 	ok(Quality.step == 0 and Engine.max_fps == 30, "the weakest phone ends at a steady 30")
+	Quality.step = 8
+	drive(q, 0.4, 24.0)
+	ok(Quality.step == 0, "a phone that hardly moves gets there too")
 	q.pick("ultra")
 	drive(q, 1.0 / 12.0, 60.0)
 	ok(q.level() == "ultra" and Engine.max_fps == 60, "a level the player picked stays")
