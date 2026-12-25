@@ -11,6 +11,7 @@ const VERSION := 2
 const CONDUCTOR_PAY := 200
 const LICENCE_COST := 1600
 const TRUST_NEEDED := 5
+const KNOWN_AFTER := 20       # trips after which Otis speaks for you, however they went
 const DEPOSIT_SHARE := 0.4
 const LOAN_TRIPS := 50
 const MAX_LOANS := 3
@@ -319,6 +320,9 @@ func finish_trip(r: Dictionary) -> Dictionary:
 			trust = mini(trust + 1, 99)
 		elif r.fines > 0:
 			trust = maxi(trust - 1, 0)
+		if trips >= KNOWN_AFTER and trust < TRUST_NEEDED:
+			trust = TRUST_NEEDED
+			news.append("Otis: \"%d trips and still here. I told the SACCO you are one of us. They will let you buy a matatu.\"" % KNOWN_AFTER)
 	else:
 		var fuel := trip_fuel(car)
 		bill.append(["Fuel", -fuel])
@@ -405,11 +409,13 @@ func _add_points(offences: Array) -> void:
 		clean_trips = 0
 	else:
 		clean_trips += 1
+		points = maxi(points - 1, 0)      # so an ordinary driver is not a conductor every few days
 		if clean_trips >= 10 and points > 0:
 			points = 0
-			served = 0
 			clean_trips = 0
 			news.append("Ten clean trips in a row. Your demerit points are wiped.")
+	if points == 0:
+		served = 0
 	for step: Array in SUSPENSIONS:
 		if points >= step[0]:
 			if served < step[0]:
