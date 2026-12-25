@@ -31,7 +31,8 @@ func after_trip(c: Career, r: Dictionary, road: String) -> void:
 ## After every trip and shift, once the crews have worked. Only this moves the days on, so nothing is lost by staying away.
 func after_round(c: Career) -> void:
 	board.after_round(c)
-	turf.after_round(_here, crew_roads(c))
+	if not "sacco" in c.property:
+		turf.after_round(_here, crew_roads(c))
 	_here = ""
 	newcomer.look(c)
 

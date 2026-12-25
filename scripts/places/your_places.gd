@@ -8,7 +8,7 @@ func begin(_fresh: bool) -> void:
 	var n := 0
 	for i in Route.STAGE_S.size():
 		for x in _at(i):
-			hub.board(Route.STAGE_S[i] + 34.0 + n * 3.2, -13.0, x.name.replace(" ", "\n") if x.name.count(" ") == 1 else x.name, Color("7a4a12") if x.kind == "yard" else Color("234a78"), Color.WHITE, Vector2(2.9, 1.3))
+			hub.board(Route.STAGE_S[i] + 34.0 + n * 3.2, -13.0, x.name.replace(" ", "\n") if x.name.count(" ") == 1 else x.name.replace(" with a ", "\nwith a "), Color("7a4a12") if x.kind == "yard" else Color("234a78"), Color.WHITE, Vector2(2.9, 1.3))
 			n += 1
 		n = 0
 

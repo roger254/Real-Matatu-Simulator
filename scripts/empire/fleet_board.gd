@@ -71,7 +71,7 @@ func factor(c: Career, car: Dictionary, driver: Dictionary, road: String) -> flo
 
 
 func fuel(c: Career, car: Dictionary, road: String) -> int:
-	return int(c.fuel_cost(car) * float(Route.ALL[road].fuel))
+	return int(c.fuel_cost(car) * float(Route.ALL[road].fuel) * Estate.fuel(c))
 
 
 func _worth(c: Career, car: Dictionary, road: String) -> float:

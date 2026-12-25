@@ -153,7 +153,7 @@ func _garages() -> void:
 	var homes := 0
 	while c.buy_home():
 		homes += 1
-	ok(homes == 3 and c.places() == 6, "homes improve in order and add parking")
+	ok(homes == 4 and c.places() == 8, "homes improve in order and add parking")
 	c.buy_property("flats")
 	var before := c.waiting_money
 	c.finish_shift(1.0, 0)
@@ -226,7 +226,7 @@ func _saving() -> void:
 		f.close()
 		old = Career.new()
 		old.load_save()
-		ok(old.money == 0 and old.cars.is_empty() and old.home <= 3, "a damaged save doesn't crash the game")
+		ok(old.money == 0 and old.cars.is_empty() and old.home < Career.HOMES.size(), "a damaged save doesn't crash the game")
 
 
 func _speeds() -> void:

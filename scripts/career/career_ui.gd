@@ -357,7 +357,7 @@ func _work() -> void:
 		elif not c.is_psv(car):
 			_card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.trip_fuel(car)))
 		else:
-			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Career.SACCO_FEE), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
+			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Estate.fee(c)), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 			if car.wear >= 1.0:
 				button(_row(v), "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
@@ -504,27 +504,34 @@ func _buy() -> void:
 	text(_list, "Garages", 26, YELLOW)
 	for id: String in Career.GARAGES:
 		var g: Array = Career.GARAGES[id]
-		_offer(g[0], "Room for %d more cars." % g[2], g[1], id in c.garages, func() -> void: c.buy_garage(id))
+		_offer(g[0], "Room for %d more cars." % g[2] + (" Your mechanics mend the crews' matatus before they break down, and every repair is half price." if id == "service" else ""), g[1], id in c.garages, func() -> void: c.buy_garage(id))
 
 
-func _offer(head: String, about: String, price: int, owned: bool, action: Callable) -> void:
+func _offer(head: String, about: String, price: int, owned: bool, action: Callable) -> VBoxContainer:
 	var v := _card(head, about, "Yours" if owned else ksh(price), GOOD if owned else YELLOW)
 	if not owned:
 		button(_row(v), "Buy", action, career.money >= price).disabled = career.money < price
+	return v
 
 
 func _property() -> void:
 	var c := career
 	text(_list, "Home", 26, YELLOW)
 	var now: Array = Career.HOMES[c.home]
-	_card(now[0], now[4], "You live here", GOOD)
+	var here := _card(now[0], now[4], "You live here", GOOD)
+	if c.home >= Estate.VILLA:
+		text(here, "%d restored hidden car%s on show: visitors pay %s a trip." % [Estate.on_show(c), "" if Estate.on_show(c) == 1 else "s", ksh(Estate.visitors(c))], 21, SOFT, true)
 	if c.home + 1 < Career.HOMES.size():
 		var next: Array = Career.HOMES[c.home + 1]
-		_offer(next[0], next[4], next[1], false, func() -> void: c.buy_home())
+		var v := _offer(next[0], next[4], next[1], false, func() -> void: c.buy_home())
+		dreams._picture(v, "home:%d" % (c.home + 1))
+		var shot: TextureRect = v.get_child(-1)
+		shot.custom_minimum_size.y = 250.0
+		v.move_child(shot, 1)
 	text(_list, "Property that earns", 26, YELLOW)
 	for id: String in Career.PROPERTY:
 		var p: Array = Career.PROPERTY[id]
-		_offer(p[0], "%s Brings in %s a trip." % [p[3], ksh(p[2])], p[1], id in c.property, func() -> void: c.buy_property(id))
+		_offer(p[0], Estate.about(c, id), p[1], id in c.property, func() -> void: c.buy_property(id))
 
 
 func _staff() -> void:

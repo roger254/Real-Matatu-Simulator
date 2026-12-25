@@ -92,7 +92,7 @@ func _dreams() -> void:
 	ok(words(ui).contains("Pin a dream"), "the menu asks what you are saving for")
 	ui.dreams._browse(ui, true)
 	ok(words(ui).contains("Nyota") and words(ui).contains("House in Kasarani"), "any vehicle or home can be pinned")
-	ok(Dream.all().size() == 5 and not Dream.valid("car:dhahabu") and not Dream.valid("home:9"), "hidden cars are not offered")
+	ok(Dream.all().size() == 6 and not Dream.valid("car:dhahabu") and not Dream.valid("home:9"), "hidden cars are not offered")
 	ok(Dream.cost(c, "home:2") == 34000, "a flat counts the bedsitter that comes before it")
 	c.licensed = true
 	c.trust = 5
