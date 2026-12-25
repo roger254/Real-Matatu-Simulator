@@ -263,6 +263,13 @@ func _physics_process(dt: float) -> void:
 		_sound.stop()
 
 
+## A bent wheel, until the trip is over.
+func bend() -> void:
+	bent = true
+	main.player.top_speed *= 0.85
+	main.player.grip *= 0.9
+
+
 func _on_bump(_power: float, why: String) -> void:
 	if not raining or not why.begins_with("Pothole"):
 		return
@@ -280,9 +287,7 @@ func _on_bump(_power: float, why: String) -> void:
 	if hurt > 0.0:
 		damage += hurt
 	if kmh > HARD_KMH and not bent:
-		bent = true
-		main.player.top_speed *= 0.85
-		main.player.grip *= 0.9
+		bend()
 		main.hud.say("A deep hole under the water! A wheel is bent", false)
 	else:
 		main.hud.say("Pothole under the water! The car is damaged", false)

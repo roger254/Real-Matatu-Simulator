@@ -9,6 +9,7 @@ const REST := 6.0            # drivers move aside once in this many seconds
 
 var career: Career
 var traffic: Traffic
+var late := false            # children are in bed on night shifts
 var hoots := 0               # fans won by hooting
 var greeted := 0
 var _uid := -1
@@ -25,7 +26,7 @@ func setup(t: Trip) -> void:
 	var last := t.last_stage if t.last_stage < Route.STAGE_S.size() else Route.STAGE_S.size() - 1
 	var a: float = Route.STAGE_S[0] + 80.0
 	var step: float = (Route.STAGE_S[last] - 60.0 - a) / SPOTS
-	for i in SPOTS:
+	for i in (0 if late else SPOTS):
 		for tries in 6:
 			var s := a + step * (i + rng.randf_range(0.1, 0.9))
 			if Route.near_stage(s, 25.0) or RoadSigns.near_crossing(s) or Route.on_back(s) or t.hailers.any(func(h: Dictionary) -> bool: return absf(h.get("s", -99.0) - s) < 20.0):

@@ -79,10 +79,14 @@ var fans := Fans.new()             # who follows each car
 var logbook := Logbook.new()       # the life of each car
 var fares := FareBoard.new()
 var comments := Comments.new()
+var night := NightShift.new()
+var lost := LostFound.new()
 var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var hustle := ""                  # the side job picked for the next trip
 var station := "gospel"           # the radio, as it was left
+var dream := ""                   # what the player saves for, see Dream
+var opened := false               # the opening has been played
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
 var far_trips := {}           # route -> trips, for the routes after Rongai
@@ -180,6 +184,25 @@ func pick_riders(anyone: bool) -> void:
 	_done()
 
 
+## Takes back what a passenger left behind. A story starts.
+func return_lost() -> bool:
+	if lost.found == "" or not _spend(LostFound.THINGS[lost.found].cost):
+		return false
+	lost.take_back()
+	standing._move(LostFound.THANKS)
+	_done()
+	return true
+
+
+func keep_lost() -> void:
+	if lost.found == "":
+		return
+	money += LostFound.THINGS[lost.found].keep
+	lost.keep()
+	standing._move(-LostFound.SHAME)
+	_done()
+
+
 ## What a trip burns, at the normal price.
 func fuel_need(car: Dictionary) -> float:
 	return fuel_cost(car) * Route.ALL[route_now()].fuel
@@ -187,6 +210,23 @@ func fuel_need(car: Dictionary) -> float:
 
 func trip_fuel(car: Dictionary) -> int:
 	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price / 10.0) * 10
+
+
+## The dream was pinned or changed.
+func pinned() -> void:
+	_done()
+
+
+## A trip was left halfway: no pay, but the fines, the points and the knocks stay.
+func leave_trip(offences: Array, fine: int, wear: float, uid: int) -> void:
+	money = maxi(0, money - fine)
+	var car := car_by(uid)
+	if not car.is_empty():
+		car.wear = minf(100.0, car.wear + wear)
+	if not offences.is_empty():
+		_add_points(offences)
+	news.append("You left a trip halfway, so nobody paid." + (" The fines came to KSh %s." % cash(fine) if fine > 0 else ""))
+	_done()
 
 
 ## Fuel for a free roam, by distance.
@@ -232,13 +272,20 @@ func pay_for_licence() -> bool:
 
 ## One trip driven by the player. Returns the lines of the bill and the final sum.
 func finish_trip(r: Dictionary) -> Dictionary:
+	var at_night: bool = r.get("night", false)
 	if way_back(route_now()):
 		standing.days += 1
 	var moved := standing.after_trip(r)
 	fares.after_trip(r)
 	var said := comments.after_trip(r, rng)
-	trips += 1
-	if route_now() == "rongai":
+	# A night shift comes between two days: it moves neither the day nor the way back.
+	if at_night:
+		night.after(standing.days)
+	else:
+		trips += 1
+	if at_night:
+		pass
+	elif route_now() == "rongai":
 		rongai_trips += 1
 	elif route_now() != Route.FIRST:
 		far_trips[route_now()] = far_trips.get(route_now(), 0) + 1
@@ -283,6 +330,10 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	if r.fines > 0:
 		bill.append(["Fines", -int(r.fines)])
 		net -= int(r.fines)
+	for extra: Array in [["Tea to stay awake", r.get("tea", 0)], ["Cleaning the seats", r.get("cleaning", 0)]]:
+		if extra[1] > 0:
+			bill.append([extra[0], -int(extra[1])])
+			net -= int(extra[1])
 	if not car.is_empty() and car.loan > 0:
 		var due := _pay_loan(car, money + net)
 		bill.append(["Loan repayment", -due])
@@ -293,9 +344,12 @@ func finish_trip(r: Dictionary) -> Dictionary:
 		logbook.after_trip(car, r, route_now(), int(info(car).seats), harm)
 		if is_psv(car):
 			fans.after_trip(car.uid, workshop.fit(car), r)
+	var left := lost.after_trip(r.get("carried", 0), rng)
+	money += left.get("money", 0)
+	standing._move(left.get("rep", 0))
 	_add_points(r.get("offences", []))
 	_round()
-	return {"bill": bill, "net": net, "standing": moved, "comment": said}
+	return {"bill": bill, "net": net, "standing": moved, "comment": said, "lost": left}
 
 
 func tip_factor() -> float:
@@ -409,6 +463,7 @@ func buy_car(id: String, on_loan: bool) -> bool:
 	car.loan = cost - down
 	car.pay = ceili(car.loan / float(LOAN_TRIPS))
 	stage = "owner"
+	Dream.bought(self)
 	_done()
 	return true
 
@@ -623,6 +678,7 @@ func buy_home() -> bool:
 		return false
 	home += 1
 	_place_held()
+	Dream.bought(self)
 	_done()
 	return true
 
@@ -802,7 +858,8 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "fans": fans.save(), "logbook": logbook.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
+	data.merge({"fans": fans.save(), "logbook": logbook.save()})
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -838,9 +895,13 @@ func load_save() -> void:
 	fares.restore(data.get("fares"))
 	comments.restore(data.get("comments"))
 	standing.restore(data.get("standing"), trips, shifts, trust)
+	night.restore(data.get("night"), standing.days)
+	lost.restore(data.get("lost"))
 	story.restore(data)
 	station = data.station if data.get("station") in Radio.ORDER else "gospel"
 	roadside = data.roadside if data.get("roadside") is Dictionary else {}
+	dream = data.dream if Dream.valid(data.get("dream")) else ""
+	opened = data.get("opened") == true
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
