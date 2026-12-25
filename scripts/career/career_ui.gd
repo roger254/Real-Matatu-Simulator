@@ -263,6 +263,7 @@ func _work() -> void:
 		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
 			c.news.clear()
 			c.collect(), true)
+	PassengerUi.lost(self)
 	if c.shifts + c.trips > 0:
 		StandingUi.summary(self)
 	if not c.licensed:
@@ -286,6 +287,7 @@ func _work() -> void:
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 			if car.wear >= 1.0:
 				button(_row(v), "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+		PassengerUi.night(self)
 		if not car.is_empty():
 			var free := _card("Free roam", "Drive any road you like, turn round where you want and look for hidden cars. It costs fuel, and the day waits for you.", "Your car", SOFT)
 			button(_row(free), "Drive freely", func() -> void: work_pressed.emit("roam")).disabled = c.broken(car)

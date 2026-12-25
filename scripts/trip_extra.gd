@@ -31,6 +31,10 @@ func turns_away(_w: Dictionary) -> bool:
 	return false
 
 
+func got_in(_a: Dictionary) -> void:
+	pass
+
+
 func got_off(_a: Dictionary) -> void:
 	pass
 

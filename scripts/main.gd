@@ -20,6 +20,8 @@ var traffic: Traffic
 var trip: Trip
 var jams: Jams
 var weather: Weather
+var night: Night
+var night_shift := false      # the next trip is a night shift
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
@@ -104,6 +106,8 @@ func _ready() -> void:
 		trip.jolt(power * 1.6, "Ouch! Keep your distance"))
 	weather = Weather.new()
 	add_child(weather)
+	night = Night.new()
+	add_child(night)
 	hidden = HiddenCars.new()
 	add_child(hidden)
 	hidden.car_found.connect(func(id: String) -> void:
@@ -131,6 +135,7 @@ func _ready() -> void:
 	area.closed.connect(_map_closed)
 	career.changed.connect(_dress)
 	weather.setup(self)
+	night.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -195,12 +200,13 @@ func _new_trip(conducting := false) -> void:
 		rules.reroute(route, world.signs, roam.at)
 	_dress()
 	jams.route = route
-	jams.plan(conducting or career.trips < 2, route.reversed_trip)
+	jams.plan(conducting or night_shift or career.trips < 2, route.reversed_trip)
 	_fill_road()
 	_cam_yaw = player.yaw
 	_light(is_evening())
 	hud.show_roam(roam != null)
 	weather.begin()
+	night.begin(night_shift)
 	_camera(1.0)
 
 
@@ -212,10 +218,14 @@ func _trip_extras() -> Array[TripExtra]:
 	ask.raining = Weather.rolls_rain(career.trips, career.shifts)
 	var fares := FareRun.new()
 	fares.board = career.fares
-	var rush := FareBoard.rush(career.trips)
+	var rush := FareBoard.rush(career.trips) and not night_shift
 	fares.value = FareBoard.worth(rush, ask.raining)
 	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
 	var out: Array[TripExtra] = [fill, ask, fares]
+	if night_shift:
+		var dark := NightRun.new()
+		dark.tired = career.night.tired(career.standing.days, career.home)
+		out.append(dark)
 	for x in out:
 		x.hud = hud
 	return out
@@ -405,6 +415,7 @@ func _hide_cars() -> void:
 
 func _panel_pressed() -> void:
 	if state == RESULT:
+		night_shift = false
 		_new_trip()
 		_menu()
 	elif state == PAUSED:
@@ -418,6 +429,7 @@ func _panel_pressed() -> void:
 func _on_work(kind: String) -> void:
 	career_ui.close()
 	roam = Roam.new() if kind == "roam" else null
+	night_shift = kind == "night"
 	# The garage may hold another car than the one standing at the stage.
 	_new_trip(kind == "conduct")
 	if kind == "conduct":
@@ -505,6 +517,10 @@ func _on_finished(r: Dictionary) -> void:
 		lines.append(done.standing.note)
 	if not done.comment.is_empty():
 		lines.append(Comments.line(done.comment))
+	if not done.lost.is_empty():
+		lines.append(done.lost.line)
+		if done.lost.money > 0:
+			lines.append(["With thanks", "+ " + CareerUi.ksh(done.lost.money)])
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	if career.suspended > 0:
 		lines.append("Your licence is suspended. See your record.")
@@ -590,7 +606,7 @@ func _process(dt: float) -> void:
 		_slow_time = 0.0
 		_detail -= 1
 		get_viewport().scaling_3d_scale = 0.75 if _detail == 1 else 0.6
-		sun.shadow_enabled = _detail > 0
+		sun.shadow_enabled = _detail > 0 and not night.on
 
 
 func _unhandled_key_input(e: InputEvent) -> void:

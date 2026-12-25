@@ -177,6 +177,8 @@ func _board(w: Dictionary, paid: int, p: Player) -> void:
 	boarded.emit(w.dest, paid)
 	sound.emit("coin")
 	message.emit("+ KSh %d fare" % paid, true)
+	for x in extras:
+		x.got_in(aboard.back())
 	var door := route.point(p.s - 0.6, p.d - 1.1, 0.1)
 	Vehicles.act(w.node, "run")
 	var tw := create_tween()
