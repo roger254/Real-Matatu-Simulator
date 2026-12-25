@@ -32,13 +32,6 @@ const UPGRADES := {
 	"seats": ["Seats and Wi-Fi", 3000, "Happy passengers tip 25% more"],
 	"sound": ["Sound and lights", 3000, "One more passenger waits for you at every stage"],
 }
-const PAINTS := {
-	"original": ["Original", Color.WHITE], "blue": ["Blue", Color("1b4fa8")], "green": ["Green", Color("0f7040")],
-	"cream": ["Cream", Color("e6e0cf")], "purple": ["Purple", Color("5a2a92")], "night": ["Night", Color("24272e")],
-	# Earned in the story, never for sale: the third value is the chapter.
-	"golden": ["Golden hour", Color("c98a2c"), "photo"], "chalk": ["Chalkboard", Color("33514a"), "teacher"], "dusk": ["Last light", Color("8c3a58"), "oldroute"],
-}
-const PAINT_COST := 800
 
 # id -> [name, price, places for cars]
 const GARAGES := {
@@ -81,6 +74,7 @@ var rng := RandomNumberGenerator.new()
 var money := 0
 var standing := Standing.new()     # reputation, level and the plan for the day
 var story := Story.new()             # jobs from the crew, home, savings group and the rest
+var workshop := Workshop.new()     # parts fitted to each car
 var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var hustle := ""                  # the side job picked for the next trip
@@ -117,6 +111,7 @@ var last_seen := 0
 func _init(save_path := PATH) -> void:
 	path = save_path if test_path == "" else test_path
 	rng.randomize()
+	workshop.earned = story.chapters.has_paint
 
 
 # ---- Moving up
@@ -411,6 +406,7 @@ func value(car: Dictionary) -> int:
 	for u: String in car.up:
 		for i in level(car, u):
 			v += UPGRADES[u][1] * (i + 1) * 0.4
+	v += workshop.worth(car)
 	return int(v * (1.0 - car.wear * 0.004) / 10.0) * 10
 
 
@@ -420,6 +416,7 @@ func sell_car(uid: int) -> bool:
 		return false
 	money += value(car) - int(car.loan)
 	cars.erase(car)
+	workshop.forget(uid)
 	for p in staff:
 		if p.car == uid:
 			p.car = -1
@@ -460,15 +457,22 @@ func upgrade(uid: int, what: String) -> bool:
 	return true
 
 
-func paint_cost(colour: String) -> int:
-	return 0 if PAINTS[colour].size() > 2 else PAINT_COST
-
-
 func paint(uid: int, colour: String) -> bool:
 	var car := car_by(uid)
-	if car.is_empty() or car.paint == colour or not PAINTS.has(colour) or not story.chapters.has_paint(colour) or not _spend(paint_cost(colour)):
+	return not car.is_empty() and car.paint != colour and fit_parts(uid, {"paint": colour})
+
+
+## Buys and fits a set-up from the workshop, {slot: option}, all or nothing.
+func fit_parts(uid: int, wanted: Dictionary) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or wanted.is_empty():
 		return false
-	car.paint = colour
+	for slot: String in wanted:
+		if not Workshop.fits(slot, wanted[slot], car.id) or (Workshop.COLOUR_SLOTS.has(slot) and not workshop.open_colour(wanted[slot])):
+			return false
+	if not _spend(workshop.total(car, wanted)):
+		return false
+	workshop.put_on(car, wanted)
 	_done()
 	return true
 
@@ -484,21 +488,28 @@ func title(car: Dictionary) -> String:
 	return car.name if car.name != "" else info(car).name
 
 
-## What the player's car can do now. Worn cars pull worse, up to a quarter less.
-func mods(car: Dictionary) -> Dictionary:
+## What the player's car can do now. Worn cars pull worse, up to a quarter less. set_up is for trying parts out.
+func mods(car: Dictionary, set_up := {}) -> Dictionary:
 	if car.is_empty():
 		return {}
 	var tired: float = 1.0 - maxf(0.0, car.wear - 50.0) * 0.005
-	return {"top_speed": (1.0 + 0.04 * level(car, "engine")) * tired, "accel": (1.0 + 0.08 * level(car, "engine")) * tired,
-		"brake": 1.0 + 0.08 * level(car, "brakes"), "grip": 1.0 + 0.07 * level(car, "tyres")}
+	var e := _effects(car, set_up)
+	return {"top_speed": (1.0 + 0.04 * level(car, "engine")) * tired * (1.0 + e.get("top", 0.0)),
+		"accel": (1.0 + 0.08 * level(car, "engine")) * tired * (1.0 + e.get("accel", 0.0)),
+		"brake": (1.0 + 0.08 * level(car, "brakes")) * (1.0 + e.get("brake", 0.0)), "grip": (1.0 + 0.07 * level(car, "tyres")) * (1.0 + e.get("grip", 0.0)),
+		"dirt": 1.0 + e.get("dirt", 0.0), "wet": 1.0 + e.get("wet", 0.0), "holes": 1.0 + e.get("holes", 0.0)}
 
 
-func comfort_factor(car: Dictionary) -> float:
-	return 1.0 if car.is_empty() else info(car).comfort * (1.0 + 0.15 * level(car, "suspension"))
+func _effects(car: Dictionary, set_up: Dictionary) -> Dictionary:
+	return Workshop.effects(workshop.fit(car) if set_up.is_empty() else set_up)
 
 
-func fuel_cost(car: Dictionary) -> int:
-	return int(FUEL * info(car).fuel * (1.0 - 0.1 * level(car, "saver")) / 10.0) * 10
+func comfort_factor(car: Dictionary, set_up := {}) -> float:
+	return 1.0 if car.is_empty() else info(car).comfort * (1.0 + 0.15 * level(car, "suspension")) * (1.0 + _effects(car, set_up).get("comfort", 0.0))
+
+
+func fuel_cost(car: Dictionary, set_up := {}) -> int:
+	return int(FUEL * info(car).fuel * (1.0 - 0.1 * level(car, "saver")) * (1.0 + _effects(car, set_up).get("fuel", 0.0)) / 10.0) * 10
 
 
 func repair_cost(car: Dictionary) -> int:
@@ -763,7 +774,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "workshop": workshop.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -821,7 +832,8 @@ func load_save() -> void:
 				if UPGRADES.has(u):
 					up[u] = clampi(int(c.up[u]), 0, MAX_LEVEL)
 			cars.append({"uid": int(c.uid), "id": c.id, "up": up, "wear": clampf(c.get("wear", 0.0), 0.0, 100.0), "name": str(c.get("name", "")).left(16),
-				"paint": c.get("paint") if PAINTS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
+				"paint": c.get("paint") if Workshop.COLOURS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
+	workshop.restore(data.get("workshop"), cars)
 	staff = _people(data.get("staff", []))
 	hopefuls = _people(data.get("hopefuls", []))
 	if hopefuls.is_empty():

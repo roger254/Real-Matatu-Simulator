@@ -231,7 +231,7 @@ func _titles() -> void:
 ## A trip that meets every goal, so the story can be played through.
 func _chapters() -> void:
 	for ch: Dictionary in Chapters.ALL:
-		ok(Career.PAINTS[ch.paint][2] == ch.id and not ch.steps[-1].has("goal"), "%s has a paint and an end" % ch.name)
+		ok(Workshop.COLOURS[ch.paint][2] == ch.id and not ch.steps[-1].has("goal"), "%s has a paint and an end" % ch.name)
 		for i in ch.steps.size() - 1:
 			ok(ch.steps[i].need > 0 and ch.steps[i].do != "", "    part %d has something to do" % (i + 1))
 	Story.test_now = at(2026, 12, 25)
@@ -252,10 +252,16 @@ func _chapters() -> void:
 	ok(s.step == 1 and not s.read, "then one trip moves the story on")
 	ok(again().story.chapters.save() == s.save(), "it comes back after saving")
 	ok(not c.paint(c.cars[0].uid, "golden"), "the paint is locked until the end")
+	var shop := c.workshop
+	ok(not shop.open_colour("golden") and shop.open_colour("blue"), "and the workshop hides it, but not the ones for sale")
+	ok(not c.fit_parts(c.cars[0].uid, {"accent": "golden"}), "it is refused as a second colour too")
 	_play_chapter(c)
 	ok(s.done == ["photo"] and s.current().is_empty(), "the next chapter waits for its month")
 	var had := c.money
 	ok(c.paint(c.cars[0].uid, "golden") and c.money == had and not c.paint(c.cars[0].uid, "chalk"), "the earned paint is free")
+	ok(shop.open_colour("golden") and shop.cost(c.cars[0], "accent", "golden") == 0 and c.fit_parts(c.cars[0].uid, {"accent": "golden"}) and c.money == had, "in every place a colour goes")
+	ok(shop.cost(c.cars[0], "paint", "blue") > 0, "other colours still cost money")
+	ok(again().cars[0].paint == "golden" and again().workshop.open_colour("golden"), "and it stays earned after saving")
 	Story.test_now = at(2027, 9, 1)
 	ok(s.current().id == "teacher", "a player who comes late finds the old chapters open")
 	_play_chapter(c)
