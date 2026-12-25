@@ -25,6 +25,12 @@ func _clean() -> void:
 	Ads.load_all()
 
 
+## Is there a Shop button on the strip of the lobby?
+func in_lobby(main: Node) -> bool:
+	main.career_ui.open("lobby")
+	return main.career_ui.lobby.find_child("shop", true, false) != null
+
+
 func _initialize() -> void:
 	Career.test_path = "user://shop_test.json"
 	Weather.force = 0
@@ -135,7 +141,7 @@ func _button(n: Node, words: String) -> Button:
 func _nobody() -> void:
 	await _start()
 	var s: ShopUi = main.shop
-	ok(s.store == null and not s.on() and not s.is_open() and not s._open.visible, "without Google's part there is no shop and no question about age")
+	ok(s.store == null and not s.on() and not s.is_open() and not in_lobby(main), "without Google's part there is no shop and no question about age")
 	s.open()
 	s.offer(500)
 	s.day_break(50)
@@ -168,7 +174,7 @@ func _game() -> void:
 	_button(s, "Yes").pressed.emit()
 	await frames()
 	ok(not s.is_open() and s.on() and ",".join(store.calls) == "open,ads" and not store.teen, "then the shop and the ads start")
-	ok(s._open.visible, "the Shop button is on the menu")
+	ok(in_lobby(main), "the Shop button is in the lobby")
 
 	s.open()
 	ok(_button(s, "KSh 350") != null and not _button(s, "KSh 350").disabled, "prices come from the store")
@@ -296,7 +302,7 @@ func _game() -> void:
 	# Children.
 	Ads.answer(Time.get_date_dict_from_system().year - 10)
 	await frames()
-	ok(not s.on() and not s._open.visible and not s.reward_ready(), "a child sees no shop and no ads")
+	ok(not s.on() and not in_lobby(main) and not s.reward_ready(), "a child sees no shop and no ads")
 	main.queue_free()
 	await frames()
 

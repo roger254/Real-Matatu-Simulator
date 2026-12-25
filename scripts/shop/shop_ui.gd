@@ -13,7 +13,6 @@ var main: Node
 var store: Object             # Google's shop and ads, the pretend one, or null
 var goods := {}               # product id -> price, as Google Play writes it
 var state := "wait"           # "wait", "open", or "away" when Google Play can't be reached
-var _open: Button
 var _root: Control
 var _list: VBoxContainer
 var _page := ""               # "shop", "age"
@@ -34,14 +33,6 @@ func setup(m: Node) -> void:
 		Shop.pretend = true
 	Shop.load_all()
 	Ads.load_all()
-	_open = CareerUi.button(self, "Shop", func() -> void: open(), false, 24)
-	_open.anchor_left = 1.0
-	_open.anchor_right = 1.0
-	_open.offset_left = -204.0
-	_open.offset_right = -24.0
-	# Under "Your music", and lower still when the tester menu has its button there.
-	_open.offset_top = 316.0 if ResourceLoader.exists(main.TESTER) else 242.0
-	_open.offset_bottom = _open.offset_top + 64.0
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
@@ -53,8 +44,7 @@ func setup(m: Node) -> void:
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(middle)
 	var pc := PanelContainer.new()
-	var st := CareerUi.box(Color(CareerUi.INK, 0.97), 10)
-	st.set_content_margin_all(24)
+	var st := Board.page(24.0)
 	pc.add_theme_stylebox_override("panel", st)
 	middle.add_child(pc)
 	_list = VBoxContainer.new()
@@ -86,7 +76,6 @@ func on() -> bool:
 
 func _process(_dt: float) -> void:
 	var menu: bool = main.career_ui.visible and not main.area.is_open() and not main.help_ui.is_open() and not main.music_ui.is_open()
-	_open.visible = on() and menu and not is_open()
 	if store != null and menu and not is_open() and not Ads.asked():
 		_ask()
 
@@ -146,7 +135,8 @@ func _age_page() -> void:
 			Ads.answer(_year)
 			_page = ""
 			close()
-			_begin(), true)
+			_begin()
+			main.career_ui._draw_page(), true)
 		return
 	CareerUi.text(_list, "Which year were you born?", 34, Color.WHITE)
 	CareerUi.text(_list, "The year stays on this phone.", 21, CareerUi.SOFT)
@@ -176,7 +166,7 @@ func typed(words: String) -> void:
 # ---- The shop
 
 func _shop_page() -> void:
-	CareerUi.text(_list, "Shop", 34, Color.WHITE)
+	CareerUi.text(_list, "Shop", 40, Color.WHITE)
 	CareerUi.text(_list, "Extras for how your cars look and sound. Every road, job and level is yours without them." + (" TEST SHOP: no money is taken." if Shop.pretend else ""), 20, CareerUi.SOFT, true)
 	if _note != "":
 		CareerUi.text(_list, _note, 21, CareerUi.GOOD if _good else CareerUi.BAD, true)

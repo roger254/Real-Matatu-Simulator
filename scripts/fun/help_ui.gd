@@ -5,7 +5,6 @@ extends CanvasLayer
 signal changed
 
 var main: Node
-var _open: Button
 var _root: Control
 var _list: VBoxContainer
 var _tab := "driving"
@@ -15,13 +14,6 @@ var _refused := false        # the phone said no to notices
 func setup(m: Node) -> void:
 	main = m
 	layer = 4
-	_open = CareerUi.button(self, "Help options", func() -> void: open(), false, 24)
-	_open.anchor_left = 1.0
-	_open.anchor_right = 1.0
-	_open.offset_left = -204.0
-	_open.offset_right = -24.0
-	_open.offset_top = 94.0
-	_open.offset_bottom = 158.0
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
@@ -33,8 +25,7 @@ func setup(m: Node) -> void:
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(middle)
 	var pc := PanelContainer.new()
-	var st := CareerUi.box(Color(CareerUi.INK, 0.97), 10)
-	st.set_content_margin_all(24)
+	var st := Board.page(24.0)
 	pc.add_theme_stylebox_override("panel", st)
 	middle.add_child(pc)
 	_list = VBoxContainer.new()
@@ -42,10 +33,6 @@ func setup(m: Node) -> void:
 	_list.add_theme_constant_override("separation", 10)
 	pc.add_child(_list)
 	_root.visible = false
-
-
-func _process(_dt: float) -> void:
-	_open.visible = not is_open() and not main.area.is_open() and not main.menu.is_open() and main.career_ui.visible
 
 
 func is_open() -> bool:
@@ -66,7 +53,7 @@ func _draw_page() -> void:
 	for n in _list.get_children():
 		_list.remove_child(n)
 		n.queue_free()
-	CareerUi.text(_list, "Help options", 34, Color.WHITE)
+	CareerUi.text(_list, "Settings", 40, Color.WHITE)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	_list.add_child(tabs)
@@ -93,7 +80,9 @@ func _driving() -> void:
 
 
 func _fares() -> void:
-	_switch("change", "Give change for me", "The game counts the right change. You still take the fare from everyone.", Help.change)
+	var how := _row("Giving change", Help.FARES[Help.fares][1])
+	for id: String in Help.FARES:
+		CareerUi.button(how, Help.FARES[id][0], func() -> void: _pick("fares", id), Help.fares == id)
 	var row := _row("Time to answer", "How long passengers wait for you. Messages stay longer too.")
 	for id: String in Help.WAITS:
 		CareerUi.button(row, Help.WAITS[id][0], func() -> void: _pick("wait", id), Help.wait == id)
@@ -162,7 +151,7 @@ func _pick(what: String, value: Variant) -> void:
 		"safe": Help.safe = value
 		"shake": Help.shake = value
 		"wait": Help.wait = value
-		"change": Help.change = value
+		"fares": Help.fares = value
 		"calls": Help.calls = value
 		"notice": _want_notice(value)
 		"picture": main.quality.pick(value)

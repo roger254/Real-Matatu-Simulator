@@ -3,11 +3,15 @@ extends CanvasLayer
 ## The menu behind the pause button. It stands over every kind of drive, and leads to everything else in the game.
 ## Leaving a trip keeps it for later. Where something would be lost, the menu says what and asks first.
 
-const ROW := 72.0
+const TILE := 120.0
+const COLUMNS := 4
+const SIDE := 48.0
 
 var main: Node
 var _root: Control
+var _middle: MarginContainer
 var _box: VBoxContainer
+var _tiles: GridContainer
 
 
 func setup(m: Node) -> void:
@@ -20,14 +24,14 @@ func setup(m: Node) -> void:
 	dark.color = Color(CareerUi.INK, 0.86)
 	dark.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(dark)
-	var middle := MarginContainer.new()
-	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: Array in [["left", 56], ["right", 56], ["top", 20], ["bottom", 14]]:
-		middle.add_theme_constant_override("margin_" + side[0], side[1])
-	_root.add_child(middle)
+	_middle = MarginContainer.new()
+	_middle.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_middle.add_theme_constant_override("margin_top", 18)
+	_middle.add_theme_constant_override("margin_bottom", 14)
+	_root.add_child(_middle)
 	_box = VBoxContainer.new()
 	_box.add_theme_constant_override("separation", 12)
-	middle.add_child(_box)
+	_middle.add_child(_box)
 	_root.visible = false
 
 
@@ -90,100 +94,132 @@ func _loss() -> String:
 
 func _draw_page() -> void:
 	_clear()
+	var room := Board.notch(_root)
+	_middle.add_theme_constant_override("margin_left", roundi(maxf(SIDE, room.x + 12.0)))
+	_middle.add_theme_constant_override("margin_right", roundi(maxf(SIDE, room.y + 12.0)))
 	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 20)
+	top.add_theme_constant_override("separation", 16)
 	_box.add_child(top)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", Board.plate(10.0))
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(pc)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	pc.add_child(row)
+	var n := Board.Number.new(76.0)
+	n.show_road(main.route.id)
+	row.add_child(n)
 	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 0)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_theme_constant_override("separation", -4)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(words)
-	CareerUi.text(words, "Paused", 38, CareerUi.YELLOW)
-	CareerUi.text(words, _status(), 22, Color.WHITE)
-	CareerUi.button(top, "Carry on", carry_on, true, 28).custom_minimum_size = Vector2(260, 76)
+	row.add_child(words)
+	CareerUi.text(words, "Paused", 38, Board.INK)
+	var now := CareerUi.text(words, _status(), 22, Board.FADED)
+	now.clip_text = true
+	now.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var on := CareerUi.button(top, "Carry on", carry_on, true, 38)
+	on.name = "Carry on"
+	on.custom_minimum_size = Vector2(290, 96)
+	Board.with_icon(on, "play", 36, Board.INK)
+	var stripe := ColorRect.new()
+	stripe.color = Board.YELLOW
+	stripe.custom_minimum_size.y = 8.0
+	_box.add_child(stripe)
 	if kind() == "dream":
 		CareerUi.button(_box, "Skip this", main._second_pressed, false, 26)
 		CareerUi.button(_box, "Settings and help", main.help_ui.open, false, 26)
 		Help.grow(_box)
 		return
-	var three := HBoxContainer.new()
-	three.add_theme_constant_override("separation", 18)
-	_box.add_child(three)
+	_tiles = GridContainer.new()
+	_tiles.columns = COLUMNS
+	_tiles.add_theme_constant_override("h_separation", 12)
+	_tiles.add_theme_constant_override("v_separation", 12)
+	_box.add_child(_tiles)
 	var c: Career = main.career
 	var licence := "" if c.licensed else "Opens with your driving licence"
 
-	var v := _column(three, "This drive")
 	var on_road: bool = main._paused_from == main.DRIVING
-	_item(v, "Map and destination", "The roads, and where to go", _map, "" if on_road and kind() != "test" else "Opens when you drive")
+	_item("Map and destination", "map", "Map", "Where to go", _map, "" if on_road and kind() != "test" else "Opens when you drive")
 	if kind() != "roam":
 		var car := c.active_car()
-		_item(v, "Free roam", "Drive where you like", func() -> void: _leave_for(func() -> void: main._on_work("roam")),
+		_item("Free roam", "road", "Free roam", "Drive where you like", func() -> void: _leave_for(func() -> void: main.start_work("roam")),
 			"Opens with your own matatu" if car.is_empty() else ("Repair your car first" if c.broken(car) else ""))
 	if on_road:
-		_item(v, "Change the view", "Now: %s" % ["behind", "from above", "at the bonnet", "driver's seat"][main.cam_mode], func() -> void:
+		_item("Change the view", "view", "View", "Now: %s" % ["behind", "from above", "at the bonnet", "driver's seat"][main.cam_mode], func() -> void:
 			main.cam_mode = (main.cam_mode + 1) % 4
 			_draw_page())
 	if not main.replay.reels().is_empty():
-		_item(v, "Replay", "Watch the last seconds, or save a video" if PhoneLink.can_save_video() else "Watch the last seconds again", main.replay_ui.open)
-	_item(v, {"trip": "Save and leave", "roam": "End the free roam", "test": "Give up the test"}.get(kind(), "Leave"), "The trip waits for you" if _loss() == "" else "See what it costs first", func() -> void: _leave_for(Callable()))
-	if not OS.has_feature("web"):
-		_item(v, "Close the game", "The trip is saved" if _loss() == "" else "See what it costs first", func() -> void: _leave_for(func() -> void:
-			main.quality.driving(false)
-			get_tree().quit()))
-
-	v = _column(three, "Your business")
-	_item(v, "Career", "Goals and today's work", _page.bind("work"))
+		_item("Replay", "camera", "Replay", "Watch or save a video" if PhoneLink.can_save_video() else "Watch the last seconds", main.replay_ui.open)
+	_item("Career", "job", "Career", "Goals and work", _page.bind("work"))
 	var worn := c.cars.filter(func(x: Dictionary) -> bool: return x.wear > 60.0).size()
-	_item(v, "Garage and workshop", "%d need a repair" % worn if worn > 0 else "%d of %d places used" % [c.cars.size(), c.places()], _page.bind("garage"), licence)
-	_item(v, "Crews and fleet", "%d on the payroll" % c.staff.size(), _page.bind("staff"), "" if c.is_owner() else "Opens with your own matatu")
-	_item(v, "Property", "%s, %s" % [Career.HOMES[c.home][0], "nothing that earns yet" if c.property.is_empty() else "%d that earn" % c.property.size()], _page.bind("property"), licence)
-	_item(v, "Buy a matatu", "%s saved" % CareerUi.ksh(c.money), _page.bind("buy"), licence)
-
-	v = _column(three, "You")
+	_item("Garage and workshop", "garage", "Garage", "%d need%s a repair" % [worn, "s" if worn == 1 else ""] if worn > 0 else "%d of %d places used" % [c.cars.size(), c.places()], _page.bind("garage"), licence)
+	_item("Crews and fleet", "crew", "Crew", "%d on the payroll" % c.staff.size(), _page.bind("staff"), "" if c.is_owner() else "Opens with your own matatu")
+	_item("Property", "home", "Property", Career.HOMES[c.home][0] if c.property.is_empty() else "%d that earn" % c.property.size(), _page.bind("property"), licence)
+	_item("Buy a matatu", "cash", "Buy", "%s saved" % CareerUi.ksh(c.money), _page.bind("buy"), licence)
 	var calls := c.story.unread(c)
-	_item(v, "Phone", "%d new" % calls if calls > 0 else "Family, story and jobs", _page.bind("phone"), "Rings after your first day" if PhoneUi.tab(c).is_empty() else "")
-	_item(v, "Driving record", "No points" if c.points == 0 else "%d demerit points" % c.points, _page.bind("record"), licence)
-	_item(v, "Radio", "Now: %s" % main.radio.label().get_slice(", ", 1), func() -> void:
+	_item("Phone", "phone", "Phone", "%d new" % calls if calls > 0 else "Family, story and jobs", _page.bind("phone"), "Rings after your first day" if PhoneUi.tab(c).is_empty() else "")
+	_item("Driving record", "star", "Record", "No points" if c.points == 0 else "%d demerit points" % c.points, _page.bind("record"), licence)
+	_item("Controls", "wheel", "Controls", "Now: %s" % Controls.WAYS[Controls.way].to_lower(), main.controls_ui.open)
+
+	var low := HBoxContainer.new()
+	low.add_theme_constant_override("separation", 12)
+	_box.add_child(low)
+	_low(low, "Radio", "radio", "Radio: %s" % main.radio.label().get_slice(", ", 1), func() -> void:
 		main.radio.next()
 		c.station = main.radio.station
 		_draw_page())
 	if main.shop.on():
-		_item(v, "Shop", "Looks and sounds for your cars", main.shop.open)
-	_item(v, "Controls", "Now: %s" % Controls.WAYS[Controls.way].to_lower(), main.controls_ui.open)
-	_item(v, "Settings and help", "Braking help, text size, picture", main.help_ui.open)
+		_low(low, "Shop", "shop", "Shop", main.shop.open)
+	_low(low, "Settings and help", "gear", "Settings", main.help_ui.open)
 	if main.tester:
-		_item(v, "Tester menu", "Jump to any scene", main.tester.open)
+		_low(low, "Tester menu", "plus", "Tester", main.tester.open)
+	if not OS.has_feature("web"):
+		_low(low, "Close the game", "power", "Close the game", func() -> void: _leave_for(func() -> void:
+			main.quality.driving(false)
+			get_tree().quit()))
+	_low(low, "Leave", "out", {"trip": "Save and leave", "roam": "End free roam", "test": "Give up the test"}.get(kind(), "Leave"), func() -> void: _leave_for(Callable()))
 	Help.grow(_box, 700.0)
 
 
-func _column(row: Node, head: String) -> VBoxContainer:
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.size_flags_stretch_ratio = 1.0
-	v.custom_minimum_size.x = 300.0
-	v.add_theme_constant_override("separation", 8)
-	row.add_child(v)
-	CareerUi.text(v, head, 24, CareerUi.YELLOW)
-	return v
-
-
-## A button with a second line. When it is locked, that line says what opens it.
-func _item(v: Node, head: String, about: String, act: Callable, locked := "") -> void:
-	var b := CareerUi.button(v, "", act)
-	b.name = head
+## A tile with a picture, a name and a second line. When it is locked, that line says what opens it.
+func _item(id: String, sign: String, head: String, about: String, act: Callable, locked := "") -> void:
+	var b := CareerUi.button(_tiles, "", act)
+	b.name = id
 	b.disabled = locked != ""
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(200, TILE)
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 18.0
+	row.offset_right = -10.0
+	row.add_theme_constant_override("separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(row)
+	Board.icon(row, "lock" if b.disabled else sign, 46, Board.DIM if b.disabled else Board.YELLOW).size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var lines := VBoxContainer.new()
-	lines.set_anchors_preset(Control.PRESET_FULL_RECT)
-	lines.offset_left = 16.0
-	lines.offset_right = -10.0
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_theme_constant_override("separation", -2)
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	b.add_child(lines)
-	CareerUi.text(lines, head, 24, Color("8b919b") if b.disabled else Color.WHITE)
-	var l := CareerUi.text(lines, locked if b.disabled else about, 18, CareerUi.SOFT)
-	l.clip_text = true
+	row.add_child(lines)
+	CareerUi.text(lines, head, 28, Board.DIM if b.disabled else Color.WHITE)
+	var l := CareerUi.text(lines, locked if b.disabled else about, 18, Board.SOFT, true)
+	l.max_lines_visible = 2
 	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	b.custom_minimum_size.y = ROW
+
+
+func _low(row: Node, id: String, sign: String, head: String, act: Callable) -> void:
+	var b := CareerUi.button(row, head, act, false, 21)
+	b.name = id
+	b.custom_minimum_size.y = 70.0
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_stretch_ratio = head.length() + 7.0      # long words get more room
+	b.clip_text = true
+	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	Board.with_icon(b, sign, 28, Board.YELLOW)
 
 
 func _clear() -> void:
@@ -219,17 +255,25 @@ func _leave_for(next: Callable) -> void:
 func ask(head: String, about: String, yes: String, act: Callable, no: String, back: Callable) -> void:
 	_root.visible = true
 	_clear()
-	var gap := Control.new()
-	gap.custom_minimum_size.y = 130.0
-	_box.add_child(gap)
-	CareerUi.text(_box, head, 38, CareerUi.YELLOW).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	CareerUi.text(_box, about, 26, Color.WHITE, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var middle := CenterContainer.new()
+	middle.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_box.add_child(middle)
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", Board.plate(28.0))
+	middle.add_child(pc)
+	var v := VBoxContainer.new()
+	v.custom_minimum_size.x = 760.0
+	v.add_theme_constant_override("separation", 14)
+	pc.add_child(v)
+	CareerUi.text(v, head, 40, Board.INK, true)
+	CareerUi.text(v, about, 23, Board.INK, true)
 	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 18)
-	_box.add_child(row)
-	CareerUi.button(row, no, back, true, 26).custom_minimum_size = Vector2(300, 80)
-	CareerUi.button(row, yes, func() -> void:
-		close()
-		act.call(), false, 26).custom_minimum_size = Vector2(300, 80)
+	row.add_theme_constant_override("separation", 14)
+	v.add_child(row)
+	for b: Button in [CareerUi.button(row, no, back, true, 28), CareerUi.button(row, yes, func() -> void:
+			close()
+			act.call(), false, 28)]:
+		b.name = b.text
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 84.0
 	Help.grow(_box)

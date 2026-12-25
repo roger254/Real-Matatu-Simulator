@@ -27,6 +27,7 @@ func _initialize() -> void:
 	main.shop._page = ""
 	main.shop.close()
 	main.shop._begin()
+	main.career_ui.open("lobby")
 	var part: String = (OS.get_cmdline_user_args() + PackedStringArray(["", ""]))[1]
 	var c: Career = main.career
 	c.licensed = true
@@ -38,6 +39,11 @@ func _initialize() -> void:
 	main.shop.open()
 	await _shot(dir + "/shop.jpg", 10)
 	main.shop.close()
+	main._on_work("drive")
+	main._pause()
+	await _shot(dir + "/pause.jpg", 10)
+	main._new_trip()
+	main._menu()
 	Shop.take(Shop.GOODS.keys(), [])
 	var looks := [["matatu_14", "leso", "teal", "yellow", "white"], ["matatu_14", "kitenge", "navy", "orange", "red"], ["matatu_14", "speakers", "night", "sky", "pink"], ["matatu_14", "crown", "maroon", "gold", "white"],
 		["matatu_14", "legend", "cream", "orange", "brown"], ["nyota", "legend", "sky", "white", "navy"]]

@@ -42,8 +42,7 @@ func setup(m: Node) -> void:
 	panel.offset_top = 16.0
 	panel.offset_bottom = -16.0
 	panel.offset_right = 20.0 + WIDE
-	var st := CareerUi.box(Color(CareerUi.INK, 0.93), 10)
-	st.set_content_margin_all(18)
+	var st := Board.page(16.0)
 	panel.add_theme_stylebox_override("panel", st)
 	add_child(panel)
 	var v := VBoxContainer.new()
@@ -51,10 +50,10 @@ func setup(m: Node) -> void:
 	panel.add_child(v)
 	var top := HBoxContainer.new()
 	v.add_child(top)
-	_title = CareerUi.text(top, "", 28, Color.WHITE)
+	_title = CareerUi.text(top, "", 32, Color.WHITE)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.clip_text = true
-	_money = CareerUi.text(top, "", 28, CareerUi.YELLOW)
+	_money = CareerUi.text(top, "", 30, CareerUi.YELLOW)
 	_tabs = HFlowContainer.new()
 	_tabs.add_theme_constant_override("h_separation", 6)
 	_tabs.add_theme_constant_override("v_separation", 6)
@@ -88,6 +87,9 @@ func setup(m: Node) -> void:
 	main.career_ui.workshop_pressed.connect(open)
 
 
+var from_lobby := false       # closing goes back to where it was opened
+
+
 func open(car_uid: int) -> void:
 	var car := career.car_by(car_uid)
 	if car.is_empty():
@@ -110,7 +112,8 @@ func close() -> void:
 	main.cam.v_offset = 0.0
 	main.look.inside(main.player, false)
 	_show_car()
-	main.career_ui.open("garage")
+	main.career_ui.open("lobby" if from_lobby else "garage")
+	from_lobby = false
 
 
 ## Puts the car on the road in front of the camera. When the workshop closes, the car you drive comes back.
