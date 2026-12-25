@@ -4,6 +4,16 @@ extends RefCounted
 
 ## The people who may walk by, wait or sell. p6 is the police officer.
 const PEOPLE: Array[String] = ["p0", "p1", "p2", "p3", "p4", "p5", "p7", "p8", "p9", "p10"]
+## What people can do: first row in the picture of moves, rows, and times per second. See art_source/moves.py.
+const ACTS := {
+	"idle": [0, 32, 0.12], "phone": [33, 32, 0.11], "talk": [66, 32, 0.2], "sell": [99, 24, 0.28],
+	"hail": [124, 16, 0.75], "walk": [141, 24, 0.9], "run": [166, 16, 1.6], "ride": [183, 1, 0.0], "sit": [185, 1, 0.0],
+}
+## Rows for one person and joints in the picture of moves, as in shaders/people.gdshader.
+const ROWS := 187
+const JOINTS := 20
+## Metres each person covers in one round of walking; running takes a fifth more.
+const STRIDES := {"p0": 1.63, "p1": 1.57, "p2": 0.8, "p3": 1.47, "p4": 1.51, "p5": 0.96, "p6": 1.63, "p7": 0.91, "p8": 1.62, "p9": 1.58, "p10": 1.05}
 const WHEEL_RADIUS := 0.325
 const PAINTS: Array[Color] = [Color("8f918f"), Color("6f7478"), Color("24282e"), Color("5e1114"), Color("1c2f4c"), Color("6b6f72"), Color("a39e92")]
 
@@ -139,8 +149,8 @@ static func traffic(kind: String, rng: RandomNumberGenerator) -> Dictionary:
 			m.albedo_color = [Color("7a1015"), Color("16305e"), Color("15161a")][pick]
 			root.add_child(model("boda", m))
 			var r := MeshInstance3D.new()
-			r.mesh = mesh("people", "rider")
-			r.material_override = Mats.people()
+			r.mesh = _rider()
+			r.material_override = Mats.people_still()
 			root.add_child(r)
 			size = Vector2(2.1, 0.8)
 		"suv":
@@ -166,4 +176,65 @@ static func person(rng: RandomNumberGenerator) -> MeshInstance3D:
 	mi.mesh = mesh("people", PEOPLE[pick])
 	mi.material_override = Mats.people()
 	mi.scale = Vector3.ONE * rng.randf_range(0.96, 1.04)
+	mi.set_meta("who", PEOPLE[pick])
+	mi.add_to_group("people")
+	var chance := rng.randf()
+	act(mi, "phone" if PEOPLE[pick] in ["p5", "p8"] and chance < 0.7 else "talk" if chance < 0.15 else "idle")
 	return mi
+
+
+static var _still: Mesh
+
+
+## The motorbike rider never moves, so an ordinary mesh does, with simpler versions for further away.
+static func _rider() -> Mesh:
+	if _still == null:
+		var m := ImporterMesh.new()
+		m.add_surface(Mesh.PRIMITIVE_TRIANGLES, posed(mesh("people", "rider"), "ride").surface_get_arrays(0))
+		m.generate_lods(60.0, 25.0, [])
+		_still = m.get_mesh()
+	return _still
+
+
+## A still copy of a person in the first moment of an act, with an ordinary mesh that any material can dress.
+static func posed(look: Mesh, what: String) -> Mesh:
+	var pic: Image = (load("res://assets/models/people_moves.res") as Texture2D).get_image()
+	var out := ArrayMesh.new()
+	for n in look.get_surface_count():
+		var a := look.surface_get_arrays(n)
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var normal: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+		var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		var bones: PackedColorArray = a[Mesh.ARRAY_COLOR]
+		var who := int(uv[0].y * 3.0) * 4 + int(uv[0].x * 4.0)
+		var row: int = (who % 6) * ROWS + ACTS[what][0]
+		var joints: Array[Transform3D] = []
+		for j in JOINTS:
+			var x := (who / 6) * JOINTS * 3 + j * 3
+			var r := [pic.get_pixel(x, row), pic.get_pixel(x + 1, row), pic.get_pixel(x + 2, row)]
+			joints.append(Transform3D(Vector3(r[0].r, r[1].r, r[2].r), Vector3(r[0].g, r[1].g, r[2].g), Vector3(r[0].b, r[1].b, r[2].b), Vector3(r[0].a, r[1].a, r[2].a)))
+		for i in at.size():
+			var c := bones[i]
+			var one := joints[int(c.r * 255.0 / 8.0)]
+			var two := joints[int(c.g * 255.0 / 8.0)]
+			at[i] = (two * at[i]).lerp(one * at[i], c.b)
+			normal[i] = (two.basis * normal[i]).lerp(one.basis * normal[i], c.b).normalized()
+		var clean := []
+		clean.resize(Mesh.ARRAY_MAX)
+		clean[Mesh.ARRAY_VERTEX] = at
+		clean[Mesh.ARRAY_NORMAL] = normal
+		clean[Mesh.ARRAY_TEX_UV] = uv
+		clean[Mesh.ARRAY_INDEX] = a[Mesh.ARRAY_INDEX]
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, clean)
+	return out
+
+
+## Tells a person what to do: a name from ACTS. For "walk" and "run", speed in m/s keeps the feet from sliding.
+static func act(p: MeshInstance3D, what: String, speed := 0.0) -> void:
+	var a: Array = ACTS[what]
+	var rate: float = a[2]
+	if speed > 0.0:
+		rate = speed / (STRIDES.get(p.get_meta("who", ""), 1.5) * p.scale.y * (1.2 if what == "run" else 1.0))
+	p.set_meta("act", what)
+	p.extra_cull_margin = 1.0
+	p.set_instance_shader_parameter("act", Vector4(a[0], a[1], rate, fposmod(p.get_instance_id() * 0.381966, 1.0)))
