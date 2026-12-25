@@ -1,0 +1,20 @@
+name: Tests
+# Part of every build, or started by hand. Once GitHub's billing works, add under "on" to test every feature branch:
+#   push: {branches-ignore: [main]}
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ hashFiles('tools/ci_godot.sh') }}
+      - run: tools/ci_godot.sh ~/godot
+      - run: GODOT=~/godot/godot tools/test.sh

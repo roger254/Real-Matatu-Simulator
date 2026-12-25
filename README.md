@@ -1,4 +1,4 @@
-# Matatu (realistic look, 0.2.0)
+# Real Matatu Simulator
 
 Godot 4.8 project, GL Compatibility renderer. Sounds are made in code. Vehicle models, building fronts and liveries are our own, made by the scripts in `art_source/` (Blender as the `bpy` Python package).
 Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the bodies, clothes and hair of the people from MakeHuman. Both are CC0: free for commercial use, no credit required.
@@ -16,7 +16,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts
 - `scripts/career/violations.gd` traffic offences. Fines are a tenth of the published Kenyan schedule; overloading, "more than 20 over" and the points per offence are our own values
 
-Tests:
+Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/test.sh map drive`.
 - `godot --headless --fixed-fps 60 -s tests/career_test.gd` checks the career rules and old saves
 - `godot --headless --fixed-fps 60 -s tests/play_test.gd -- conduct` (or `cabin`, `offences`, `own`, `rain`) plays each part in the real game
 - `godot --resolution 1280x720 -s tests/shots.gd -- DIR` takes pictures of the career screens
@@ -28,4 +28,8 @@ Tests:
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
 - `godot --headless --fixed-fps 60 -- --autodrive --trips=2 [--style=rude]` drives whole trips by itself
 
-Build: `KEYSTORE=... tools/build.sh`
+Builds:
+- `tools/build_android.sh` makes the Android APK, and the AAB when it gets the upload key
+- `KEYSTORE=... tools/build.sh` makes the browser version and a test APK
+
+How work reaches players is in `PARALLEL.md`.
