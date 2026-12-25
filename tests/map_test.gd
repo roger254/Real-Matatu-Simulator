@@ -106,6 +106,7 @@ func _play() -> void:
 	c.trust = 9
 	c.money = 90000
 	c.buy_car(CarData.FIRST, false)
+	c.standing.xp = Standing.xp_for(Route.ALL.rongai.level)
 	c.pick_route("rongai")
 	await frames(2)
 	main.career_ui.work_pressed.emit("drive")
