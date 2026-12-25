@@ -54,7 +54,7 @@ func step(dt: float) -> void:
 
 
 func finish(r: Dictionary) -> void:
-	r["extra"] = []
+	r.get_or_add("extra", [])
 	for f in all:
 		f.finish(r)
 

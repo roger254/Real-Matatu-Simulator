@@ -104,7 +104,7 @@ func step(p: Player) -> void:
 	if _here >= 0:
 		_panel.position.y = hud.left_bottom() + 10.0
 		var n: int = waiting[_here].size()
-		_words.text = "%d more here, but not for your route. The next one wants %s and pays KSh %d. It costs you %d reputation." % [n, waiting[_here][0].place, fare(_here), Standing.WRONG]
+		_words.text = "%d more here, but not for your route. The next one wants %s and pays KSh %d. It costs you %d reputation." % [n, waiting[_here][0].place, _trip.price(fare(_here)), Standing.WRONG]
 
 
 func result() -> Dictionary:

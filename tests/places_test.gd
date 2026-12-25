@@ -146,7 +146,7 @@ func _play() -> void:
 	# Mending
 	main.trip._finish()
 	ok(main.state == 3, "the trip ends")
-	ok(main.hud._panel_box.get_children().any(func(n: Node) -> bool: return n is HBoxContainer and n.get_child(0).text == "Your stage kiosks"), "the kiosk earns")
+	ok(main.hud._panel_box.find_children("*", "Label", true, false).any(func(n: Label) -> bool: return n.text == "Your stage kiosks"), "the kiosk earns")
 	ok(hub.fuel.litres < 10.0, "the trip used the card")
 	main._panel_pressed()
 	var where := -1

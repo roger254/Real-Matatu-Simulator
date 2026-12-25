@@ -28,6 +28,7 @@ var more_waiting := 0
 var comfort_factor := 1.0
 var board_time := 1.0         # less when people trust the driver
 var riders: Riders            # people for other routes, or null
+var extras: Array[TripExtra] = []   # passenger features, set by main before setup()
 var rules: Violations
 var traffic_ahead := false
 var hailers: Array[Dictionary] = []
@@ -76,6 +77,9 @@ func setup(r: Route) -> void:
 	if riders:
 		add_child(riders)
 		riders.setup(self)
+	for x in extras:
+		add_child(x)
+		x.setup(self)
 	_place_hailers()
 
 
@@ -169,7 +173,15 @@ func _hail(dt: float, p: Player) -> void:
 				return
 
 
+## What a fare comes to after every feature has had its say.
+func price(paid: int) -> int:
+	for x in extras:
+		paid = x.fare(paid)
+	return paid
+
+
 func _board(w: Dictionary, paid: int, p: Player) -> void:
+	paid = price(paid)
 	var seat := 1
 	while aboard.any(func(a: Dictionary) -> bool: return a.get("seat", 0) == seat):
 		seat += 1
@@ -220,6 +232,8 @@ func step(dt: float, p: Player) -> void:
 			at_stage = i
 		if i == next_stage and off > Route.BAY_HALF_LEN + 6.0:
 			_missed(i)
+	for x in extras:
+		x.step(dt, p)
 	if at_stage >= 0 and p.kmh() < 1.5:
 		if not _door:
 			_door = true
@@ -270,6 +284,9 @@ func _serve(dt: float, p: Player) -> void:
 	var list: Array = waiting[at_stage]
 	if not list.is_empty() and aboard.size() < seats:
 		var w: Dictionary = list.pop_front()
+		if extras.any(func(x: TripExtra) -> bool: return x.turns_away(w)):
+			_timer = 0.4
+			return
 		if w.dest <= at_stage:
 			w.dest = at_stage + 1
 		_board(w, fare(w.dest - at_stage), p)
@@ -290,6 +307,8 @@ func _serve(dt: float, p: Player) -> void:
 func _drop(a: Dictionary, p: Player) -> void:
 	aboard.erase(a)
 	got_off.emit(a.get("seat", 0))
+	for x in extras:
+		x.got_off(a)
 	_said_full = false
 	if a.has("wrong"):
 		riders.let_down(a)

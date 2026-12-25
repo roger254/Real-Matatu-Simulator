@@ -205,6 +205,7 @@ func _new_trip(conducting := false) -> void:
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
+		trip.extras = _trip_extras()
 	var working := not conducting and not trip.free_drive
 	trip.hustle = Hustle.new(career.hustle, Hustle.unit_for(career)) if working and career.hustle != "" else null
 	if trip.hustle:
@@ -236,6 +237,23 @@ func _new_trip(conducting := false) -> void:
 	weather.begin()
 	town.begin()
 	_camera(1.0)
+
+
+## Passenger features for a paid trip.
+func _trip_extras() -> Array[TripExtra]:
+	var fill := FillOrGo.new()
+	fill.traffic = traffic
+	var ask := Requests.new()
+	ask.raining = Weather.rolls_rain(career.trips, career.shifts)
+	var fares := FareRun.new()
+	fares.board = career.fares
+	var rush := FareBoard.rush(career.trips)
+	fares.value = FareBoard.worth(rush, ask.raining)
+	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
+	var out: Array[TripExtra] = [fill, ask, fares]
+	for x in out:
+		x.hud = hud
+	return out
 
 
 func _build_world() -> void:
@@ -519,6 +537,8 @@ func _on_finished(r: Dictionary) -> void:
 	sfx.play("win")
 	if trip.riders:
 		r.merge(trip.riders.result())
+	for x in trip.extras:
+		r.merge(x.result())
 	r["damage"] = weather.damage
 	places.finish(r)
 	var done := career.finish_trip(r)
@@ -531,6 +551,8 @@ func _on_finished(r: Dictionary) -> void:
 	if done.standing.note != "":
 		lines.append(done.standing.note)
 	lines.append_array(career.story.summary())
+	if not done.comment.is_empty():
+		lines.append(Comments.line(done.comment))
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	if career.suspended > 0:
 		lines.append("Your licence is suspended. See your record.")
