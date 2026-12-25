@@ -527,7 +527,7 @@ func _on_work(kind: String) -> void:
 		night_shift = true
 	if kind == "resume":
 		career.hustle = saved.get("hustle", "")
-	elif kind == "drive":
+	elif kind in ["drive", "night"]:
 		TripSave.give_up(career)
 	# The garage may hold another car than the one standing at the stage.
 	_new_trip(kind == "conduct")
