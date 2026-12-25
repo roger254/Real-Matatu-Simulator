@@ -35,6 +35,7 @@ var _player: Player
 var _look: Button
 var pocket := 0                     # earned by letting people stand and by hurrying
 var fines := 0                      # you asked for it, so you pay
+var double := ""                   # how much double XP is left
 var _stand: Button
 var _hurry: Button
 var otis: AutoDriver                # set by main
@@ -49,6 +50,7 @@ var _root: Control
 var _box: VBoxContainer
 var _head: Label
 var _score: Label
+var _double: Label
 var _say: Label
 var _say_time := 0.0
 var _tray_label: Label
@@ -85,6 +87,14 @@ func setup() -> void:
 	_look = CareerUi.button(top, "Look outside", func() -> void: look_outside(not _outside), false, 21)
 	CareerUi.button(top, "Menu", func() -> void: menu_pressed.emit(), true, 21)
 	top.add_theme_constant_override("separation", 18)
+	_double = _outlined(_root, 24)
+	_double.add_theme_color_override("font_color", Hud.YELLOW)
+	_double.anchor_left = 1.0
+	_double.anchor_right = 1.0
+	_double.offset_left = -330.0
+	_double.offset_right = -30.0
+	_double.offset_top = 84.0
+	_double.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_say = _outlined(_root, 30)
 	_say.anchor_right = 1.0
 	_say.offset_right = -CARD - 20.0
@@ -338,6 +348,7 @@ func step(dt: float) -> void:
 	var i := mini(trip.next_stage, trip.last_stage)
 	_head.text = "At %s" % trip.route.stage_name(trip.at_stage) if trip.at_stage >= 0 else "Next: %s" % trip.route.stage_name(i)
 	_score.text = "Paid: %d of %d    Right: %d of %d" % [trip.aboard.size() - queue.size(), trip.aboard.size(), right, asked]
+	_double.text = "Double XP  %s" % double if double != "" else ""
 	if trip.at_stage > _last_stage:
 		_last_stage = trip.at_stage
 		if otis.hurry:

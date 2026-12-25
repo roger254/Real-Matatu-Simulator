@@ -44,7 +44,7 @@ static func lost(ui: CareerUi) -> void:
 	var r := ui._row(v)
 	CareerUi.button(r, "Take it back, %s" % CareerUi.ksh(t.cost), func() -> void: c.return_lost(), true).disabled = c.money < t.cost
 	CareerUi.button(r, "Keep it, + %s" % CareerUi.ksh(t.keep), func() -> void: c.keep_lost())
-	CareerUi.text(v, "Keeping it costs %d reputation." % LostFound.SHAME, 20, CareerUi.SOFT, true)
+	CareerUi.text(v, "Taking it back brings %d minutes of double XP. Keeping it costs %d reputation." % [Boost.LOST, LostFound.SHAME], 20, CareerUi.SOFT, true)
 
 
 static func night(ui: CareerUi) -> void:

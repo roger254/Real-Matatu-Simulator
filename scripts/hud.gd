@@ -60,6 +60,7 @@ var _sitting := false         # the driver's view
 var _strip: RouteStrip
 var _panel: PanelContainer
 var _panel_box: VBoxContainer
+var _boost: Label             # how much double XP is left
 
 
 class Pad extends Control:
@@ -171,6 +172,8 @@ func _ready() -> void:
 	var left := _card(Vector2(0, 0), Vector2(24, 20), Vector2(292, 0))
 	_money = _label(left, 34, YELLOW)
 	Board.head(_money, 42)
+	_boost = _label(left, 20, YELLOW)
+	_boost.visible = false
 	_target = _label(left, 19, Board.SOFT)
 	_seats = _label(left, 20, Color.WHITE)
 	_seat_marks = Seats.new()
@@ -533,6 +536,11 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 static func _colour(l: Label, c: Color) -> void:
 	if l.get_theme_color("font_color") != c:
 		l.add_theme_color_override("font_color", c)
+
+
+func show_boost(clock: String) -> void:
+	_boost.visible = clock != ""
+	_boost.text = "Double XP  %s" % clock
 
 
 func show_radio(text: String, fits: bool) -> void:

@@ -257,6 +257,7 @@ func _career() -> void:
 		_change(r, "+ KSh 10,000", func() -> void: c.money += 10000)
 		_change(r, "+ KSh 100,000", func() -> void: c.money += 100000)
 		_change(r, "Level up", func() -> void: c.standing.xp = Standing.xp_for(c.standing.level() + 1))
+		_change(r, "Double XP, 10 min", func() -> void: c.story.boost.add(10))
 		_change(r, "Reputation +10", func() -> void: c.standing._move(10))
 		_change(r, "Reputation -10", func() -> void: c.standing._move(-10))
 		_change(r, "Trust to buy", func() -> void: c.trust = Career.TRUST_NEEDED)

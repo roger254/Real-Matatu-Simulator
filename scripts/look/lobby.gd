@@ -176,6 +176,7 @@ func say(words: String) -> void:
 ## Level, standing and reputation.
 func _who() -> void:
 	var s := ui.career.standing
+	var boost := ui.career.story.boost
 	var b := _flat(func() -> void: ui.open("record" if ui.career.licensed else "work"))
 	b.name = "Who"
 	_put(b, Vector2.ZERO, Vector2(0, 20), Vector2(400, 72))
@@ -193,7 +194,7 @@ func _who() -> void:
 	stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(stars)
 	Board.icon(stars, "star", 20, Board.YELLOW)
-	CareerUi.text(stars, "Reputation %d, %s" % [s.rep, s.label().to_lower()], 20, Color.WHITE)
+	CareerUi.text(stars, "Reputation %d, %s" % [s.rep, s.label().to_lower()] if not boost.on() else "Double XP, %s left" % boost.clock(), 20, Color.WHITE)
 
 
 func _purse() -> void:

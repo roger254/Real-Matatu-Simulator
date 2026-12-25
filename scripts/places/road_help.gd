@@ -183,7 +183,7 @@ func _thank(words: String) -> void:
 	favours = mini(favours + 1, MOST)
 	hub.career.standing._move(1)
 	hub.main.sfx.play("win")
-	hub.say(words)
+	hub.say("%s. %s" % [words, hub.career.story.boost.add(Boost.HELP)])
 	hub.save()
 
 

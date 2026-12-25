@@ -16,6 +16,14 @@ static func summary(ui: CareerUi) -> void:
 	bar.add_theme_stylebox_override("fill", CareerUi.box(Hud.YELLOW, 3))
 	bar.add_theme_stylebox_override("background", CareerUi.box(Color(1, 1, 1, 0.15), 3))
 	v.add_child(bar)
+	boost(ui, v)
+
+
+## How much double XP is left, or nothing.
+static func boost(ui: CareerUi, v: VBoxContainer) -> void:
+	var b := ui.career.story.boost
+	if b.on():
+		CareerUi.text(v, "Double XP, %s left. It runs only while you work" % b.clock(), 22, CareerUi.GOOD, true)
 
 
 ## Route and passengers for the day. The route is settled once the trip out is done.
@@ -62,6 +70,13 @@ static func about(ui: CareerUi) -> void:
 		gets += " %s starts at %d." % [next[1], next[0]]
 	ui._card("Reputation: %d of 100" % s.rep, gets + " Gentle, punctual trips raise it. Fines, missed stops and wrong passengers lower it.", s.label(), CareerUi.BAD if s.rep < 20 else CareerUi.GOOD)
 	ui._card("Level %d" % s.level(), "Every passenger taken to the right stop, gentle driving and trips without fines bring you closer to level %d. Longer routes open as you go up." % (s.level() + 1), "%d of %d" % [s.xp, Standing.xp_for(s.level() + 1)], CareerUi.SOFT)
+	var b := ui.career.story.boost
+	var v := ui._card("Double XP", "Doing something you don't have to makes every trip and shift count double for a while. The clock only runs while you work, so it waits for you.", b.clock() if b.on() else "Off", CareerUi.GOOD if b.on() else CareerUi.SOFT)
+	for way: Array in Boost.WAYS:
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		CareerUi.text(row, way[0], 20, Color.WHITE, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		CareerUi.text(row, "%d min" % way[1], 20, CareerUi.GOOD)
 	PassengerUi.comments(ui)
 
 

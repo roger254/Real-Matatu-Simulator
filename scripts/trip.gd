@@ -60,6 +60,7 @@ var punctual := 0            # pay earned for being on time
 var stages_on_time := 0
 var at_stage := -1
 var done := false
+var boosted := false         # double XP was on for some of it
 var _timer := 0.0
 var _harsh := 0.0
 var _said_full := false
