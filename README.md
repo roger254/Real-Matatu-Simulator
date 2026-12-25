@@ -5,7 +5,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 
 - `scripts/route.gd` road shape, stages, bumps, speed check
 - `scripts/world_builder.gd`, `vehicles.gd` scenery, vehicles, people; `mats.gd` all materials; `kit.gd` builds textured geometry
-- `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, their moves from `moves.py`, saved with `tools/moves.gd`
+- `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, then `bolder.py` gives them brighter outfits, hats, bags and livelier moves; the moves are saved with `tools/moves.gd`
 - `scripts/player.gd` driving feel; `traffic.gd` other vehicles; `road_feel.gd` how those take bumps and potholes
 - `assets/street/coast_a`, `sea_a` and `lake_a` are the coast town, the beach road and the lake road, shaped in `art_source/street/coast.py` through `street.py`, `bake.py` and `lm.py`. The coconut palm (`palm.glb`, `palm.png`) comes from `art_source/palm.py`
 - `scripts/herds.gd` animals beside the park and in dry country; their models come from `art_source/animals.py`. The loud matatus come from `art_source/nganya.py`
@@ -47,6 +47,7 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --headless --fixed-fps 60 -s tests/story_test.gd` checks the phone and the story on chosen dates; `tests/story_shots.gd -- DIR` takes pictures of them
 - `tests/empire_test.gd` checks the long game's rules and both new cities, `tests/convoy_test.gd` drives a convoy, and `tests/empire_shots.gd -- DIR` takes pictures
 - `godot --headless --fixed-fps 60 -s tests/start_test.gd` checks the opening, the pinned dream, the driving help and a stopped trip; `tests/start_shots.gd` takes their pictures
+- `godot --headless --fixed-fps 60 -s tests/steady_test.gd` damages trip files, calls at bad moments and presses anything in random scenes; `-- 400 7` presses through 400 scenes with seed 7
 - `godot --headless --fixed-fps 60 -s tests/tester_test.gd` opens every career point and scene of the tester menu; `tests/tester_shots.gd -- DIR [part of a scene's name ...]` takes pictures of the scenes named
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
 - `godot --headless --fixed-fps 60 -- --autodrive --trips=2 [--style=rude]` drives whole trips by itself

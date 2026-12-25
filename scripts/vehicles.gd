@@ -8,14 +8,15 @@ const PEOPLE: Array[String] = ["p0", "p1", "p2", "p3", "p4", "p5", "p7", "p8", "
 const ACTS := {
 	"idle": [0, 32, 0.12], "phone": [33, 32, 0.11], "talk": [66, 32, 0.2], "sell": [99, 24, 0.28],
 	"hail": [124, 16, 0.75], "walk": [141, 24, 0.9], "run": [166, 16, 1.6], "ride": [183, 1, 0.0], "sit": [185, 1, 0.0],
+	"chat": [187, 32, 0.13],
 }
 ## Where each joint is in every act. An Image and not a texture: phones and browsers cannot read a texture back exactly.
 const MOVES: Image = preload("res://assets/models/people_moves.res")
 ## Rows for one person and joints in the picture of moves, as in shaders/people.gdshader.
-const ROWS := 187
+const ROWS := 220
 const JOINTS := 20
 ## Metres each person covers in one round of walking; running takes a fifth more.
-const STRIDES := {"p0": 1.63, "p1": 1.57, "p2": 0.8, "p3": 1.47, "p4": 1.51, "p5": 0.96, "p6": 1.63, "p7": 0.91, "p8": 1.62, "p9": 1.58, "p10": 1.05}
+const STRIDES := {"p0": 1.9, "p1": 1.83, "p2": 0.97, "p3": 1.69, "p4": 1.78, "p5": 1.15, "p6": 1.89, "p7": 1.08, "p8": 1.88, "p9": 1.84, "p10": 1.25}
 const ANIMALS: Array[String] = ["cow", "goat", "zebra", "giraffe", "warthog"]
 const WHEEL_RADIUS := 0.325
 const PAINTS: Array[Color] = [Color("8f918f"), Color("6f7478"), Color("24282e"), Color("5e1114"), Color("1c2f4c"), Color("6b6f72"), Color("a39e92")]

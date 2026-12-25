@@ -180,8 +180,12 @@ static func tail(model: String, x: float, y: float) -> float:
 
 
 static func flank(model: String, z: float, y: float) -> float:
-	var p: Variant = _touch(model, Vector3(4.0, y, z), Vector3.LEFT)
-	return p.x if p != null else 0.0
+	# A look that slips through a seam between two panels ends on the far side, so it tries again just beside it.
+	for aside: float in [0.0, 0.013, -0.013]:
+		var p: Variant = _touch(model, Vector3(4.0, y + aside, z + aside), Vector3.LEFT)
+		if p != null and p.x > 0.2:
+			return p.x
+	return 0.0
 
 
 ## Where the roof starts and ends, front to back.
