@@ -86,23 +86,6 @@ jobs:
           path: build/gradle/
           retention-days: 1
           compression-level: 0
-  # Its files wait in a draft release, which only people who can push see. Whoever has the upload key signs them again.
-  hand-over:
-    needs: build
-    if: startsWith(github.ref_name, 'feature/try-')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: tester
-          path: tester
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          NAME: ${{ github.ref_name }}
-        run: gh release create "draft-${NAME#feature/}" tester/*.apk tester/*.aab --draft --title "To be signed, ${NAME#feature/}" --notes "Signed with a throwaway key. Not for players." --target "$GITHUB_SHA" --repo "$GITHUB_REPOSITORY"
   start:
     needs: build
     runs-on: ubuntu-24.04
