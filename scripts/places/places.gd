@@ -28,6 +28,7 @@ func setup(m: Node) -> void:
 	main = m
 	career = m.career
 	card = PlaceCard.new()
+	card.clear = main.hud.clear_x
 	main.hud._game.add_child(card)
 	for id: String in ["breakdown", "help", "best", "guide", "panya", "mending", "fuel", "repair", "stages", "stickers", "inspection", "tests", "yours"]:
 		var f: Place = get(id)

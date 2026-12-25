@@ -22,6 +22,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/fun/` what makes a trip worth repeating: `hustle.gd` side jobs before a trip, `streak.gd` pay for smooth driving, `goals.gd` the nearest reward on the result screen, `radio.gd` music and the time of day, `opening.gd` the first minute of a new career, `dream.gd` the pinned goal, `help.gd` driving help and colours, `trip_save.gd` stop and carry on with a trip
 - `scripts/tester/` the tester menu: start anywhere in the career, set up a drive, or open a scene, in a career file of its own. `scenes.gd` lists the scenes. Public builds leave the folder out, so no other script may name its classes
 - `scripts/fun/help.gd` the help options, `help_ui.gd` their page: steering, braking, change given for you, time to answer, larger text, safe colours
+- `scripts/controls/` how the player steers (arrows, wheel or tilt), where the buttons are, and the keys and controller buttons: `controls.gd` keeps the choices, `tilt.gd` reads the phone, `controls_ui.gd` is the page and `layout_editor.gd` moves the buttons. A new driving button goes in `Hud._ready` and in `Controls.PADS`
 - `scripts/share/` the replay of the last 15 seconds (`replay.gd` remembers places, `replay_ui.gd` shows them and makes the video), the earnings reminder, and `phone_link.gd`, the way to our own Android add-on in `addons/matatu_phone/`. Its Java files are in `android/` there; `tools/build_addon.sh` turns them into the `.aar`
 - `scripts/trip_extra.gd` the base for passenger features that live for one trip: `fill_or_go.gd`, `requests.gd`, `fare_run.gd` and `night_run.gd` in `scripts/career/`. `scripts/night.gd` draws the dark, `lost_found.gd` holds the lost property stories
 - `assets/music/` radio tracks, one folder for each time of day. Its README says how to add one and which licences are allowed
@@ -46,6 +47,7 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --headless --fixed-fps 60 -s tests/roadside_test.gd` checks breakdowns, helping others, the best trip and the driving tests, with pictures like the map test (add `tests`, `help`, `best` or `breakdowns` after the folder for one part)
 - `godot --headless --fixed-fps 60 -s tests/police_test.gd` checks police stops, papers and condition, standing passengers and close calls; `tests/police_shots.gd -- DIR [stop|bad|scare|page|tout] [--film]` takes pictures; `--autodrive --police` is stopped on every trip
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
+- `godot --headless --fixed-fps 60 -s tests/controls_test.gd` checks tilt steering, moved buttons and changed keys, with pictures like the map test
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --headless --fixed-fps 60 -s tests/fun_test.gd` checks side jobs, the streak, goals and the radio; `tests/fun_shots.gd` takes their pictures
 - `godot --headless --fixed-fps 60 -s tests/story_test.gd` checks the phone and the story on chosen dates; `tests/story_shots.gd -- DIR` takes pictures of them

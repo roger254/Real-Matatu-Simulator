@@ -87,9 +87,7 @@ func show_tab(id: String) -> void:
 
 
 func _driving() -> void:
-	var row := _row("Steering", "How hard the arrows turn the wheel.")
-	for id: String in Help.STEERING:
-		CareerUi.button(row, Help.STEERING[id][0], func() -> void: _pick("steering", id), Help.steering == id)
+	CareerUi.button(_row("Controls", "Now: %s. Tilt the phone, move the buttons, or choose keys." % Controls.WAYS[Controls.way].to_lower()), "Change", main.controls_ui.open, true).custom_minimum_size.x = 130.0
 	_switch("brakes", "Braking help", "Brakes gently, and in time for vehicles, red lights and bumps. You still stop at the stages yourself.", Help.brakes)
 
 
