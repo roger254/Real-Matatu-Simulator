@@ -7,6 +7,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/world_builder.gd`, `vehicles.gd` scenery, vehicles, people; `mats.gd` all materials; `kit.gd` builds textured geometry
 - `assets/` textures and models the game loads. `people.glb` must go through `art_source/people_colours.py` after `humans.py`
 - `scripts/player.gd` driving feel; `traffic.gd` other vehicles
+- `scripts/map/` the maps: `map_data.gd` lays out every road in `Route.ALL`, `mini_map.gd` is the small one while driving, `area_map.gd` the whole area
 - `scripts/trip.gd` passengers, fares, tips, comfort, target (tune the money here)
 - `scripts/hud.gd` buttons and screens; `main.gd` ties it together
 - `scripts/career/career.gd` job, money, cars, loans, garages, crews, property, driving record and saving (tune prices here)
@@ -19,6 +20,7 @@ Tests:
 - `godot --headless --fixed-fps 60 -s tests/play_test.gd -- conduct` (or `cabin`, `offences`, `own`) plays each part in the real game
 - `godot --resolution 1280x720 -s tests/shots.gd -- DIR` takes pictures of the career screens
 - `godot --resolution 1280x720 -s tests/cabin_shots.gd -- DIR` takes pictures of the conductor's view
+- `godot --headless --fixed-fps 60 -s tests/map_test.gd` checks both maps. With a screen and `-- DIR` it takes pictures too
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
