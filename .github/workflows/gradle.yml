@@ -65,3 +65,34 @@ jobs:
           path: build/gradle/
           retention-days: 7
           compression-level: 0
+      - name: Build for an emulator
+        run: |
+          X86=1 tools/build_gradle.sh apk
+          mv build/gradle/*.apk build/emulator.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: emulator-only
+          path: build/emulator.apk
+          retention-days: 1
+          compression-level: 0
+  start:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools
+      - uses: actions/download-artifact@v8
+        with:
+          name: emulator-only
+      - name: Start the game on an emulator
+        run: |
+          sudo chmod 666 /dev/kvm
+          tools/try_on_emulator.sh emulator.apk shots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-pictures
+          path: shots/
+          retention-days: 7

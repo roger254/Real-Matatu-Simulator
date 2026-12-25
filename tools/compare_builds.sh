@@ -30,7 +30,7 @@ if [ $# -ge 4 ]; then
 		java -jar "$BUNDLETOOL" validate --bundle="${!i}" > /dev/null
 		java -jar "$BUNDLETOOL" dump manifest --bundle="${!i}" | grep -oE '<uses-permission[^>]*android:name="[^"]*"|package="[^"]*"|android:versionCode="[^"]*"|(min|target)SdkVersion="[^"]*"' | sort > "$W/m$i"
 		java -jar "$BUNDLETOOL" build-apks --bundle="${!i}" --output="$W/$i.apks" > /dev/null
-		java -jar "$BUNDLETOOL" get-size total --apks="$W/$i.apks" | tail -1 | cut -d, -f2 > "$W/size$i"
+		java -jar "$BUNDLETOOL" get-size total --apks="$W/$i.apks" | tail -1 | cut -d, -f2 | tr -dc 0-9 > "$W/size$i"
 	done
 	same "bundle's name, version and permissions" "$W/m3" "$W/m4"
 	close "Largest download from Google Play" "$(cat "$W/size3")" "$(cat "$W/size4")"
