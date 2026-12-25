@@ -778,6 +778,7 @@ func _camera(dt: float) -> void:
 		garage.place(cam, player)
 		return
 	var sitting := look.inside(player, cam_mode == 3 and not career_ui.visible)
+	hud.sit(sitting and cam_mode == 3)
 	if career_ui.visible:
 		# Your car stands to the right of the menu.
 		cam.fov = 50.0
