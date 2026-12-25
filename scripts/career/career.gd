@@ -74,6 +74,7 @@ var rng := RandomNumberGenerator.new()
 var money := 0
 var standing := Standing.new()     # reputation, level and the plan for the day
 var story := Story.new()             # jobs from the crew, home, savings group and the rest
+var empire := Empire.new()           # skills, promotions and the business around the fleet
 var workshop := Workshop.new()     # parts fitted to each car
 var fares := FareBoard.new()
 var comments := Comments.new()
@@ -258,7 +259,7 @@ func finish_trip(r: Dictionary) -> Dictionary:
 		if is_psv(car):
 			bill.append(["SACCO fee", -SACCO_FEE])
 			net -= SACCO_FEE
-		car.wear = minf(100.0, car.wear + 3.0 + r.get("knocks", 0) * 2.0)
+		car.wear = minf(100.0, car.wear + (3.0 + r.get("knocks", 0) * 2.0) * empire.skills.wear())
 	# Potholes hidden by rain. Your own car needs a repair; for Otis's boss you pay a share at once.
 	var harm := float(r.get("damage", 0.0))
 	if harm > 0.0 and car.is_empty():
@@ -274,6 +275,8 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	for line: Array in story.after_trip(self, r):
 		bill.append(line)
 		net += int(line[1])
+	if not car.is_empty() and is_psv(car):
+		empire.after_trip(self, r, route_now())
 	for e: Array in r.get("extra", []):
 		bill.append([e[0], int(e[1])])
 		net += int(e[1])
@@ -368,7 +371,7 @@ func loans() -> int:
 
 ## What a car costs you. A good reputation takes something off.
 func price(id: String) -> int:
-	return standing.price(CarData.CARS[id].price)
+	return empire.skills.price(standing.price(CarData.CARS[id].price))
 
 
 func deposit(id: String) -> int:
@@ -462,7 +465,7 @@ func drive_car(uid: int) -> bool:
 
 
 func upgrade_cost(car: Dictionary, what: String) -> int:
-	return UPGRADES[what][1] * (level(car, what) + 1)
+	return empire.skills.price(UPGRADES[what][1] * (level(car, what) + 1))
 
 
 func upgrade(uid: int, what: String) -> bool:
@@ -644,14 +647,15 @@ func new_hopefuls() -> void:
 		var skill := rng.randi_range(1, 5)
 		var role := "driver" if i % 2 == 0 else "conductor"
 		var ask := (230 if role == "driver" else 130) + skill * 25 + rng.randi_range(-2, 2) * 10
+		ask = empire.skills.price(ask)
 		hopefuls.append({"uid": next_uid, "name": who, "role": role, "skill": skill, "habit": HABITS.keys()[rng.randi() % HABITS.size()],
-			"ask": ask, "wage": ask, "mood": 70.0, "car": -1})
+			"ask": ask, "wage": ask, "mood": 70.0, "car": -1, "done": 0, "lessons": 0})
 		next_uid += 1
 
 
 func hire(uid: int) -> bool:
 	for p in hopefuls:
-		if p.uid == uid and is_owner() and staff.size() < cars.size() * 2:
+		if p.uid == uid and is_owner() and not full_crew():
 			hopefuls.erase(p)
 			staff.append(p)
 			for c in cars:
@@ -661,6 +665,11 @@ func hire(uid: int) -> bool:
 			_done()
 			return true
 	return false
+
+
+## Two for every vehicle. A manager works for all of them and does not count.
+func full_crew() -> bool:
+	return staff.filter(func(p: Dictionary) -> bool: return p.role != "manager").size() >= cars.size() * 2
 
 
 func person(uid: int) -> Dictionary:
@@ -685,7 +694,7 @@ func set_wage(uid: int, wage: int) -> void:
 ## Moves someone to the next car that needs them, then to no car.
 func next_post(uid: int) -> void:
 	var p := person(uid)
-	if p.is_empty():
+	if p.is_empty() or p.role == "manager" or p.lessons > 0:
 		return
 	var from := cars.find(car_by(p.car)) + 1
 	p.car = -1
@@ -715,8 +724,8 @@ func _crews_work() -> int:
 		fares *= 0.75 if c.is_empty() else 0.95 + c.skill * 0.04
 		if not c.is_empty() and c.habit == "friendly":
 			fares *= 1.05
-		fares *= habit[2] * (0.8 + d.mood * 0.0025) * (1.0 + 0.04 * level(car, "sound"))
-		var net := int(fares) - fuel_cost(car) - SACCO_FEE - int(d.wage) - (0 if c.is_empty() else int(c.wage))
+		fares *= habit[2] * (0.8 + d.mood * 0.0025) * (1.0 + 0.04 * level(car, "sound")) * empire.fares(self, car, d)
+		var net := int(fares) - empire.fuel(self, car) - SACCO_FEE - int(d.wage) - (0 if c.is_empty() else int(c.wage))
 		car.wear = minf(100.0, car.wear + 2.5 * habit[3])
 		if rng.randf() < habit[4]:
 			var o: Dictionary = Violations.staff_offence(rng)
@@ -732,12 +741,13 @@ func _crews_work() -> int:
 		if p.mood < 20.0:
 			staff.erase(p)
 			news.append("%s left for a rival crew. The pay was too low." % p.name)
-	return total
+	return empire.after_crews(self, total)
 
 
 func _round() -> void:
 	waiting_money += _crews_work()
 	new_hopefuls()
+	empire.after_round(self)
 	news = news.slice(-6)
 	_done()
 
@@ -795,6 +805,7 @@ func store() -> void:
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
+	data.merge(empire.save())
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
 	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
 	if not f:
@@ -828,6 +839,7 @@ func load_save() -> void:
 	comments.restore(data.get("comments"))
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	story.restore(data)
+	empire.restore(data)
 	station = data.station if data.get("station") in Radio.ORDER else "gospel"
 	roadside = data.roadside if data.get("roadside") is Dictionary else {}
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
@@ -866,8 +878,9 @@ func _people(list: Variant) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if list is Array:
 		for p: Variant in list:
-			if p is Dictionary and p.get("uid") is float and HABITS.has(p.get("habit")) and p.get("role") in ["driver", "conductor"]:
+			if p is Dictionary and p.get("uid") is float and HABITS.has(p.get("habit")) and p.get("role") in ["driver", "conductor", "manager"]:
 				var ask := maxi(50, int(p.get("ask", 200)))
 				out.append({"uid": int(p.uid), "name": str(p.get("name", "?")), "role": p.role, "skill": clampi(int(p.get("skill", 1)), 1, 5), "habit": p.habit,
-					"ask": ask, "wage": int(p.get("wage", ask)), "mood": clampf(p.get("mood", 70.0), 0.0, 100.0), "car": int(p.get("car", -1))})
+					"ask": ask, "wage": int(p.get("wage", ask)), "mood": clampf(p.get("mood", 70.0), 0.0, 100.0), "car": int(p.get("car", -1)),
+					"done": Story.number(p, "done", 0), "lessons": Story.number(p, "lessons", 0, 0, 9)})
 	return out

@@ -206,6 +206,7 @@ func _new_trip(conducting := false) -> void:
 	if not conducting and not trip.free_drive:
 		career.standing.fill(trip)
 		career.story.fill(trip)
+		career.empire.prepare(career, trip)
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
@@ -267,6 +268,8 @@ func _build_world() -> void:
 	add_child(world)
 	world.build(route)
 	Decorations.add(world, route, Story.today())
+	if career.empire.turf.leads(route.id):
+		Turf.add_bays(world, route, career.cars[0].name if not career.cars.is_empty() and career.cars[0].name != "" else "Reserved")
 	world.add_child(Walkers.new(route, player))
 	world.add_child(Herds.new(route))
 	hud.new_road()

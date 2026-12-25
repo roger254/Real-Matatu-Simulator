@@ -288,7 +288,10 @@ func _heading() -> void:
 	else:
 		var psv := c.cars.filter(func(x: Dictionary) -> bool: return c.is_psv(x)).size()
 		_title.text = "Transport boss" if psv >= 5 else ("Fleet owner" if psv >= 2 else "Matatu owner")
-		_goal.text = "Goal: run five matatus (you have %d)" % psv if psv < 5 else "You did it: a fleet of %d. The city is yours." % psv
+		if psv >= 5:
+			EmpireUi.goal(self)
+			return
+		_goal.text = "Goal: run five matatus (you have %d)" % psv
 		_bar.value = psv / 5.0
 
 
@@ -304,6 +307,7 @@ func _work() -> void:
 			c.collect(), true)
 	if c.shifts + c.trips > 0:
 		StandingUi.summary(self)
+		EmpireUi.hints(self)
 	if not c.licensed:
 		if c.shifts == 0:
 			_card("New in town", "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
@@ -464,17 +468,21 @@ func _property() -> void:
 
 func _staff() -> void:
 	var c := career
+	if not EmpireUi.crew_pages(self):
+		return
+	EmpireUi.newcomer(self)
 	text(_list, "A hired driver earns on a matatu you are not driving. A conductor fills more seats. Pay them fairly or they leave.", 20, SOFT, true)
 	for p in c.staff:
 		var car := c.car_by(p.car)
 		var habit: Array = Career.HABITS[p.habit]
 		var mood := "Happy" if p.mood > 65.0 else ("Fine" if p.mood > 40.0 else "Unhappy")
-		var v := _card("%s, %s" % [p.name, p.role], "Skill %d of 5. %s: %s. %s" % [p.skill, habit[0], habit[1].to_lower(), "Works on %s." % c.title(car) if not car.is_empty() else "Has no vehicle."], mood, GOOD if p.mood > 40.0 else BAD)
+		var v := _card("%s, %s" % [p.name, p.role], "Skill %d of 5. %s: %s. %s" % [p.skill, habit[0], habit[1].to_lower(), "Works on %s." % c.title(car) if not car.is_empty() else ("Runs the whole fleet." if p.role == "manager" else ("At the driving school." if p.lessons > 0 else "Has no vehicle."))], mood, GOOD if p.mood > 40.0 else BAD)
 		var r := _row(v)
 		button(r, "-20", func() -> void: c.set_wage(p.uid, p.wage - 20))
 		text(r, "%s a trip\n(asks %s)" % [ksh(p.wage), Career.cash(p.ask)], 20, Color.WHITE)
 		button(r, "+20", func() -> void: c.set_wage(p.uid, p.wage + 20))
-		button(r, "Move", func() -> void: c.next_post(p.uid))
+		if p.role != "manager" and p.lessons == 0:
+			button(r, "Move", func() -> void: c.next_post(p.uid))
 		var key := "go%d" % p.uid
 		button(r, "Tap again" if _confirm == key else "Let go", func() -> void:
 			if _confirm == key:
@@ -483,8 +491,9 @@ func _staff() -> void:
 			else:
 				_confirm = key
 				_draw_page())
+		EmpireUi.training(self, p, v)
 	text(_list, "Looking for work", 26, YELLOW)
-	var full: bool = c.staff.size() >= c.cars.size() * 2
+	var full: bool = c.full_crew()
 	if full:
 		text(_list, "You have a full crew for every vehicle.", 20, SOFT)
 	for p in c.hopefuls:
@@ -495,6 +504,7 @@ func _staff() -> void:
 
 func _record() -> void:
 	var c := career
+	EmpireUi.skills(self)
 	StandingUi.about(self)
 	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Ten clean trips in a row wipe your points." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
 	_card("Trips driven: %d" % c.trips, "Best comfort %d%%. Hidden cars found: %d of %d." % [c.best_comfort, c.found.size(), CarData.CARS.values().filter(func(x: Dictionary) -> bool: return x.hidden).size()])
