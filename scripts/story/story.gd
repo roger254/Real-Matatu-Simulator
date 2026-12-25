@@ -13,6 +13,7 @@ var weekly := Weekly.new()
 var comeback := Comeback.new()
 var titles := Titles.new()
 var chapters := Chapters.new()
+var boost := Boost.new()
 var radio_on := true
 var heard: Array[String] = []   # the radio's latest lines, not saved
 var told: Array[String] = []  # what the latest trip or shift did, for the result screen
@@ -49,7 +50,10 @@ func after_trip(c: Career, r: Dictionary) -> Array:
 	var extra := comeback.after_work(w)
 	if extra > 0:
 		bill.append(["Otis's welcome back job", extra])
+	var had := weekly.total
 	var prize := weekly.after_work(w, told) if dated() else 0
+	if weekly.total > had:
+		told.append(boost.add(Boost.WEEK_STAR * (weekly.total - had)))
 	if prize > 0:
 		bill.append(["Weekly challenge stars", prize])
 	_work(c, w)
@@ -131,7 +135,7 @@ func unread(c: Career) -> int:
 
 
 func save() -> Dictionary:
-	return {"crew_jobs": jobs.save(), "family": family.save(), "chama": chama.save(), "weekly": weekly.save(), "comeback": comeback.save(), "titles": titles.save(), "chapters": chapters.save(), "radio": {"on": radio_on}}
+	return {"crew_jobs": jobs.save(), "family": family.save(), "chama": chama.save(), "weekly": weekly.save(), "comeback": comeback.save(), "titles": titles.save(), "chapters": chapters.save(), "boost": boost.save(), "radio": {"on": radio_on}}
 
 
 func restore(data: Dictionary) -> void:
@@ -142,6 +146,7 @@ func restore(data: Dictionary) -> void:
 	comeback.restore(data.get("comeback"))
 	titles.restore(data.get("titles"))
 	chapters.restore(data.get("chapters"))
+	boost.restore(data.get("boost"))
 	radio_on = Story.flag(data.radio, "on") if data.get("radio") is Dictionary else true
 
 

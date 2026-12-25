@@ -237,6 +237,7 @@ func _end(got: int) -> void:
 	var more := maxi(0, got - int(stars.get(i, 0)))
 	stars[i] = maxi(got, int(stars.get(i, 0)))
 	hub.career.money += more * PRIZE
+	hub.career.story.boost.add(more * Boost.TEST_STAR)
 	hub.save()
 	stop()
 	m.state = m.RESULT
@@ -247,6 +248,7 @@ func _end(got: int) -> void:
 	var lines: Array = [["Time", "%d s" % int(time)], ["Three stars in", "%d s, no touches" % int(TESTS[i][2])], ["Touches", str(touches)]]
 	if more > 0:
 		lines.append(["Prize", "KSh %d" % (more * PRIZE), true])
+		lines.append(["Double XP", "+ %d min" % (more * Boost.TEST_STAR)])
 	m.hud.panel(TESTS[i][0] + ": " + (["not this time", "one star", "two stars", "three stars!"][got]), lines, "Carry on")
 
 

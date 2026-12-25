@@ -47,8 +47,7 @@ func setup(m: Node) -> void:
 	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(middle)
 	var pc := PanelContainer.new()
-	var st := CareerUi.box(Color(CareerUi.INK, 0.97), 10)
-	st.set_content_margin_all(22)
+	var st := Board.page(22.0)
 	pc.add_theme_stylebox_override("panel", st)
 	middle.add_child(pc)
 	_list = VBoxContainer.new()
@@ -99,7 +98,7 @@ func _draw_page() -> void:
 	for n in _list.get_children():
 		_list.remove_child(n)
 		n.queue_free()
-	CareerUi.text(_list, "Controls", 34, Color.WHITE)
+	CareerUi.text(_list, "Controls", 40, Color.WHITE)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	_list.add_child(tabs)

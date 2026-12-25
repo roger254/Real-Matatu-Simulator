@@ -108,8 +108,8 @@ func setup(m: Node) -> void:
 
 
 static func _look(a: float) -> StyleBoxFlat:
-	var st := CareerUi.box(Color(Hud.INK, a), 10)
-	st.set_content_margin_all(20)
+	var st := Board.page(18.0)
+	st.bg_color.a = a
 	return st
 
 

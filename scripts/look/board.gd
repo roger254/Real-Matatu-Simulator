@@ -94,7 +94,7 @@ static func key(col: Color, state := "normal", lip := 4) -> StyleBoxFlat:
 			b.bg_color = col.darkened(0.14)
 			b.content_margin_top = 4 + lip
 		"disabled":
-			b.bg_color = Color(STEEL, 0.55)
+			b.bg_color = Color("23272e")          # readable on the dark pages and on the white boards
 			return b
 	if state != "pressed":
 		b.border_width_bottom = lip
@@ -108,7 +108,7 @@ static func dress(b: Button, main: bool) -> void:
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(c, INK if main else Color.WHITE)
-	b.add_theme_color_override("font_disabled_color", DIM)
+	b.add_theme_color_override("font_disabled_color", Color("a9afb9"))
 	if main:
 		b.add_theme_font_override("font", HEAD)
 

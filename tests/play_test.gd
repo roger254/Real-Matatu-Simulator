@@ -22,6 +22,7 @@ func _initialize() -> void:
 	Career.test_path = "user://play_%s.json" % part
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()
+	main.ready.connect(func() -> void: Help.fares = "hard")      # so that mistakes can be made
 	root.add_child(main)
 	await frames(5)
 	await call("_" + part)

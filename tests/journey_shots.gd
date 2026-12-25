@@ -112,11 +112,7 @@ func _run() -> void:
 			if not g.question.is_empty():
 				g.choose(g.question.answer)
 			elif not g.queue.is_empty():
-				if day == 0 and g.asked == 3 and not g.queue[0].owed:
-					g.add_note(10)
-				else:
-					g.add_note(g.queue[0].given - g.queue[0].fare)
-				g.give()
+				g.take()
 		await shot("shift_%d_done" % (day + 1))
 		await home()
 		await shot("menu_after_shift_%d" % (day + 1))

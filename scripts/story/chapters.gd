@@ -133,6 +133,7 @@ func finish(c: Career) -> void:
 	chosen = -1
 	read = false
 	c.money += PAY
+	c.story.boost.add(Boost.CHAPTER)
 	c._done()
 
 

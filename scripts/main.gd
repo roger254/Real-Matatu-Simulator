@@ -901,6 +901,7 @@ func _on_finished(r: Dictionary) -> void:
 	for x in trip.extras:
 		r.merge(x.result())
 	r["damage"] = weather.damage
+	r["boosted"] = trip.boosted
 	if _crews > 0:
 		_convoy_over(r)
 		return
@@ -913,6 +914,8 @@ func _on_finished(r: Dictionary) -> void:
 			lines.append([b[0], ("- " if b[1] < 0 else "") + "KSh " + Career.cash(absi(b[1]))])
 	lines.append(["You keep" if done.net >= 0 else "You lose", "KSh " + Career.cash(absi(done.net)), true])
 	lines.append(career.standing.line(done.standing))
+	if done.standing.xp > 0:
+		lines.append(career.standing.xp_line(done.standing))
 	if done.standing.note != "":
 		lines.append(done.standing.note)
 	lines.append_array(career.story.summary())
@@ -1007,6 +1010,7 @@ func _physics_process(dt: float) -> void:
 			if opening == null and _auto == null:
 				replay.step(dt)
 			sfx.engine(true, absf(player.speed), player.in_gas)
+			_boost(dt)
 			hud.refresh(dt, trip, player)
 			if roam:
 				roam.step(dt, player)
@@ -1034,6 +1038,22 @@ func _physics_process(dt: float) -> void:
 		traffic.clear_view(dt, cam.position, player)
 
 
+## Double XP runs only while a paid trip or a shift is on the road.
+func _boost(dt: float) -> void:
+	var b := career.story.boost
+	var on := b.on() and (state == CONDUCTING or not trip.free_drive)
+	if on:
+		trip.boosted = true
+		if b.step(dt):
+			if state == CONDUCTING:
+				conductor._tell("Double XP has run out. This shift still counts double", true)
+			else:
+				hud.say("Double XP has run out. This trip still counts double", true)
+	var clock := b.clock() if on else ""
+	hud.show_boost(clock)
+	conductor.double = clock
+
+
 func _rules_of_the_road() -> void:
 	trip.traffic_ahead = false
 	for c in traffic.cars:
@@ -1056,6 +1076,7 @@ func _conduct(dt: float) -> void:
 	if state == CONDUCTING:
 		sfx.engine(true, absf(player.speed), player.in_gas)
 		conductor.patient = coach.patient()
+		_boost(dt)
 		conductor.step(dt)
 
 
@@ -1065,7 +1086,8 @@ func _end_shift() -> void:
 	sfx.engine(false)
 	sfx.play("win")
 	var good := conductor.accuracy()
-	var pay := career.finish_shift(good, conductor.bonus + conductor.pocket - conductor.fines, conductor.right, conductor.fines > 0)
+	var hard := conductor.hard_pay()
+	var pay := career.finish_shift(good, conductor.bonus + conductor.pocket + hard - conductor.fines, conductor.right, conductor.fines > 0, trip.boosted)
 	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
 	if conductor.bonus > 0:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
@@ -1073,9 +1095,12 @@ func _end_shift() -> void:
 		lines.append(["From those who stood, and for hurrying", "+ KSh %d" % conductor.pocket])
 	if conductor.fines > 0:
 		lines.append(["Police fines", "- KSh %d" % conductor.fines])
-	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus - conductor.pocket + conductor.fines)])
+	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus - conductor.pocket - hard + conductor.fines)])
+	if hard > 0:
+		lines.append(["Every sum worked out yourself", "+ KSh %d" % hard])
 	lines.append(["You earned", "KSh %d" % pay, true])
 	lines.append(career.standing.line(career.last_shift))
+	lines.append(career.standing.xp_line(career.last_shift))
 	if career.last_shift.note != "":
 		lines.append(career.last_shift.note)
 	lines.append_array(career.story.summary())

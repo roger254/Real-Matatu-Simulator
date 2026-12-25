@@ -103,7 +103,7 @@ func plan() -> Dictionary:
 	var saved := TripSave.peek(c)
 	if TripSave.keeps(c, saved):
 		return {"road": saved.stamp[1], "head": "Your trip is waiting", "title": saved.to, "go": "Carry on",
-			"about": "%s so far. Everything is as you left it." % CareerUi.ksh(saved.fares + saved.tips), "act": func() -> void:
+			"about": "%s so far. %s" % [CareerUi.ksh(saved.fares + saved.tips), "Everything is as you left it." if saved.stamp[2] == c.active else "It waits in %s." % ("the owner's matatu" if saved.stamp[2] == -1 else c.title(c.car_by(saved.stamp[2])))], "act": func() -> void:
 				TripSave.go_back(c, saved)
 				ui.work_pressed.emit("resume")}
 	var step := Journey.objective(c)
@@ -180,6 +180,7 @@ func say(words: String) -> void:
 ## Level, standing and reputation.
 func _who() -> void:
 	var s := ui.career.standing
+	var boost := ui.career.story.boost
 	var b := _flat(func() -> void: ui.open("record" if ui.career.licensed else "work"))
 	b.name = "Who"
 	_put(b, Vector2.ZERO, Vector2(0, 20), Vector2(400, 72))
@@ -197,7 +198,7 @@ func _who() -> void:
 	stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(stars)
 	Board.icon(stars, "star", 20, Board.YELLOW)
-	CareerUi.text(stars, "Reputation %d, %s" % [s.rep, s.label().to_lower()], 20, Color.WHITE)
+	CareerUi.text(stars, "Reputation %d, %s" % [s.rep, s.label().to_lower()] if not boost.on() else "Double XP, %s left" % boost.clock(), 20, Color.WHITE)
 
 
 func _purse() -> void:

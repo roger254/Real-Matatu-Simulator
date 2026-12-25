@@ -86,7 +86,7 @@ static func now(id: String, m: Node) -> bool:
 		"menu": return known.has("radio")
 
 		"call": return g.question.get("kind", "") == "call"
-		"fare": return g.question.is_empty() and not g.queue.is_empty() and not g.queue[0].owed
+		"fare": return g.question.is_empty() and not g.queue.is_empty() and not g.queue[0].owed and g.queue[0].given > g.queue[0].fare
 		"tags": return known.has("fare") and g.question.is_empty() and g.asked >= 2 and not g.queue.is_empty() and g.inside()
 		"owed": return g.question.is_empty() and g.queue.any(func(q: Dictionary) -> bool: return q.owed)
 		"paid": return g.question.get("kind", "") == "paid"
@@ -154,8 +154,10 @@ static func words(id: String, m: Node) -> String:
 		"fare":
 			var q: Dictionary = m.conductor.queue[0]
 			var back: int = q.given - q.fare
-			if Help.change:
+			if Help.fares == "easy":
 				return "The fare is KSh %d and they gave you %d. Tap the button, and %d goes back to them." % [q.fare, q.given, back]
+			if Help.fares == "normal":
+				return "The fare is KSh %d and they gave you %d. Make up %d from notes and coins, then \"Give change\". You can make this easier or harder under Help options." % [q.fare, q.given, back]
 			return "The fare is KSh %d and they gave you %d, so %d goes back. Tap notes until your change is right, then \"Give change\"." % [q.fare, q.given, back]
 		"target": return say.format({"target": Career.cash(m.trip.target)})
 		"payday": return say.format({"pay": CareerUi.ksh(m.career.money)})
