@@ -28,7 +28,7 @@ const ALL := {
 		"layout": ["city_a", "city_b", "city_a~", "city_b~", "town_a", "town_b", "town_a~", "town_b~", "estate_a", "estate_b", "estate_a~", "estate_b", "estate_a"],
 		"mirror": 0.0, "potholes": 7,
 		# Back roads: after which stage you can turn off, what it is called, and how many stretches it has.
-		"back": {1: ["Juja Road", 2], 2: ["Baba Dogo Road", 3]}, "road": "Thika Road",
+		"back": {1: ["Juja Road", 2], 2: ["Baba Dogo Road", 3]}, "road": "Thika Road", "bearing": 40.0,
 	},
 	"rongai": {
 		"name": "Rongai", "about": "Langata Road and Magadi Road. Hills, speed bumps and the national park. Fares are higher, and so is the fuel.",
@@ -40,7 +40,7 @@ const ALL := {
 		"layout": ["city_b", "city_a~", "town_b~", "town_a", "estate_b~", "estate_a", "park_a", "park_b", "park_a", "park_b", "rongai_a", "rongai_b", "rongai_a~", "rongai_b~", "rongai_a"],
 		# The way back is the same road seen from the other end: s becomes mirror - s, and "past" is what lies beyond the first stage.
 		"mirror": 2600.0, "past": "city_a", "potholes": 22,
-		"back": {0: ["Lusaka Road", 3], 1: ["Mbagathi Way", 2]}, "road": "Langata Road",
+		"back": {0: ["Lusaka Road", 3], 1: ["Mbagathi Way", 2]}, "road": "Langata Road", "bearing": 215.0,
 		# [s, value] pairs, joined smoothly.
 		"height": [[330.0, 0.0], [540.0, -6.0], [670.0, -6.0], [900.0, 3.0], [1120.0, 3.0], [1330.0, 15.0], [1420.0, 15.0], [1580.0, 6.0], [1700.0, 6.0], [1880.0, -5.0], [1960.0, -5.0], [2230.0, 6.0], [2420.0, 6.0], [2500.0, 8.0]],
 		"heading": [[100.0, 0.0], [330.0, 0.38], [480.0, 0.38], [760.0, -0.2], [900.0, -0.2], [1100.0, 0.1], [1650.0, -0.2], [1700.0, -0.2], [1880.0, 0.42], [2060.0, 0.05], [2200.0, 0.05], [2460.0, -0.3]],

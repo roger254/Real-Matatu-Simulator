@@ -20,6 +20,8 @@ var traffic: Traffic
 var trip: Trip
 var jams: Jams
 var hud: Hud
+var mini: MiniMap
+var area: AreaMap
 var sfx: Sfx
 var cam: Camera3D
 var sun: DirectionalLight3D
@@ -111,6 +113,14 @@ func _ready() -> void:
 	otis.npc = true
 	otis.main = self
 	add_child(otis)
+	MapData.roads()              # before the first trip: it borrows the numbers in Route
+	mini = MiniMap.new()
+	mini.tapped.connect(_open_map)
+	hud._game.add_child(mini)
+	area = AreaMap.new()
+	add_child(area)
+	area.setup(career, career_ui)
+	area.closed.connect(_map_closed)
 	career.changed.connect(_dress)
 	_new_trip()
 	if "--autodrive" in args:
@@ -335,13 +345,33 @@ func _pause() -> void:
 			"Pull into the marked bay on the left at each stage to load passengers."], "Carry on")
 
 
+func _open_map() -> void:
+	if state == DRIVING:
+		_paused_from = state
+		state = PAUSED
+		sfx.engine(false)
+		hud.show_game(false)
+		hud._panel.visible = false
+		area.open(route, player, jams)
+	elif state == MENU:
+		area.open()
+
+
+func _map_closed() -> void:
+	if state == PAUSED:
+		_panel_pressed()
+
+
 func _horn() -> void:
 	sfx.play("horn")
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if hud:
+		if area and area.is_open():
+			if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+				area.close()
+		elif hud:
 			_pause()
 
 
@@ -387,6 +417,7 @@ func _physics_process(dt: float) -> void:
 		if state == DRIVING:
 			sfx.engine(true, absf(player.speed), player.in_gas)
 			hud.refresh(dt, trip, player)
+			mini.show_drive(route, player, traffic, jams, trip)
 			_junction()
 	_camera(dt)
 
@@ -444,6 +475,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 			KEY_H: _horn()
 			KEY_C: cam_mode = (cam_mode + 1) % 3
 			KEY_ESCAPE: _pause()
+			KEY_M: area.close() if area.is_open() else _open_map()
 
 
 func _camera(dt: float) -> void:
