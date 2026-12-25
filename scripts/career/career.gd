@@ -32,13 +32,6 @@ const UPGRADES := {
 	"seats": ["Seats and Wi-Fi", 3000, "Happy passengers tip 25% more"],
 	"sound": ["Sound and lights", 3000, "One more passenger waits for you at every stage"],
 }
-const PAINTS := {
-	"original": ["Original", Color.WHITE], "blue": ["Blue", Color("1b4fa8")], "green": ["Green", Color("0f7040")],
-	"cream": ["Cream", Color("e6e0cf")], "purple": ["Purple", Color("5a2a92")], "night": ["Night", Color("24272e")],
-	# Earned in the story, never for sale: the third value is the chapter.
-	"golden": ["Golden hour", Color("c98a2c"), "photo"], "chalk": ["Chalkboard", Color("33514a"), "teacher"], "dusk": ["Last light", Color("8c3a58"), "oldroute"],
-}
-const PAINT_COST := 800
 
 # id -> [name, price, places for cars]
 const GARAGES := {
@@ -81,12 +74,17 @@ var rng := RandomNumberGenerator.new()
 var money := 0
 var standing := Standing.new()     # reputation, level and the plan for the day
 var story := Story.new()             # jobs from the crew, home, savings group and the rest
+var workshop := Workshop.new()     # parts fitted to each car
 var fares := FareBoard.new()
 var comments := Comments.new()
+var night := NightShift.new()
+var lost := LostFound.new()
 var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var hustle := ""                  # the side job picked for the next trip
 var station := "gospel"           # the radio, as it was left
+var dream := ""                   # what the player saves for, see Dream
+var opened := false               # the opening has been played
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
 var far_trips := {}           # route -> trips, for the routes after Rongai
@@ -122,6 +120,7 @@ var fuel_card := 0.0                # fuel already paid for, in shillings at the
 func _init(save_path := PATH) -> void:
 	path = save_path if test_path == "" else test_path
 	rng.randomize()
+	workshop.earned = story.chapters.has_paint
 
 
 # ---- Moving up
@@ -183,6 +182,25 @@ func pick_riders(anyone: bool) -> void:
 	_done()
 
 
+## Takes back what a passenger left behind. A story starts.
+func return_lost() -> bool:
+	if lost.found == "" or not _spend(LostFound.THINGS[lost.found].cost):
+		return false
+	lost.take_back()
+	standing._move(LostFound.THANKS)
+	_done()
+	return true
+
+
+func keep_lost() -> void:
+	if lost.found == "":
+		return
+	money += LostFound.THINGS[lost.found].keep
+	lost.keep()
+	standing._move(-LostFound.SHAME)
+	_done()
+
+
 ## What a trip burns, at the normal price.
 func fuel_need(car: Dictionary) -> float:
 	return fuel_cost(car) * Route.ALL[route_now()].fuel
@@ -190,6 +208,23 @@ func fuel_need(car: Dictionary) -> float:
 
 func trip_fuel(car: Dictionary) -> int:
 	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price / 10.0) * 10
+
+
+## The dream was pinned or changed.
+func pinned() -> void:
+	_done()
+
+
+## A trip was left halfway: no pay, but the fines, the points and the knocks stay.
+func leave_trip(offences: Array, fine: int, wear: float, uid: int) -> void:
+	money = maxi(0, money - fine)
+	var car := car_by(uid)
+	if not car.is_empty():
+		car.wear = minf(100.0, car.wear + wear)
+	if not offences.is_empty():
+		_add_points(offences)
+	news.append("You left a trip halfway, so nobody paid." + (" The fines came to KSh %s." % cash(fine) if fine > 0 else ""))
+	_done()
 
 
 ## Fuel for a free roam, by distance.
@@ -234,13 +269,20 @@ func pay_for_licence() -> bool:
 
 ## One trip driven by the player. Returns the lines of the bill and the final sum.
 func finish_trip(r: Dictionary) -> Dictionary:
+	var at_night: bool = r.get("night", false)
 	if way_back(route_now()):
 		standing.days += 1
 	var moved := standing.after_trip(r)
 	fares.after_trip(r)
 	var said := comments.after_trip(r, rng)
-	trips += 1
-	if route_now() == "rongai":
+	# A night shift comes between two days: it moves neither the day nor the way back.
+	if at_night:
+		night.after(standing.days)
+	else:
+		trips += 1
+	if at_night:
+		pass
+	elif route_now() == "rongai":
 		rongai_trips += 1
 	elif route_now() != Route.FIRST:
 		far_trips[route_now()] = far_trips.get(route_now(), 0) + 1
@@ -285,14 +327,21 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	if r.fines > 0:
 		bill.append(["Fines", -int(r.fines)])
 		net -= int(r.fines)
+	for extra: Array in [["Tea to stay awake", r.get("tea", 0)], ["Cleaning the seats", r.get("cleaning", 0)]]:
+		if extra[1] > 0:
+			bill.append([extra[0], -int(extra[1])])
+			net -= int(extra[1])
 	if not car.is_empty() and car.loan > 0:
 		var due := _pay_loan(car, money + net)
 		bill.append(["Loan repayment", -due])
 		net -= due
 	money = maxi(0, money + net)
+	var left := lost.after_trip(r.get("carried", 0), rng)
+	money += left.get("money", 0)
+	standing._move(left.get("rep", 0))
 	_add_points(r.get("offences", []))
 	_round()
-	return {"bill": bill, "net": net, "standing": moved, "comment": said}
+	return {"bill": bill, "net": net, "standing": moved, "comment": said, "lost": left}
 
 
 func tip_factor() -> float:
@@ -406,6 +455,7 @@ func buy_car(id: String, on_loan: bool) -> bool:
 	car.loan = cost - down
 	car.pay = ceili(car.loan / float(LOAN_TRIPS))
 	stage = "owner"
+	Dream.bought(self)
 	_done()
 	return true
 
@@ -428,6 +478,7 @@ func value(car: Dictionary) -> int:
 	for u: String in car.up:
 		for i in level(car, u):
 			v += UPGRADES[u][1] * (i + 1) * 0.4
+	v += workshop.worth(car)
 	return int(v * (1.0 - car.wear * 0.004) / 10.0) * 10
 
 
@@ -437,6 +488,7 @@ func sell_car(uid: int) -> bool:
 		return false
 	money += value(car) - int(car.loan)
 	cars.erase(car)
+	workshop.forget(uid)
 	for p in staff:
 		if p.car == uid:
 			p.car = -1
@@ -477,15 +529,22 @@ func upgrade(uid: int, what: String) -> bool:
 	return true
 
 
-func paint_cost(colour: String) -> int:
-	return 0 if PAINTS[colour].size() > 2 else PAINT_COST
-
-
 func paint(uid: int, colour: String) -> bool:
 	var car := car_by(uid)
-	if car.is_empty() or car.paint == colour or not PAINTS.has(colour) or not story.chapters.has_paint(colour) or not _spend(paint_cost(colour)):
+	return not car.is_empty() and car.paint != colour and fit_parts(uid, {"paint": colour})
+
+
+## Buys and fits a set-up from the workshop, {slot: option}, all or nothing.
+func fit_parts(uid: int, wanted: Dictionary) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or wanted.is_empty():
 		return false
-	car.paint = colour
+	for slot: String in wanted:
+		if not Workshop.fits(slot, wanted[slot], car.id) or (Workshop.COLOUR_SLOTS.has(slot) and not workshop.open_colour(wanted[slot])):
+			return false
+	if not _spend(workshop.total(car, wanted)):
+		return false
+	workshop.put_on(car, wanted)
 	_done()
 	return true
 
@@ -501,21 +560,28 @@ func title(car: Dictionary) -> String:
 	return car.name if car.name != "" else info(car).name
 
 
-## What the player's car can do now. Worn cars pull worse, up to a quarter less.
-func mods(car: Dictionary) -> Dictionary:
+## What the player's car can do now. Worn cars pull worse, up to a quarter less. set_up is for trying parts out.
+func mods(car: Dictionary, set_up := {}) -> Dictionary:
 	if car.is_empty():
 		return {}
 	var tired: float = 1.0 - maxf(0.0, car.wear - 50.0) * 0.005
-	return {"top_speed": (1.0 + 0.04 * level(car, "engine")) * tired, "accel": (1.0 + 0.08 * level(car, "engine")) * tired,
-		"brake": 1.0 + 0.08 * level(car, "brakes"), "grip": 1.0 + 0.07 * level(car, "tyres")}
+	var e := _effects(car, set_up)
+	return {"top_speed": (1.0 + 0.04 * level(car, "engine")) * tired * (1.0 + e.get("top", 0.0)),
+		"accel": (1.0 + 0.08 * level(car, "engine")) * tired * (1.0 + e.get("accel", 0.0)),
+		"brake": (1.0 + 0.08 * level(car, "brakes")) * (1.0 + e.get("brake", 0.0)), "grip": (1.0 + 0.07 * level(car, "tyres")) * (1.0 + e.get("grip", 0.0)),
+		"dirt": 1.0 + e.get("dirt", 0.0), "wet": 1.0 + e.get("wet", 0.0), "holes": 1.0 + e.get("holes", 0.0)}
 
 
-func comfort_factor(car: Dictionary) -> float:
-	return 1.0 if car.is_empty() else info(car).comfort * (1.0 + 0.15 * level(car, "suspension"))
+func _effects(car: Dictionary, set_up: Dictionary) -> Dictionary:
+	return Workshop.effects(workshop.fit(car) if set_up.is_empty() else set_up)
 
 
-func fuel_cost(car: Dictionary) -> int:
-	return int(FUEL * info(car).fuel * (1.0 - 0.1 * level(car, "saver")) / 10.0) * 10
+func comfort_factor(car: Dictionary, set_up := {}) -> float:
+	return 1.0 if car.is_empty() else info(car).comfort * (1.0 + 0.15 * level(car, "suspension")) * (1.0 + _effects(car, set_up).get("comfort", 0.0))
+
+
+func fuel_cost(car: Dictionary, set_up := {}) -> int:
+	return int(FUEL * info(car).fuel * (1.0 - 0.1 * level(car, "saver")) * (1.0 + _effects(car, set_up).get("fuel", 0.0)) / 10.0) * 10
 
 
 func repair_cost(car: Dictionary) -> int:
@@ -601,6 +667,7 @@ func buy_home() -> bool:
 		return false
 	home += 1
 	_place_held()
+	Dream.bought(self)
 	_done()
 	return true
 
@@ -780,7 +847,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -816,9 +883,13 @@ func load_save() -> void:
 	fares.restore(data.get("fares"))
 	comments.restore(data.get("comments"))
 	standing.restore(data.get("standing"), trips, shifts, trust)
+	night.restore(data.get("night"), standing.days)
+	lost.restore(data.get("lost"))
 	story.restore(data)
 	station = data.station if data.get("station") in Radio.ORDER else "gospel"
 	roadside = data.roadside if data.get("roadside") is Dictionary else {}
+	dream = data.dream if Dream.valid(data.get("dream")) else ""
+	opened = data.get("opened") == true
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
@@ -841,7 +912,8 @@ func load_save() -> void:
 				if UPGRADES.has(u):
 					up[u] = clampi(int(c.up[u]), 0, MAX_LEVEL)
 			cars.append({"uid": int(c.uid), "id": c.id, "up": up, "wear": clampf(c.get("wear", 0.0), 0.0, 100.0), "name": str(c.get("name", "")).left(16),
-				"paint": c.get("paint") if PAINTS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
+				"paint": c.get("paint") if Workshop.COLOURS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
+	workshop.restore(data.get("workshop"), cars)
 	staff = _people(data.get("staff", []))
 	hopefuls = _people(data.get("hopefuls", []))
 	if hopefuls.is_empty():

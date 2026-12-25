@@ -62,7 +62,8 @@ func _arrive_at(i: int) -> void:
 
 
 func _wait(dt: float, i: int) -> void:
-	if _came >= MOST:
+	var express := trip.hustle != null and trip.hustle.id == "express"
+	if _came >= MOST or express and i > 0:
 		return
 	_next -= dt
 	if _next > 0.0:
@@ -73,7 +74,7 @@ func _wait(dt: float, i: int) -> void:
 	var who := Vehicles.person(trip.rng)
 	trip.add_child(who)
 	trip._stand(who, i, 1)
-	trip.waiting[i].append({"node": who, "dest": trip.rng.randi_range(i + 1, trip.last_stage)})
+	trip.waiting[i].append({"node": who, "dest": trip.last_stage if express else trip.rng.randi_range(i + 1, trip.last_stage)})
 
 
 func _rival_leaves(i: int) -> void:
@@ -128,6 +129,9 @@ func _show(filling: bool) -> void:
 	_card_box.get_parent().visible = filling
 	if not filling:
 		return
+	# Beside the card about people for other routes when that is up, so neither covers the steering.
+	var beside: bool = trip.riders != null and trip.riders._panel != null and trip.riders._panel.visible
+	_card_box.get_parent().position = Vector2(LEFT + (WIDE + 16.0 if beside else 0.0), hud.left_bottom() + 10.0)
 	var free := trip.seats - trip.aboard.size()
 	_free.text = "%d seat%s free. %s" % [free, "" if free == 1 else "s", "Nobody else is coming." if _came >= MOST else "Wait for more, or go?"]
 	_rival.visible = _has_rival

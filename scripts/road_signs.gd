@@ -76,6 +76,14 @@ func _refresh() -> void:
 				lamp.visible = colour == now
 
 
+## The safe colours were switched on or off.
+func recolour() -> void:
+	for crossing in _lamps:
+		for colour: String in crossing:
+			for lamp: MeshInstance3D in crossing[colour]:
+				lamp.material_override.albedo_color = Help.light(colour)
+
+
 func _limit(k: Kit, s: float, kmh: int) -> void:
 	_disc(k, s, 0 if kmh == 50 else 1, 2.5, 0.75)
 
@@ -136,7 +144,7 @@ func _head(k: Kit, c: Vector3, b: Basis) -> void:
 		lamp.mesh = disc
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = COLOURS[colour]
+		m.albedo_color = Help.light(colour)
 		lamp.material_override = m
 		lamp.transform = Transform3D(b * Basis(Vector3.RIGHT, PI * 0.5), q + b * Vector3(0, 0, 0.012))
 		lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
