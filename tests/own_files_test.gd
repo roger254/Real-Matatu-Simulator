@@ -4,6 +4,9 @@ extends SceneTree
 
 const DIR := "user://own_files_test"
 
+## The upper edge of the number plate on the back of each model. Above it the picture may begin.
+const PLATE := {"matatu": 0.8, "nyota": 0.575, "sungura": 0.615, "mzee": 0.715, "shamba": 0.775, "kifaru": 0.715, "umeme": 0.615}
+
 var _bad := 0
 
 
@@ -178,6 +181,8 @@ func _game() -> void:
 		main.garage._pictured(car)
 		var sheets: Array = main.player._body.get_node("parts").get_children().filter(func(n: Node) -> bool: return n.is_in_group("own_picture"))
 		ok(sheets.size() == 6 and sheets.all(func(n: MeshInstance3D) -> bool: return n.get_aabb().size.length() < 4.0), "%s wears it on both sides and the back" % id)
+		var low: float = sheets.filter(func(n: MeshInstance3D) -> bool: return n.get_aabb().size.z < n.get_aabb().size.x).map(func(n: MeshInstance3D) -> float: return n.get_aabb().position.y).min()
+		ok(low > PLATE[CarData.CARS[id].model], "%s: the number plate stays in sight below it" % id)
 		main.garage.close()
 	var r: Radio = main.radio
 	r.station = "benga"

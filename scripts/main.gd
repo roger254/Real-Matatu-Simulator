@@ -52,12 +52,15 @@ var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
 var tester: CanvasLayer       # the tester menu, null in the public version
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
 
 func _ready() -> void:
+	# Arrows and stars, which the letters lack and a browser cannot lend.
+	ThemeDB.fallback_font.fallbacks = [load("res://assets/fonts/signs.ttf")]
 	var args := OS.get_cmdline_user_args()
 	career = Career.new("user://autodrive.json" if "--autodrive" in args else Career.slot)
 	if "--autodrive" in args:
@@ -428,8 +431,7 @@ func _next_road(label: String) -> void:
 	player.locked = false
 	player.speed = speed
 	await get_tree().process_frame
-	if state == TURNING:
-		state = DRIVING
+	_turned()
 	hud.fade(false)
 
 
@@ -464,8 +466,7 @@ func _take_back_road(from: int, label: String) -> void:
 	_cam_yaw = player.yaw
 	_camera(1.0)
 	await get_tree().process_frame
-	if state == TURNING:
-		state = DRIVING
+	_turned()
 	hud.fade(false)
 
 
@@ -623,8 +624,19 @@ func _on_start() -> void:
 	hud.show_game(true)
 
 
+## The new road is there. If the phone was put away meanwhile, the game waits for its player.
+func _turned() -> void:
+	if state == TURNING:
+		state = DRIVING
+		if _away:
+			_pause()
+	_away = false
+
+
 func _pause() -> void:
 	if state == TURNING:
+		_save_trip()
+		_away = opening == null
 		return
 	if state == DRIVING or state == CONDUCTING:
 		_save_trip()
@@ -666,7 +678,7 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
 			# Android may close the game any time after this.
-			if hud and state in [DRIVING, CONDUCTING]:
+			if hud and state in [DRIVING, CONDUCTING, TURNING]:
 				_pause()
 			elif hud and state == PAUSED and _paused_from == DRIVING:
 				_save_trip()
@@ -680,14 +692,18 @@ func _notification(what: int) -> void:
 
 ## The back button of the phone closes whatever is open, and leaves the game only from the menu.
 func _back() -> void:
-	if help_ui.is_open():
+	if tester and tester.is_open():
+		tester.close()
+	elif help_ui.is_open():
 		help_ui.close()
 	elif area.is_open():
 		area.close()
 	elif state in [DRIVING, CONDUCTING]:
 		_pause()
 	elif state == PAUSED:
-		_panel_pressed()
+		# Without the panel something else is on top, such as a repair, and that has to be finished.
+		if hud._panel.visible:
+			_panel_pressed()
 	elif state == RESULT:
 		_panel_pressed(true)
 	elif state == MENU and garage.visible:
