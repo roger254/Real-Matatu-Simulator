@@ -6,6 +6,7 @@ signal crashed(strength: float)
 
 const AHEAD := 230.0
 const BEHIND := 90.0
+const GHOST := 0.14           # how much of a vehicle is left when it hides the player's car
 
 var route: Route
 var signs: RoadSigns
@@ -36,7 +37,8 @@ func setup(r: Route, player_s: float) -> void:
 func _add(kind: String, dir: int, s: float) -> Dictionary:
 	var v := Vehicles.traffic(kind, rng)
 	add_child(v.node)
-	var c := {"node": v.node, "length": v.length, "width": v.width, "kind": kind, "dir": dir, "s": s, "d": 0.0, "v": 8.0, "want": 10.0, "push": 0.0, "lane": 0.0}
+	var c := {"node": v.node, "length": v.length, "width": v.width, "kind": kind, "dir": dir, "s": s, "d": 0.0, "v": 8.0, "want": 10.0, "push": 0.0, "lane": 0.0,
+		"box": _bounds(v.node), "fade": 1.0}
 	_assign(c)
 	cars.append(c)
 	return c
@@ -133,6 +135,56 @@ func step(dt: float, p: Player) -> void:
 			c.node.rotation = Vector3(atan(route.slope_at(c.s)) * c.dir, yaw if c.dir == 1 else yaw + PI, 0.0)
 		if c.dir == 1 and c.node.visible:
 			_touch(c, p)
+
+
+func _bounds(n: Node3D) -> AABB:
+	var box := AABB()
+	for m: MeshInstance3D in _meshes(n):
+		var t := Transform3D.IDENTITY
+		var up: Node = m
+		while up != n:
+			t = (up as Node3D).transform * t
+			up = up.get_parent()
+		var b := t * m.get_aabb()
+		box = b if box.size == Vector3.ZERO else box.merge(b)
+	return box
+
+
+func _meshes(n: Node) -> Array[Node]:
+	var out := n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D:
+		out.append(n)
+	return out
+
+
+## Turns any vehicle standing between the camera and the player's car into a faint outline.
+func clear_view(dt: float, eye: Vector3, p: Player) -> void:
+	var back := p.position - Route.forward(p.yaw) * p.length * 0.45
+	var side := Route.right(p.yaw) * p.width * 0.4
+	for c in cars:
+		var blocks := false
+		if c.node.visible and absf(c.s - p.s) < 40.0:
+			var into: Transform3D = c.node.transform.affine_inverse()
+			var box: AABB = c.box.grow(0.2 if c.fade == 1.0 else 0.6)
+			var from := into * eye
+			for to: Vector3 in [back + Vector3.UP * 1.1, back + side + Vector3.UP * 1.4, back - side + Vector3.UP * 1.4]:
+				blocks = blocks or box.has_point(from) or box.intersects_segment(from, into * to) != null
+		var fade := move_toward(c.fade, GHOST if blocks else 1.0, dt * 4.0)
+		if fade != c.fade:
+			_fade(c, fade)
+
+
+func _fade(c: Dictionary, fade: float) -> void:
+	c.fade = fade
+	if not c.has("ghost"):
+		var ghost := StandardMaterial3D.new()
+		ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		ghost.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		c.ghost = ghost
+		c.parts = _meshes(c.node).map(func(m: MeshInstance3D) -> Array: return [m, m.material_override])
+	c.ghost.albedo_color = Color(0.8, 0.84, 0.9, minf(fade, 0.6))
+	for part: Array in c.parts:
+		part[0].material_override = c.ghost if fade < 1.0 else part[1]
 
 
 func _touch(c: Dictionary, p: Player) -> void:

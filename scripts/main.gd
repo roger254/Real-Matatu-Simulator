@@ -399,6 +399,8 @@ func _physics_process(dt: float) -> void:
 			hud.refresh(dt, trip, player)
 			_junction()
 	_camera(dt)
+	if state != MENU:
+		traffic.clear_view(dt, cam.position, player)
 
 
 func _rules_of_the_road() -> void:
