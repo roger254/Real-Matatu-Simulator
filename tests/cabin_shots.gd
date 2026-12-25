@@ -20,6 +20,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	for i in 5:
 		await process_frame
+	Help.fares = "hard"
 	main._on_work("conduct")
 	var g: ConductorGame = main.conductor
 	await create_timer(1.5).timeout

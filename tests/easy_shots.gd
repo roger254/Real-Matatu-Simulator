@@ -30,13 +30,16 @@ func _initialize() -> void:
 	main.help_ui.open()
 	main.help_ui.show_tab("fares")
 	await snap("options")
-	main.help_ui._pick("change", true)
+	main.help_ui._pick("fares", "easy")
 	main.help_ui.close()
 	main._on_work("conduct")
 	var g: ConductorGame = main.conductor
 	await play(400)
 	await snap("easy_call")
 	g.choose(g.question.answer)
+	for q: Dictionary in g.queue:
+		q.fare = 70
+		q.given = 200
 	g.take()
 	g.take()
 	await play(20)
@@ -44,9 +47,25 @@ func _initialize() -> void:
 	main.help_ui._pick("big", true)
 	await play(5)
 	await snap("easy_big")
-	Help.change = false
-	g.helped()
-	await snap("change_big")
+	for size: String in ["", "_big"]:
+		main.help_ui._pick("big", size != "")
+		Help.fares = "normal"
+		g._empty_tray()
+		g.queue[0].given = 200
+		g.helped()
+		await play(3)
+		await snap("normal_start" + size)
+		g.add_note(100)
+		await snap("normal_part" + size)
+		g.add_note(20)
+		g.add_note(10)
+		await snap("normal_exact" + size)
+		Help.fares = "hard"
+		g.helped()
+		await snap("hard" + size)
+		g.queue[0].given = g.queue[0].fare
+		g.helped()
+		await snap("pays_exactly" + size)
 	g._ask_call()
 	await snap("call_big")
 	main.area.open()

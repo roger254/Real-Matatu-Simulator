@@ -1057,7 +1057,8 @@ func _end_shift() -> void:
 	sfx.engine(false)
 	sfx.play("win")
 	var good := conductor.accuracy()
-	var pay := career.finish_shift(good, conductor.bonus + conductor.pocket - conductor.fines, conductor.right, conductor.fines > 0)
+	var hard := conductor.hard_pay()
+	var pay := career.finish_shift(good, conductor.bonus + conductor.pocket + hard - conductor.fines, conductor.right, conductor.fines > 0)
 	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
 	if conductor.bonus > 0:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
@@ -1065,7 +1066,9 @@ func _end_shift() -> void:
 		lines.append(["From those who stood, and for hurrying", "+ KSh %d" % conductor.pocket])
 	if conductor.fines > 0:
 		lines.append(["Police fines", "- KSh %d" % conductor.fines])
-	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus - conductor.pocket + conductor.fines)])
+	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus - conductor.pocket - hard + conductor.fines)])
+	if hard > 0:
+		lines.append(["Every sum worked out yourself", "+ KSh %d" % hard])
 	lines.append(["You earned", "KSh %d" % pay, true])
 	lines.append(career.standing.line(career.last_shift))
 	if career.last_shift.note != "":

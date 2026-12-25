@@ -11,6 +11,7 @@ const NOTES := [500, 200, 100, 50, 20, 10]
 const MONEY := {500: Color("8a4a2c"), 200: Color("2f5596"), 100: Color("74458a"), 50: Color("2f7550"), 20: Color("5d646f"), 10: Color("806118")}
 const PATIENCE := 22.0        # at the shortest. Help.wait makes it longer.
 const CALL_BONUS := 20
+const HARD_PAY := 50          # at most, for a shift with every sum worked out by yourself
 const CARD := 470.0
 const STAND_PAY := 25         # yours for each one who stands: the owner never hears of them
 const HURRY_PAY := 40         # for each stage reached in a hurry
@@ -24,6 +25,11 @@ var right := 0
 var asked := 0
 var bonus := 0
 var tray := 0
+var _given: Array[int] = []          # the notes and coins in the tray, in the order they went in
+var _own_sums := true               # every sum of this shift was worked out by the player
+var _notes := {}                    # note -> Button
+var _give: Button
+var _undo: Button
 var question := {}                  # {text, options, answer, kind, seat}
 var _player: Player
 var _look: Button
@@ -124,10 +130,11 @@ func start(t: Trip, p: Player) -> void:
 	bonus = 0
 	pocket = 0
 	fines = 0
+	_own_sums = Help.fares == "hard"
 	_last_stage = 0
 	otis.hurry = false
 	_choices()
-	tray = 0
+	_empty_tray()
 	_since_check = 0
 	_stage_called = -1
 	_wait = 0.0
@@ -147,6 +154,8 @@ func _on_boarded(dest: int, paid: int) -> void:
 		pocket += STAND_PAY
 	var notes := [100, 200, 200, 500, 1000].filter(func(n: int) -> bool: return n > paid)
 	var note: int = notes[randi() % notes.size()]
+	if randf() < Help.FARES[Help.fares][2]:
+		note = paid              # the exact fare, no change needed
 	queue.append({"seat": who.seat, "dest": dest, "fare": paid, "given": note, "owed": false, "wait": 0.0})
 	cabin.hold(who.seat, note)
 	if queue.size() == 1 and question.is_empty():
@@ -211,6 +220,7 @@ func _leavers_first() -> void:
 ## The help options have changed.
 func helped() -> void:
 	Help.grow(_root)
+	_own_sums = _own_sums and Help.fares == "hard"
 	if visible or is_instance_valid(cabin):
 		_show()
 
@@ -333,6 +343,8 @@ func step(dt: float) -> void:
 		if otis.hurry:
 			pocket += HURRY_PAY
 			_tell("Early! + KSh %d for you" % HURRY_PAY, true)
+	if Help.big:                # larger words, and the Menu button must still fit
+		_score.text = "Paid: %d of %d" % [trip.aboard.size() - queue.size(), trip.aboard.size()]
 	var hold := holding()
 	if hold:
 		_head.text += ". Otis waits for fares"
@@ -375,7 +387,7 @@ func _tell(words: String, good: bool) -> void:
 
 
 func _next() -> void:
-	tray = 0
+	_empty_tray()
 	_wait = 0.0
 	_show()
 
@@ -417,20 +429,55 @@ func choose(option: String) -> void:
 
 
 func add_note(n: int) -> void:
+	if queue.is_empty() or Help.fares == "normal" and tray + n > change_due():
+		return
+	_given.append(n)
 	tray += n
-	if _tray_label:
-		_tray_label.text = "Your change: KSh %d" % tray
+	_tray_changed()
 
 
-## The help option: the fare is taken and the right change goes back in one tap.
+## Takes back the last note.
+func undo() -> void:
+	if not _given.is_empty():
+		tray -= _given.pop_back()
+		_tray_changed()
+
+
+func _empty_tray() -> void:
+	tray = 0
+	_given.clear()
+
+
+## What the passenger at the front must get back.
+func change_due() -> int:
+	return queue[0].given - queue[0].fare if not queue.is_empty() else 0
+
+
+func _tray_changed() -> void:
+	if _tray_label == null:
+		return
+	var sum := " + ".join(_given.map(func(n: int) -> String: return str(n)))
+	var to_go := change_due() - tray
+	if Help.fares == "normal":
+		_tray_label.text = "%s. Exactly right!" % sum if to_go == 0 else ("%s, %d to go" % [sum, to_go] if tray > 0 else "Tap notes and coins to make it up")
+		_tray_label.add_theme_color_override("font_color", Color("1f6b43") if to_go == 0 else Board.INK)
+		for n: int in _notes:
+			_notes[n].disabled = n > to_go
+	else:
+		_tray_label.text = "Your change: KSh %d" % tray if _given.size() < 2 else "%s = %d" % [sum, tray]
+	_undo.disabled = _given.is_empty()
+	_give.disabled = Help.fares == "normal" and to_go != 0
+
+
+## One tap: the exact fare, or the fare and the right change on Easy.
 func take() -> void:
 	if not queue.is_empty():
-		tray = queue[0].given - queue[0].fare
+		tray = change_due()
 		give()
 
 
 func give() -> void:
-	if queue.is_empty() or not question.is_empty():
+	if queue.is_empty() or not question.is_empty() or Help.fares == "normal" and tray != change_due():
 		return
 	var q: Dictionary = queue.pop_front()
 	var due: int = q.given - q.fare
@@ -438,7 +485,7 @@ func give() -> void:
 	asked += 0 if q.owed else 1
 	if tray == due:
 		right += 0 if q.owed else 1
-		_tell("Asante! Exactly KSh %d." % due, true)
+		_tell("Asante! Exactly KSh %d." % due if due > 0 else "Asante! The exact fare.", true)
 	elif tray < due:
 		# They keep an "Owed" tag until you give them the rest.
 		_tell("Hey! My change is KSh %d short." % (due - tray), false)
@@ -460,6 +507,11 @@ func give() -> void:
 		_since_check = 0
 		_ask_paid()
 	_next()
+
+
+## Extra pay on Hard, if it was Hard from the first fare to the last.
+func hard_pay() -> int:
+	return int(round(accuracy() * HARD_PAY / 10.0)) * 10 if _own_sums and right > 0 else 0
 
 
 ## Share of the work done right. People left waiting at the end count half.
@@ -492,6 +544,7 @@ func _fill() -> void:
 		c.queue_free()
 	_tray_label = null
 	_bar = null
+	_notes.clear()
 	if question.is_empty() and queue.is_empty():
 		CareerUi.text(_box, "Everyone has paid. Enjoy the ride.", 24, Board.FADED, true)
 		return
@@ -520,19 +573,22 @@ func _fill() -> void:
 		_top(q.seat, "Seat %d is still owed change" % q.seat)
 		CareerUi.text(_box, "Give KSh %d" % q.given, 34, Board.RED)
 	else:
-		_top(q.seat, "Gives you KSh %d" % q.given)
+		_top(q.seat, ("Gives you KSh %d" if q.given > q.fare else "Pays exactly KSh %d") % q.given)
 		var row := HBoxContainer.new()
 		_box.add_child(row)
 		var to := CareerUi.text(row, "Fare to %s" % trip.route.stage_name(q.dest), 21, Board.FADED)
 		to.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		to.clip_text = true
 		CareerUi.text(row, "KSh %d" % q.fare, 32, Board.INK)
-	if Help.change:
-		var due: int = q.given - q.fare
-		var one := CareerUi.button(_box, "Give KSh %d" % due if q.owed else "Take %d, give back %d" % [q.given, due], take, true, 28)
+	if Help.fares == "easy" or q.given == q.fare:
+		var back := change_due()
+		var one := CareerUi.button(_box, "Give KSh %d" % back if q.owed else ("Take %d, give back %d" % [q.given, back] if back > 0 else "Take KSh %d" % q.given), take, true, 28)
 		one.custom_minimum_size = Vector2(0, 110)
 		_others()
 		return
+	if Help.fares == "normal" and not q.owed:
+		Board.words(_box, "Give back KSh %d" % change_due(), 40, Board.RED, true)
+	_tray_label = CareerUi.text(_box, "", 24, Board.INK, true)
 	var notes := GridContainer.new()
 	notes.columns = 3
 	notes.add_theme_constant_override("h_separation", 8)
@@ -541,19 +597,19 @@ func _fill() -> void:
 	for n: int in NOTES:
 		var b := CareerUi.button(notes, str(n), func() -> void: add_note(n), false, 28)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 76)
+		b.custom_minimum_size = Vector2(0, 72)
 		b.add_theme_font_override("font", Board.HEAD)
 		b.add_theme_font_size_override("font_size", 38)
 		for state: String in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(state, Board.key(MONEY[n], state))
+		_notes[n] = b
 	var last := HBoxContainer.new()
 	last.add_theme_constant_override("separation", 10)
 	_box.add_child(last)
-	_tray_label = CareerUi.text(_box, "", 28, Board.INK)
-	_box.move_child(_tray_label, last.get_index())
-	add_note(0)
-	CareerUi.button(last, "Clear", func() -> void: add_note(-tray), false, 24)
-	CareerUi.button(last, "Give change", give, true, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_undo = CareerUi.button(last, "Undo", undo, false, 24)
+	_give = CareerUi.button(last, "Give change", give, true, 26)
+	_give.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tray_changed()
 	_others()
 
 
