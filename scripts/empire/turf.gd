@@ -67,7 +67,7 @@ func after_trip(c: Career, r: Dictionary, road: String) -> void:
 ## Crews on the road hold and win a little. Roads without anybody slip back, but only while the player is working.
 func after_crews(c: Career, roads: Dictionary) -> void:
 	for road: String in roads:
-		_take(c, road, roads[road] * 0.2)
+		_take(c, road, roads[road] * 0.1)
 
 
 func after_round(here: String, roads: Dictionary) -> void:

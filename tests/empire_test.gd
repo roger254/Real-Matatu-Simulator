@@ -112,7 +112,7 @@ func _ladder() -> void:
 	var r := worker(c, "driver", c.cars[3].uid, {"done": 30, "skill": 5})
 	ok(Ladder.why_not(c, r) == "One manager is enough", "one is enough")
 	r.skill = 3
-	r.done = 14
+	r.done = 19
 	c._crews_work()
 	ok(r.skill == 4 and r.ask > 200, "working makes people better, and dearer")
 
@@ -158,6 +158,13 @@ func _board() -> void:
 	var dry := b.factor(c, c.cars[1], d, "magadi")
 	d.habit = "fast"
 	ok(b.factor(c, c.cars[1], d, "magadi") < dry, "only careful drivers do well on wet dirt")
+	for car in FleetBoard.working(c):
+		b.send(c, car.uid, b.best(c, car))
+	for id: String in ["kasarani", "rongai", "limuru", "magadi"]:
+		b.crowd = {"kasarani": 0, "rongai": 0, "limuru": 0, "magadi": 0}
+		b.wet = false
+		b.crowd[id] = 1
+		ok(b.best(c, c.cars[1]) == id, "a packed road is the best road: %s" % id)
 	for car in FleetBoard.working(c):
 		b.send(c, car.uid, b.best(c, car))
 	ok(again().empire.board.roads == b.roads and again().empire.board.crowd == b.crowd and again().empire.board.heard == b.heard, "the board is saved")

@@ -78,6 +78,7 @@ static func crew_pages(ui: CareerUi) -> bool:
 	for p: Array in [["people", "People"], ["board", "Morning board"], ["routes", "Routes"]]:
 		CareerUi.button(row, p[1], func() -> void:
 			page = p[0]
+			ui._scroll.scroll_vertical = 0
 			ui._draw_page(), page == p[0], 21).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	match page:
 		"board": _board(ui)

@@ -4,7 +4,7 @@ extends RefCounted
 ## Someone treated well says thank you. Someone who is unhappy takes the lessons and starts their own line.
 ## A person in `career.staff` has two numbers for this: "done", trips worked, and "lessons", trips of training left.
 
-const PER_SKILL := 15        # trips worked for one more point of skill
+const PER_SKILL := 20        # trips worked for one more point of skill
 const HAPPY := 55.0          # below this they leave with what they learned
 # role -> [the role after it, trips worked, skill needed, cost, trips of training, more pay a trip]
 const STEPS := {

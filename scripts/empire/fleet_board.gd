@@ -7,7 +7,8 @@ const VEHICLES := 3          # matatus before the board is worth having
 const CROWD := 0.25          # more or less money on a busy or quiet road
 const BIG := 20              # seats from which a vehicle gains and loses half as much again
 const WET := 0.8             # what a crew still earns on wet dirt, unless the driver is careful
-const FAR := 0.35            # how much of a longer route's higher fare the crews bring home
+const FAR := 0.2             # longer roads bring in just enough to pay for their fuel, so the crowds decide
+const CLOSE := 0.97          # near enough to the best road to count as right
 const RIGHT := 60            # paid for every vehicle sent to its best road
 const PERFECT := 200         # and for sending them all there
 # who -> how often they are right
@@ -61,7 +62,7 @@ static func dirt(road: String) -> bool:
 
 ## What a crew's fares are multiplied by on a road today.
 func factor(c: Career, car: Dictionary, driver: Dictionary, road: String) -> float:
-	var f: float = 1.0 + (Route.ALL[road].fare[1] / float(Route.ALL[Route.FIRST].fare[1]) - 1.0) * FAR
+	var f: float = 1.0 + (float(Route.ALL[road].fuel) - 1.0) * FAR
 	if open(c):
 		f *= 1.0 + crowd.get(road, 0) * CROWD * (1.5 if c.info(car).seats >= BIG else 1.0)
 		if wet and dirt(road) and driver.habit != "careful":
@@ -105,7 +106,7 @@ func _settle(c: Career) -> void:
 	for car in fleet:
 		var there := road_of(c, car)
 		var top := best(c, car)
-		if there == top:
+		if _worth(c, car, there) >= _worth(c, car, top) * CLOSE:
 			right += 1
 		else:
 			lines.append("%s: %s was better than %s." % [c.title(car), Route.ALL[top].name, Route.ALL[there].name])
