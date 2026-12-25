@@ -67,7 +67,7 @@ func step(dt: float) -> void:
 	var t: Trip = main.trip
 	var taken: bool = t.riders != null and t.riders._panel != null and t.riders._panel.visible or t.extras.any(func(x: TripExtra) -> bool: return x.on_left())
 	card.aside(taken)
-	card.ask({} if main.night_shift else ask)
+	card.ask(fuel.offer() if main.night_shift else ask)     # the pumps are open all night
 
 
 func finish(r: Dictionary) -> void:

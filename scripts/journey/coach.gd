@@ -258,7 +258,7 @@ func spot(what: String) -> Rect2:
 	var h: Hud = main.hud
 	var g: ConductorGame = main.conductor
 	match what:
-		"gas", "brake", "horn", "radio", "pause", "more", "round": return _of(h._pads[what])
+		"gas", "brake", "hand", "engine", "horn", "radio", "pause", "more", "round": return _of(h._pads[what])
 		"steer":
 			return Rect2() if Controls.working() == "tilt" else _of(h._pads["wheel"]) if Controls.working() == "wheel" else _of(h._pads["left"]).merge(_of(h._pads["right"]))
 		"signals": return _of(h._pads["signal_l"]).merge(_of(h._pads["signal_r"]))
@@ -267,6 +267,7 @@ func spot(what: String) -> Rect2:
 		"next": return _of(h._next.get_parent())
 		"comfort": return _of(h._comfort_row)
 		"speed": return _of(h._speed).merge(_of(h._limit))
+		"fuel": return _of(h._fuel)
 		"offer": return _of(h._offer)
 		"map": return _of(main.mini)
 		"place": return _of(main.places.card)
@@ -427,4 +428,4 @@ func _portrait() -> Texture2D:
 
 
 const OTIS := "p0"
-const ROUND := ["gas", "brake", "horn", "more", "round"]
+const ROUND := ["gas", "brake", "hand", "horn", "more", "round"]

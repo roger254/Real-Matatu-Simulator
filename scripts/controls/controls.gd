@@ -4,9 +4,9 @@ class_name Controls
 
 const WAYS := {"arrows": "Arrows", "wheel": "Wheel", "tilt": "Tilt the phone"}
 # The buttons that can be moved, and what they are called. "more" and "round" are never there at once and share a place.
-const PADS := {"left": "Left", "right": "Right", "wheel": "Wheel", "gas": "Go", "brake": "Brake", "horn": "Horn", "camera": "View",
-	"radio": "Music", "pause": "Menu", "more": "Extra", "signal_l": "Left indicator", "signal_r": "Right indicator"}
-const LOW := ["left", "right", "wheel", "gas", "brake", "horn", "more"]     # what changes sides
+const PADS := {"left": "Left", "right": "Right", "wheel": "Wheel", "gas": "Go", "brake": "Brake", "hand": "Hand brake", "horn": "Horn", "camera": "View",
+	"radio": "Music", "engine": "Engine", "pause": "Menu", "more": "Extra", "signal_l": "Left indicator", "signal_r": "Right indicator"}
+const LOW := ["left", "right", "wheel", "gas", "brake", "hand", "horn", "more"]     # what changes sides
 const SMALLEST := 0.7         # times the normal size
 const LARGEST := 1.5
 const LEAST := 64.0           # no button gets smaller than this, on a screen 720 high
@@ -20,6 +20,8 @@ const ACTIONS := {
 	"right": ["Steer right", KEY_D, JOY_BUTTON_DPAD_RIGHT],
 	"gas": ["Go", KEY_W, AXIS + JOY_AXIS_TRIGGER_RIGHT * 2],
 	"brake": ["Brake", KEY_S, AXIS + JOY_AXIS_TRIGGER_LEFT * 2],
+	"hand": ["Hand brake", KEY_SPACE, JOY_BUTTON_B],
+	"engine": ["Engine on and off", KEY_I, JOY_BUTTON_LEFT_STICK],
 	"horn": ["Horn", KEY_H, JOY_BUTTON_A],
 	"camera": ["Change the view", KEY_C, JOY_BUTTON_Y],
 	"radio": ["Change the music", KEY_R, JOY_BUTTON_X],

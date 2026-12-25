@@ -50,6 +50,9 @@ const ALL := {
 	"music": {"at": "drive", "say": "The passengers want other music at this hour. Tap the note until they like it, and they tip more.", "spot": "radio", "stop": true},
 	"place": {"at": "drive", "say": "There is something to do here. You can always drive on.", "spot": "place", "stop": true},
 	"map": {"at": "drive", "say": "Tap the small map to see the whole city. You can pick a place there and follow the way to it.", "spot": "map", "stop": true},
+	"hand": {"at": "drive", "say": "The P is the hand brake. It stops you at once when you need it, but pull it at speed and everybody shouts at you.", "spot": "hand", "stop": true},
+	"engine": {"at": "drive", "say": "Waiting here for a while? Switch the engine off with this button, and it burns no fuel. Tap again to start.", "spot": "engine", "stop": true},
+	"fuel": {"at": "drive", "say": "This bar is your fuel, and it is running low. Stop at a stage with a petrol station and fill up. The timetable allows for it.", "spot": "fuel", "stop": true},
 	"night": {"at": "drive", "say": "Night work. The fares are higher, but you see less and you get tired.", "spot": "", "stop": true, "soon": true},
 	"roam": {"at": "roam", "say": "No passengers and no clock. Go where you like, and look between the houses: old cars are hidden out here.", "spot": "round", "stop": true, "soon": true},
 
@@ -118,6 +121,9 @@ static func now(id: String, m: Node) -> bool:
 		"music": return c.trips > 0 and m.radio.station != "off" and m.radio.station != Radio.OWN and not m.radio.fits() and t.aboard.size() > 2 and t.at_stage < 0
 		"place": return m.places.card.is_visible_in_tree()
 		"map": return c.trips > 1 and known.has("next") and t.at_stage < 0 and p.kmh() > 10.0 and _far(t, p) > 200.0
+		"hand": return c.trips > 0 and known.has("served") and t.at_stage < 0 and p.kmh() > 15.0 and _far(t, p) > 200.0
+		"engine": return c.trips > 1 and known.has("served") and t.at_stage > 0 and p.kmh() < 1.5 and p.running
+		"fuel": return m.places.fuel.counts() and m.places.fuel.share() < 0.3
 		"night": return m.night_shift
 		"roam": return m.roam != null and p.kmh() > 5.0
 

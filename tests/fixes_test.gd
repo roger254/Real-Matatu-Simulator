@@ -33,7 +33,7 @@ func _initialize() -> void:
 	main.places.tests.start(0)
 	await frames(90)
 	ok(main.places.tests.running == 0 and main.state == main.DRIVING, "the driving test runs")
-	ok(c.roam_fuel(2300.0) == 0, "the owner pays for the fuel")
+	ok(main.roam.fuel == 0, "the owner pays for the fuel")
 	main.places.tests._end(0)
 	await frames(5)
 	ok(c.money == 1000, "it costs nothing")

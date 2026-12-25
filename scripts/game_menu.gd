@@ -73,7 +73,7 @@ func _status() -> String:
 		"shift": return "Conductor's shift, %d of %d right so far" % [main.conductor.right, main.conductor.asked]
 		"test": return "Driving test: %s" % SkillTests.TESTS[main.places.tests.running][0]
 		"convoy": return "Convoy to %s" % main.route.stage_name(t.last_stage)
-		"roam": return "Free roam, %.1f km. Fuel so far %s" % [main.roam.metres / 1000.0, CareerUi.ksh(c.roam_fuel(main.roam.metres))]
+		"roam": return "Free roam, %.1f km. Fuel bought %s" % [main.roam.metres / 1000.0, CareerUi.ksh(main.roam.fuel)]
 	return "Trip to %s. %s so far, %d of %d seats taken" % [main.route.stage_name(t.last_stage), CareerUi.ksh(t.fares + t.tips), t.aboard.size(), t.seats]
 
 
@@ -86,7 +86,7 @@ func _loss() -> String:
 		"convoy": return "The other matatus drive on without you, so there is no pay for this convoy."
 		"roam":
 			var fines: int = main.roam.fines + main.trip.fines()
-			return "The free roam ends here. The fuel comes to %s%s." % [CareerUi.ksh(c.roam_fuel(main.roam.metres)), " and the fines to %s" % CareerUi.ksh(fines) if fines > 0 else ""]
+			return "The free roam ends here. The fuel comes to %s%s." % [CareerUi.ksh(main.roam.fuel), " and the fines to %s" % CareerUi.ksh(fines) if fines > 0 else ""]
 	return ""
 
 

@@ -136,7 +136,7 @@ func _once_broken() -> void:
 	ok(main.career.active_car().is_empty(), "a hired driver has no car")
 	main.places.tests.start(0)
 	await frames(5)
-	ok(main.career.roam_fuel(500.0) == 0 and main.places.tests.running == 0, "and can still take a driving test")
+	ok(main.roam.fuel == 0 and main.places.tests.running == 0, "and can still take a driving test")
 	main._pause()
 	main._go_home()
 	main._panel_pressed()

@@ -15,6 +15,7 @@ var metres := 0.0
 var time := 0.0
 var offences: Array = []
 var fines := 0
+var fuel := 0                 # paid at the pumps
 var knocks := 0
 var damage := 0.0           # wear from holes hidden by rain, in points
 

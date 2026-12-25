@@ -120,8 +120,12 @@ func _play() -> void:
 	await snap("p2_fuel")
 	ok(hub.card.size.y < 180.0 and hub.card.get_global_rect().end.y <= main.hud._pads["left"].get_global_rect().position.y, "the card fits above the arrows")
 	ok(hub.card.visible and hub.card._words.text.contains("a litre"), "a station offers fuel")
+	var level: float = hub.fuel.share()
 	hub.card.press(0)
-	ok(hub.fuel.litres == 10.0 and c.trip_fuel(car) == 0 and full > 0, "fuel on the card pays for the trip")
+	while hub.fuel.pump.busy():
+		await frames(1)
+	ok(hub.fuel.share() > 0.99 and hub.fuel.share() > level and hub.fuel.bought > 0 and full > 0, "a stop at the pump fills the tank for KSh %d" % hub.fuel.bought)
+	var paid: int = hub.fuel.bought
 	ok("Pangani" in hub.stickers.found and "Pangani" in hub.stickers.worn, "stopping gives the stage's sticker")
 	ok(main.player._body.has_node("stickers"), "and it is on the car")
 
@@ -148,7 +152,7 @@ func _play() -> void:
 	main.trip._finish()
 	ok(main.state == 3, "the trip ends")
 	ok(main.hud._panel_box.find_children("*", "Label", true, false).any(func(n: Label) -> bool: return n.text == "Your stage kiosks"), "the kiosk earns")
-	ok(hub.fuel.litres < 10.0, "the trip used the card")
+	ok(main.hud._panel_box.find_children("*", "Label", true, false).any(func(n: Label) -> bool: return n.text == "- KSh " + Career.cash(paid)), "the fuel is on the bill")
 	main._panel_pressed()
 	var where := -1
 	for i in 4:
