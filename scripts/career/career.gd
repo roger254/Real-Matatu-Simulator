@@ -35,6 +35,8 @@ const UPGRADES := {
 const PAINTS := {
 	"original": ["Original", Color.WHITE], "blue": ["Blue", Color("1b4fa8")], "green": ["Green", Color("0f7040")],
 	"cream": ["Cream", Color("e6e0cf")], "purple": ["Purple", Color("5a2a92")], "night": ["Night", Color("24272e")],
+	# Earned in the story, never for sale: the third value is the chapter.
+	"golden": ["Golden hour", Color("c98a2c"), "photo"], "chalk": ["Chalkboard", Color("33514a"), "teacher"], "dusk": ["Last light", Color("8c3a58"), "oldroute"],
 }
 const PAINT_COST := 800
 
@@ -78,6 +80,7 @@ var rng := RandomNumberGenerator.new()
 
 var money := 0
 var standing := Standing.new()     # reputation, level and the plan for the day
+var story := Story.new()             # jobs from the crew, home, savings group and the rest
 var fares := FareBoard.new()
 var comments := Comments.new()
 var night := NightShift.new()
@@ -113,6 +116,9 @@ var waiting_money := 0              # earned by crews and property, not yet coll
 var news: Array = []
 var next_uid := 1
 var last_seen := 0
+var roadside := {}                  # what the features in scripts/places/ save, one key each
+var fuel_price := 1.0               # today's price against the normal one
+var fuel_card := 0.0                # fuel already paid for, in shillings at the normal price
 
 
 func _init(save_path := PATH) -> void:
@@ -198,13 +204,18 @@ func keep_lost() -> void:
 	_done()
 
 
+## What a trip burns, at the normal price.
+func fuel_need(car: Dictionary) -> float:
+	return fuel_cost(car) * Route.ALL[route_now()].fuel
+
+
 func trip_fuel(car: Dictionary) -> int:
-	return int(fuel_cost(car) * Route.ALL[route_now()].fuel / 10.0) * 10
+	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price / 10.0) * 10
 
 
 ## Fuel for a free roam, by distance.
 func roam_fuel(metres: float) -> int:
-	return int(ceilf(fuel_cost(active_car()) * metres / 2300.0 / 10.0)) * 10
+	return int(ceilf(fuel_cost(active_car()) * fuel_price * metres / 2300.0 / 10.0)) * 10
 
 
 ## Pays for a free roam. It does not move the day on or count as a trip.
@@ -219,7 +230,7 @@ func finish_roam(r: Roam) -> Dictionary:
 	return {"km": r.metres / 1000.0, "fuel": fuel, "fines": r.fines}
 
 
-func finish_shift(accuracy: float, extra: int) -> int:
+func finish_shift(accuracy: float, extra: int, right := 0) -> int:
 	var pay := CONDUCTOR_PAY + int(round(clampf(accuracy, 0.0, 1.0) * 10.0)) * 10 + extra
 	money += pay
 	shifts += 1
@@ -228,6 +239,7 @@ func finish_shift(accuracy: float, extra: int) -> int:
 		suspended -= 1
 		if suspended == 0:
 			news.append("Your licence is back. Drive safely.")
+	story.after_shift(self, accuracy, right)
 	_round()
 	return pay
 
@@ -292,6 +304,9 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	net += tips
 	bill.append(["On-time pay, %d of %d stages" % [r.get("stages_on_time", 0), r.get("stages", 0)], int(r.get("on_time", 0))])
 	net += int(r.get("on_time", 0))
+	for line: Array in story.after_trip(self, r):
+		bill.append(line)
+		net += int(line[1])
 	for e: Array in r.get("extra", []):
 		bill.append([e[0], int(e[1])])
 		net += int(e[1])
@@ -316,7 +331,7 @@ func finish_trip(r: Dictionary) -> Dictionary:
 
 
 func tip_factor() -> float:
-	var f: float = 1.0 + HOMES[home][3]
+	var f: float = 1.0 + HOMES[home][3] + story.tip_bonus()
 	var car := active_car()
 	if not car.is_empty():
 		f += 0.25 * level(car, "seats")
@@ -497,9 +512,13 @@ func upgrade(uid: int, what: String) -> bool:
 	return true
 
 
+func paint_cost(colour: String) -> int:
+	return 0 if PAINTS[colour].size() > 2 else PAINT_COST
+
+
 func paint(uid: int, colour: String) -> bool:
 	var car := car_by(uid)
-	if car.is_empty() or car.paint == colour or not PAINTS.has(colour) or not _spend(PAINT_COST):
+	if car.is_empty() or car.paint == colour or not PAINTS.has(colour) or not story.chapters.has_paint(colour) or not _spend(paint_cost(colour)):
 		return false
 	car.paint = colour
 	_done()
@@ -796,9 +815,10 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "fares": fares.save(), "comments": comments.save(), "night": night.save(), "lost": lost.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "night": night.save(), "lost": lost.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
+	data.merge(story.save())
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
 	var f := FileAccess.open(path + ".new", FileAccess.WRITE)
 	if not f:
@@ -833,7 +853,9 @@ func load_save() -> void:
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	night.restore(data.get("night"), standing.days)
 	lost.restore(data.get("lost"))
+	story.restore(data)
 	station = data.station if data.get("station") in Radio.ORDER else "gospel"
+	roadside = data.roadside if data.get("roadside") is Dictionary else {}
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))

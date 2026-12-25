@@ -39,6 +39,16 @@ func got_off(_a: Dictionary) -> void:
 	pass
 
 
+## True while a card of this feature stands at the left edge.
+func on_left() -> bool:
+	return _cards.any(func(c: Control) -> bool: return c.visible and c is PanelContainer and c.position.x < WIDE)
+
+
+## True while someone waits for the player's answer, so nothing else covers the question.
+func asking() -> bool:
+	return false
+
+
 ## What the feature adds to the trip's result.
 func result() -> Dictionary:
 	return {}

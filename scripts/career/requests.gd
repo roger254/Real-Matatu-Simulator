@@ -202,5 +202,9 @@ func _input(e: InputEvent) -> void:
 			return
 
 
+func asking() -> bool:
+	return not now.is_empty()
+
+
 func result() -> Dictionary:
 	return {"helped": helped, "ignored": ignored}

@@ -22,9 +22,11 @@ var jams: Jams
 var weather: Weather
 var night: Night
 var night_shift := false      # the next trip is a night shift
+var town: TownRadio
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
+var places: Places
 var sfx: Sfx
 var radio: Radio
 var cam: Camera3D
@@ -53,7 +55,7 @@ func _ready() -> void:
 		career.stage = "driver"
 	else:
 		career.load_save()
-		career.catch_up(int(Time.get_unix_time_from_system()))
+		career.story.arrive(career, career.catch_up(int(Time.get_unix_time_from_system())))
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -146,9 +148,16 @@ func _ready() -> void:
 	add_child(area)
 	area.setup(career, career_ui)
 	area.closed.connect(_map_closed)
+	places = Places.new()
+	add_child(places)
+	places.setup(self)
+	area.places = places
 	career.changed.connect(_dress)
 	weather.setup(self)
 	night.setup(self)
+	town = TownRadio.new()
+	add_child(town)
+	town.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -159,6 +168,7 @@ func _ready() -> void:
 
 
 func _menu() -> void:
+	places.menu()
 	state = MENU
 	hud.show_game(false)
 	hud._panel.visible = false
@@ -196,6 +206,7 @@ func _new_trip(conducting := false) -> void:
 			trip.last_stage = 99
 	if not conducting and not trip.free_drive:
 		career.standing.fill(trip)
+		career.story.fill(trip)
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
@@ -227,8 +238,10 @@ func _new_trip(conducting := false) -> void:
 	_cam_yaw = player.yaw
 	_light(is_evening())
 	hud.show_roam(roam != null)
+	places.begin(conducting)
 	weather.begin()
 	night.begin(night_shift)
+	town.begin()
 	_camera(1.0)
 
 
@@ -260,7 +273,9 @@ func _build_world() -> void:
 	world = WorldBuilder.new()
 	add_child(world)
 	world.build(route)
+	Decorations.add(world, route, Story.today())
 	world.add_child(Walkers.new(route, player))
+	world.add_child(Herds.new(route))
 	hud.new_road()
 
 
@@ -285,6 +300,8 @@ func _junction() -> void:
 		_turning = true
 	if roam:
 		hud.offer("You can turn off here.", "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
+	elif route.is_panya(from):
+		hud.offer("%s is %s ahead. You know a short cut here." % [Route.ALL[route.id].road, jams.report(from)], "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	else:
 		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
 			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
@@ -357,6 +374,7 @@ func _take_back_road(from: int, label: String) -> void:
 	rules.reroute(route, world.signs, player.s)
 	trip.reroute(route)
 	_fill_road()
+	places.begin(false, false)
 	_cam_yaw = player.yaw
 	_camera(1.0)
 	await get_tree().process_frame
@@ -537,6 +555,7 @@ func _on_finished(r: Dictionary) -> void:
 	for x in trip.extras:
 		r.merge(x.result())
 	r["damage"] = weather.damage
+	places.finish(r)
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
@@ -546,6 +565,7 @@ func _on_finished(r: Dictionary) -> void:
 	lines.append(career.standing.line(done.standing))
 	if done.standing.note != "":
 		lines.append(done.standing.note)
+	lines.append_array(career.story.summary())
 	if not done.comment.is_empty():
 		lines.append(Comments.line(done.comment))
 	if not done.lost.is_empty():
@@ -608,7 +628,10 @@ func _physics_process(dt: float) -> void:
 				roam.step(dt, player)
 				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
 			mini.show_drive(route, player, traffic, jams, trip)
+			if places.playing and _auto == null:
+				places.step(dt)
 			_junction()
+			town.step(dt)
 	_camera(dt)
 	if state != MENU:
 		traffic.clear_view(dt, cam.position, player)
@@ -639,7 +662,7 @@ func _end_shift() -> void:
 	sfx.engine(false)
 	sfx.play("win")
 	var good := conductor.accuracy()
-	var pay := career.finish_shift(good, conductor.bonus)
+	var pay := career.finish_shift(good, conductor.bonus, conductor.right)
 	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
 	if conductor.bonus > 0:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
@@ -648,6 +671,7 @@ func _end_shift() -> void:
 	lines.append(career.standing.line(career.last_shift))
 	if career.last_shift.note != "":
 		lines.append(career.last_shift.note)
+	lines.append_array(career.story.summary())
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	conductor.stop()
 	_result("Shift done", lines)

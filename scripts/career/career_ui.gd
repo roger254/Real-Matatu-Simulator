@@ -218,6 +218,8 @@ func _tab_list() -> Array:
 	if career.licensed:
 		out.append(["property", "Property"])
 		out.append(["record", "Record"])
+	if not PhoneUi.tab(career).is_empty():
+		out.append(PhoneUi.tab(career))
 	return out
 
 
@@ -258,6 +260,7 @@ func _draw_page() -> void:
 		"staff": _staff()
 		"property": _property()
 		"record": _record()
+		"phone": PhoneUi.page(self)
 		_:
 			_work()
 			if PRIVACY != "":
@@ -290,6 +293,7 @@ func _heading() -> void:
 
 func _work() -> void:
 	var c := career
+	PhoneUi.today(self)
 	for n: String in c.news:
 		text(_list, n, 21, Color("ffe2a0"), true)
 	if c.waiting_money != 0:
@@ -402,7 +406,9 @@ func _workshop(car: Dictionary, v: VBoxContainer) -> void:
 	text(v, "Paint, %s" % ksh(Career.PAINT_COST), 23, Color.WHITE)
 	var r := _row(v)
 	for p: String in Career.PAINTS:
-		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < Career.PAINT_COST
+		if not c.story.chapters.has_paint(p):
+			continue
+		button(r, Career.PAINTS[p][0], func() -> void: c.paint(car.uid, p), car.paint == p, 20).disabled = car.paint != p and c.money < c.paint_cost(p)
 	text(v, "Name on the back", 23, Color.WHITE)
 	var edit := LineEdit.new()
 	edit.text = car.name
