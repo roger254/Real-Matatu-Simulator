@@ -148,7 +148,8 @@ func _draw_page() -> void:
 		_draw_page())
 	if main.shop.on():
 		_item(v, "Shop", "Looks and sounds for your cars", main.shop.open)
-	_item(v, "Settings and help", "Steering, text size, picture", main.help_ui.open)
+	_item(v, "Controls", "Now: %s" % Controls.WAYS[Controls.way].to_lower(), main.controls_ui.open)
+	_item(v, "Settings and help", "Braking help, text size, picture", main.help_ui.open)
 	if main.tester:
 		_item(v, "Tester menu", "Jump to any scene", main.tester.open)
 	Help.grow(_box, 700.0)

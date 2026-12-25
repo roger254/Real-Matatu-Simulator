@@ -19,9 +19,10 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/career/career_ui.gd` the screen between trips; `conductor_game.gd` the fare and change game; `cabin.gd` the inside of the matatu, with seated passengers
 - `scripts/game_menu.gd` the menu behind the pause button, in every kind of drive. A new page gets a line in `_draw_page`; what is lost by leaving is said in `_loss`
 - `scripts/weather.gd` rain: how often, grip, puddles over `Route.POTHOLES`, and damage to the car (tune at the top). `shaders/rain.gdshader`, `splash.gdshader` and `puddle.gdshader` draw it; `street.gdshader` reads the global `wet`
-- `scripts/fun/` what makes a trip worth repeating: `hustle.gd` side jobs before a trip, `streak.gd` pay for smooth driving, `goals.gd` the nearest reward on the result screen, `radio.gd` music and the time of day, `opening.gd` the first minute of a new career, `dream.gd` the pinned goal, `help.gd` driving help and colours, `trip_save.gd` stop and carry on with a trip
+- `scripts/fun/` what makes a trip worth repeating: `hustle.gd` side jobs before a trip, `streak.gd` pay for smooth driving, `goals.gd` the nearest reward on the result screen, `radio.gd` music and the time of day, `menu_music.gd` music behind the menus, `opening.gd` the first minute of a new career, `dream.gd` the pinned goal, `help.gd` driving help and colours, `trip_save.gd` stop and carry on with a trip
 - `scripts/tester/` the tester menu: start anywhere in the career, set up a drive, or open a scene, in a career file of its own. `scenes.gd` lists the scenes. Public builds leave the folder out, so no other script may name its classes
 - `scripts/fun/help.gd` the help options, `help_ui.gd` their page: steering, braking, change given for you, time to answer, larger text, safe colours
+- `scripts/controls/` how the player steers (arrows, wheel or tilt), where the buttons are, and the keys and controller buttons: `controls.gd` keeps the choices, `tilt.gd` reads the phone, `controls_ui.gd` is the page and `layout_editor.gd` moves the buttons. A new driving button goes in `Hud._ready` and in `Controls.PADS`
 - `scripts/share/` the replay of the last 15 seconds (`replay.gd` remembers places, `replay_ui.gd` shows them and makes the video), the earnings reminder, and `phone_link.gd`, the way to our own Android add-on in `addons/matatu_phone/`. Its Java files are in `android/` there; `tools/build_addon.sh` turns them into the `.aar`
 - `scripts/trip_extra.gd` the base for passenger features that live for one trip: `fill_or_go.gd`, `requests.gd`, `fare_run.gd` and `night_run.gd` in `scripts/career/`. `scripts/night.gd` draws the dark, `lost_found.gd` holds the lost property stories
 - `assets/music/` radio tracks, one folder for each time of day. Its README says how to add one and which licences are allowed
@@ -30,7 +31,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `WorldBuilder` keeps the shapes of the last two roads, so `_chunk()` may only add `MeshInstance3D` and signs
 - `scripts/career/safe_file.gd` writes every save, and keeps the one before it
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts
-- `scripts/story/` the player's phone and reasons to come back. `story.gd` holds the parts and is told about every trip and shift: crew jobs, family, chama, weekly challenge, welcome back, titles, monthly chapters, town radio, and `kenya_calendar.gd` with its street decorations. Add new chapters in `chapters.gd` and new years of Idd in `kenya_calendar.gd`
+- `scripts/story/` the player's phone and reasons to come back. `story.gd` holds the parts and is told about every trip and shift: crew jobs, family, chama, weekly challenge, welcome back, titles, monthly chapters, town radio, `boost.gd` (double XP for optional tasks; what gives how much is at its top), and `kenya_calendar.gd` with its street decorations. Add new chapters in `chapters.gd` and new years of Idd in `kenya_calendar.gd`
 - `scripts/empire/` the long game. `empire.gd` holds the parts: driver skills, crew training, the newcomer, the morning board, shares of each route, convoys and moving to another city. The roads of Mombasa and Kisumu are in `route.gd`; `Route.ALL` and `Route.FIRST` always mean the city the career is in
 - `scripts/career/violations.gd` traffic offences. Fines are a tenth of the published Kenyan schedule; overloading, "more than 20 over" and the points per offence are our own values
 
@@ -46,8 +47,10 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --headless --fixed-fps 60 -s tests/roadside_test.gd` checks breakdowns, helping others, the best trip and the driving tests, with pictures like the map test (add `tests`, `help`, `best` or `breakdowns` after the folder for one part)
 - `godot --headless --fixed-fps 60 -s tests/police_test.gd` checks police stops, papers and condition, standing passengers and close calls; `tests/police_shots.gd -- DIR [stop|bad|scare|page|tout] [--film]` takes pictures; `--autodrive --police` is stopped on every trip
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
+- `godot --headless --fixed-fps 60 -s tests/controls_test.gd` checks tilt steering, moved buttons and changed keys, with pictures like the map test
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --headless --fixed-fps 60 -s tests/fun_test.gd` checks side jobs, the streak, goals and the radio; `tests/fun_shots.gd` takes their pictures
+- `godot --headless --fixed-fps 60 -s tests/boost_test.gd` checks double XP: what gives it, when its clock runs, and that it never changes the pay
 - `godot --headless --fixed-fps 60 -s tests/story_test.gd` checks the phone and the story on chosen dates; `tests/story_shots.gd -- DIR` takes pictures of them
 - `tests/empire_test.gd` checks the long game's rules and both new cities, `tests/convoy_test.gd` drives a convoy, and `tests/empire_shots.gd -- DIR` takes pictures
 - `godot --headless --fixed-fps 60 -s tests/start_test.gd` checks the opening, the pinned dream, the driving help and a stopped trip; `tests/start_shots.gd` takes their pictures

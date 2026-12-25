@@ -133,6 +133,7 @@ static func _home(ui: CareerUi) -> void:
 	if f.finished():
 		ui._card("Everything is paid for", "You sent %s home over the years. Tips are %d%% higher, because a light heart shows." % [CareerUi.ksh(f.sent), int(round(f.bonus() * 100.0))])
 		return
+	StandingUi.boost(ui, ui._list)
 	var plan := f.plan()
 	var v := ui._card(plan[0], "", "%s of %s" % [Career.cash(f.saved), CareerUi.ksh(plan[1])])
 	bar(v, f.saved / float(plan[1]))
@@ -140,9 +141,14 @@ static func _home(ui: CareerUi) -> void:
 	var rest: int = plan[1] - f.saved
 	for n: int in Family.AMOUNTS:
 		if n < rest:
-			CareerUi.button(row, "Send %s" % CareerUi.ksh(n), func() -> void: f.send(c, n), false, 21).disabled = c.money < n
-	CareerUi.button(row, "Send the last %s" % CareerUi.ksh(rest), func() -> void: f.send(c, rest), c.money >= rest, 21).disabled = c.money < rest
-	CareerUi.text(v, "Send when you can. Each finished plan adds %d%% to your tips, for good.%s" % [int(Family.TIPS * 100.0), " So far: %d%%." % int(round(f.bonus() * 100.0)) if f.step > 0 else ""], 20, CareerUi.SOFT, true)
+			CareerUi.button(row, _send(f, "Send %s", n), func() -> void: f.send(c, n), false, 21).disabled = c.money < n
+	CareerUi.button(row, _send(f, "Send the last %s", rest), func() -> void: f.send(c, rest), c.money >= rest, 21).disabled = c.money < rest
+	CareerUi.text(v, "Mum's thanks give you double XP while you work, %d minutes for a whole plan. Each finished plan also adds %d%% to your tips, for good.%s" % [Boost.MUM, int(Family.TIPS * 100.0), " So far: %d%%." % int(round(f.bonus() * 100.0)) if f.step > 0 else ""], 20, CareerUi.SOFT, true)
+
+
+static func _send(f: Family, words: String, n: int) -> String:
+	var more := f.minutes(n)
+	return words % CareerUi.ksh(n) + (", %d min double XP" % more if more > 0 else "")
 
 
 static func _chama(ui: CareerUi) -> void:
@@ -158,7 +164,7 @@ static func _chama(ui: CareerUi) -> void:
 			var v := ui._card("You still owe the group", "They covered for you. Settle it and you can join again.", CareerUi.ksh(g.owed), CareerUi.BAD)
 			CareerUi.button(ui._row(v), "Settle it", func() -> void: g.settle(c), true).disabled = c.money < g.owed
 			return
-		var v := ui._card("Join a round", "A round lasts %d trips or shifts. Pay on time each time and you get a little extra at the end." % Chama.ROUND, trust, CareerUi.GOOD)
+		var v := ui._card("Join a round", "A round lasts %d trips or shifts. Pay on time each time and you get a little extra at the end, with %d minutes of double XP." % [Chama.ROUND, Boost.CHAMA], trust, CareerUi.GOOD)
 		for s: Array in Chama.STAKES:
 			var why := g.why_not(c, s[0], s[1])
 			var row := HBoxContainer.new()
@@ -206,7 +212,7 @@ static func _week(ui: CareerUi) -> void:
 		share.pressed.connect(func() -> void:
 			DisplayServer.clipboard_set(w.share_text())
 			share.text = "Copied. Paste it in any chat")
-	CareerUi.text(ui._list, "Any trip on %s with 14 seats or fewer counts, and only your best one matters. Every phone has the same challenge this week. Stars won so far: %d." % [Route.ALL[Route.FIRST].road, w.total], 20, CareerUi.SOFT, true)
+	CareerUi.text(ui._list, "Any trip on %s with 14 seats or fewer counts, and only your best one matters. Each new star also brings %d minutes of double XP. Every phone has the same challenge this week. Stars won so far: %d." % [Route.ALL[Route.FIRST].road, Boost.WEEK_STAR, w.total], 20, CareerUi.SOFT, true)
 
 
 static func _titles(ui: CareerUi) -> void:
@@ -258,7 +264,7 @@ static func _story(ui: CareerUi) -> void:
 		bubble(ui, "", beat.choice[s.chosen][0], true)
 		bubble(ui, ch.who, beat.choice[s.chosen][1])
 	if s.at_end():
-		var v := ui._card("The end", "Your reward is the %s paint, free on every matatu you own." % Workshop.COLOURS[ch.paint][0], "+ %s" % CareerUi.ksh(Chapters.PAY), CareerUi.GOOD)
+		var v := ui._card("The end", "Your reward is the %s paint, free on every matatu you own, and %d minutes of double XP." % [Workshop.COLOURS[ch.paint][0], Boost.CHAPTER], "+ %s" % CareerUi.ksh(Chapters.PAY), CareerUi.GOOD)
 		CareerUi.button(ui._row(v), "Take the reward", func() -> void: s.finish(c), true)
 		return
 	var v := ui._card(beat.do, "", "%d of %d" % [s.got, beat.need], CareerUi.SOFT)

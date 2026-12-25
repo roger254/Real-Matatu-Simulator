@@ -4,6 +4,8 @@ extends Control
 
 signal tapped
 
+var taken := Callable()       # whether a driving button stands at a place, which then gets the touch
+
 const SIZE := Vector2(190, 212)
 const SCALE := 0.72           # pixels for each metre
 const CAR_AT := Vector2(95, 156)
@@ -53,7 +55,8 @@ func show_drive(r: Route, p: Player, t: Traffic, j: Jams, on: Trip) -> void:
 
 ## Read here like the other driving buttons, so it works while a thumb holds the pedal.
 func _input(e: InputEvent) -> void:
-	if e is InputEventScreenTouch and e.pressed and is_visible_in_tree() and get_global_rect().has_point(e.position):
+	if e is InputEventScreenTouch and e.pressed and is_visible_in_tree() and get_global_rect().has_point(e.position) \
+			and not (taken.is_valid() and taken.call(e.position)):
 		tapped.emit()
 
 

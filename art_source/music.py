@@ -1,4 +1,4 @@
-"""Makes the four radio tracks from nothing but arithmetic, so there is nothing to license.
+"""Makes the radio tracks and the menu music from nothing but arithmetic, so there is nothing to license.
 Usage: python3 art_source/music.py assets/music    (needs numpy and ffmpeg)
 Every track is mixed round a circle, so the end runs into the start without a click."""
 import os
@@ -91,9 +91,14 @@ class Track:
             tail /= np.sqrt((tail ** 2).sum())
             out[ch] += np.fft.irfft(np.fft.rfft(self.wet[ch]) * np.fft.rfft(tail), self.n)
             out[ch] = highpass(out[ch], 32)
+        # Small phone speakers have no deep notes, so the middle and the top have to carry the beat.
+        fr = np.fft.rfftfreq(self.n, 1 / SR)
+        tone = 0.62 + 0.38 / (1 + (110 / np.maximum(fr, 1)) ** 4) + 1.5 / (1 + (2600 / np.maximum(fr, 1)) ** 2)
+        for ch in range(2):
+            out[ch] = np.fft.irfft(np.fft.rfft(out[ch]) * tone, self.n)
         out /= np.sqrt((out ** 2).mean()) / 0.17
         out = np.tanh(out * 1.05)
-        out *= 0.89 / np.abs(out).max()
+        out *= 0.8 / np.abs(out).max()
         raw = (out.T * 32767).astype("<i2").tobytes()
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", "-",
                         "-c:a", "libvorbis", "-q:a", "2.5", path], input=raw, check=True)
@@ -173,11 +178,48 @@ def bell(f, sec):
     return np.sin(2 * np.pi * f * t + 1.4 * np.exp(-t * 5) * np.sin(2 * np.pi * f * 3.0 * t)) * adsr(n, 0.003, 0.5, 0.0, 0.3)
 
 
+def piano(f, sec):
+    """Bright and short in the middle, for chords that push the song along."""
+    n = int((sec + 0.25) * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for h in range(1, 9):
+        x += np.sin(2 * np.pi * f * h * np.sqrt(1 + 0.0004 * h * h) * t + h) * np.exp(-t * (1.6 + 0.9 * h)) / h ** 1.1
+    x += 0.2 * np.exp(-t * 180) * rng.uniform(-1, 1, n)
+    return 0.8 * x * adsr(n, 0.002, 1.2, 0.35, 0.2)
+
+
+def brass(f, sec):
+    """Saw waves that open up and close again, like three horns together."""
+    n = int((sec + 0.1) * SR)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for h in range(1, 15):
+        if f * h < 9000:
+            shut = np.exp(-h * (0.1 + 0.35 * np.exp(-t * 30) + 0.12 * np.minimum(t * 3, 1)))
+            x += (np.sin(2 * np.pi * f * h * t) + 0.7 * np.sin(2 * np.pi * f * 1.004 * h * t + h) + 0.7 * np.sin(2 * np.pi * f * 0.996 * h * t)) * shut
+    return 0.5 * x * adsr(n, 0.012, 0.3, 0.6, 0.08)
+
+
+def marimba(f, sec):
+    n = int(0.6 * SR)
+    t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * f * t) * np.exp(-t * 8) + 0.35 * np.sin(2 * np.pi * f * 3.93 * t) * np.exp(-t * 26) + 0.12 * np.exp(-t * 300) * rng.uniform(-1, 1, n)) * adsr(n, 0.001, 1, 1, 0.1)
+
+
+def log_drum(f, sec):
+    """The deep knocking bass of the dance floors: a drum that drops onto its note."""
+    n = int((sec + 0.12) * SR)
+    t = np.arange(n) / SR
+    turn = 2 * np.pi * (f * t + f * 0.9 / 45 * (1 - np.exp(-t * 45)))
+    return np.tanh(2.2 * (np.sin(turn) + 0.35 * np.sin(2 * turn) * np.exp(-t * 12))) * adsr(n, 0.002, 0.35, 0.3, 0.1)
+
+
 # ---- Drums
 
 def kick(low=48, long=0.32):
     t = np.arange(int(long * 1.6 * SR)) / SR
-    return np.sin(2 * np.pi * (low * t + 90 / 38 * (1 - np.exp(-t * 38)))) * np.exp(-t / long * 2.6) + 0.25 * np.exp(-t * 500) * rng.uniform(-1, 1, len(t))
+    return np.sin(2 * np.pi * (low * t + 90 / 38 * (1 - np.exp(-t * 38)))) * np.exp(-t / long * 2.6) + 0.25 * np.exp(-t * 500) * rng.uniform(-1, 1, len(t)) + 0.3 * np.sin(2 * np.pi * 1100 * t) * np.exp(-t * 160)
 
 
 def snare(tone=190, noise=0.8):
@@ -202,139 +244,250 @@ def rim():
     return (np.sin(2 * np.pi * 1700 * t) + 0.6 * np.sin(2 * np.pi * 860 * t)) * np.exp(-t * 90)
 
 
-# ---- The four tracks
+def shaker(long=0.04):
+    n = int(long * 3 * SR)
+    t = np.arange(n) / SR
+    return highpass(lowpass(rng.uniform(-1, 1, n), 9500), 4500) * np.minimum(t / (long * 0.4), 1) * np.exp(-np.maximum(0, t - long * 0.4) / long * 2)
+
+
+def tambourine():
+    t = np.arange(int(0.2 * SR)) / SR
+    ring = sum(np.sin(2 * np.pi * c * t + c) for c in (6200, 7400, 8900, 10300)) * 0.18
+    return (ring + highpass(rng.uniform(-1, 1, len(t)), 6500)) * np.exp(-t * 26)
+
+
+def crash():
+    t = np.arange(int(1.6 * SR)) / SR
+    return highpass(rng.uniform(-1, 1, len(t)), 4000) * np.exp(-t * 3.2)
+
+
+def fill(k, at, vol=0.4):
+    """Snare drums that run up to the next part, on the last beat of a bar."""
+    for s in range(4):
+        k.put(snare(210, 0.7), at + 3 + s / 4, vol * (0.55 + 0.15 * s), room=0.15)
+
+
+# ---- The tracks. All have a kick on every beat, and something new every eight bars.
 
 def gospel(path):
-    k = Track(92, 16)
-    chords = ["C3 G3 E4 C4", "F3 A3 F4 C4", "C3 G3 E4 C4", "G3 B3 F4 D4", "A2 A3 E4 C4", "F3 A3 F4 C4", "C3 G3 E4 C4", "G3 B3 F4 D4",
-              "C3 Bb3 E4 C4", "F3 A3 F4 C4", "F#3 A3 Eb4 C4", "G3 G3 E4 C4", "A2 A3 C#4 G4", "D3 A3 F4 C4", "G3 B3 F4 D4", "C3 G3 E4 C4"]
-    roots = ["C2", "F2", "C2", "G2", "A2", "F2", "C2", "G2", "C2", "F2", "F#2", "G2", "A2", "D2", "G2", "C2"]
-    tune = {0: [(0, "G4", 1.5), (2, "A4", 1), (3, "G4", 1)], 1: [(0, "A4", 1.5), (2, "C5", 2)], 2: [(0, "G4", 1.5), (2, "E4", 1), (3, "G4", 1)], 3: [(0, "D5", 3)],
-            4: [(0, "E5", 1.5), (2, "D5", 1), (3, "C5", 1)], 5: [(0, "A4", 1.5), (2, "C5", 2)], 6: [(0, "G4", 1), (1, "A4", 1), (2, "C5", 1), (3, "E5", 1)], 7: [(0, "D5", 3)],
-            8: [(0, "E5", 2), (2, "G5", 2)], 9: [(0, "F5", 1.5), (2, "C5", 2)], 10: [(0, "Eb5", 2), (2, "C5", 2)], 11: [(0, "E5", 3)],
-            12: [(0, "G5", 1.5), (2, "E5", 2)], 13: [(0, "F5", 1), (1, "E5", 1), (2, "D5", 2)], 14: [(0, "B4", 1), (1, "D5", 1), (2, "F5", 2)], 15: [(0, "E5", 1), (1, "D5", 1), (2, "C5", 2)]}
-    for b, notes in enumerate(chords):
+    """Sunday morning praise: clapping, a piano that never sits still, a choir that answers, and up a tone for the end."""
+    k = Track(126, 32, swing=0.12)
+    chords = [("C2", "E4 G4 C5"), ("F2", "F4 A4 C5"), ("C2", "E4 G4 C5"), ("G2", "D4 G4 B4"), ("A2", "E4 A4 C5"), ("F2", "F4 A4 C5"), ("G2", "F4 G4 B4"), ("C2", "E4 G4 C5")]
+    call = {0: [(0, "G4", 0.5), (0.5, "G4", 0.5), (1, "A4", 0.5), (1.5, "C5", 1.2)], 1: [(1, "A4", 0.5), (1.5, "C5", 0.5), (2, "D5", 1.5)],
+            2: [(0, "E5", 0.5), (0.5, "D5", 0.5), (1, "C5", 0.5), (1.5, "E5", 1.2)], 3: [(1, "D5", 0.5), (1.5, "B4", 0.5), (2, "D5", 1.5)],
+            4: [(0, "E5", 0.5), (0.5, "E5", 0.5), (1, "D5", 0.5), (1.5, "C5", 1.2)], 5: [(1, "A4", 0.5), (1.5, "C5", 0.5), (2, "F5", 1.5)],
+            6: [(0, "D5", 0.5), (0.5, "D5", 0.5), (1, "E5", 0.5), (1.5, "F5", 1), (2.5, "D5", 1)], 7: [(0, "C5", 1.8)]}
+    for b in range(32):
+        root, notes = chords[b % 8]
         at = b * 4
-        upper = " ".join(notes.split()[1:])
-        k.chord(organ, notes, at, 1.4, 0.16, pan=-0.25, room=0.25)
-        for off in (1.5, 2.5, 3.5):
-            k.chord(organ, upper, at + off, 0.4, 0.13, pan=-0.25, room=0.25)
-        third = roots[b]
-        for off, up, length in ((0, 0, 0.9), (1.5, 0, 0.4), (2, 7, 0.9), (3, 12, 0.45), (3.5, 10 if b % 4 == 3 else 7, 0.45)):
-            k.play(bass, midi(third) + up, at + off, length, 0.5, room=0.02)
-        for off, note, length in tune[b]:
-            k.play(choir, note, at + off, length, 0.26, room=0.45, pan=0.2)
-            k.play(choir, midi(note) - (4 if note[:-1] in ("E", "B", "A") else 5), at + off, length, 0.17, room=0.45, pan=-0.4)
+        up = 2 if b >= 24 else 0
+        high = [midi(n) + up for n in notes.split()]
+        for off, length in ((0, 0.6), (0.75, 0.4), (1.5, 0.7), (2.5, 0.4), (3, 0.4), (3.5, 0.4)):
+            for n in high:
+                k.play(piano, n, at + off, length, 0.2, pan=-0.3, room=0.12)
+        for n in high:
+            k.play(organ, n - 12, at, 3.8, 0.07, pan=0.35, room=0.25)
+        low = midi(root) + up
+        for off, step in ((0, 0), (0.5, 12), (1, 0), (1.5, 7), (2, 0), (2.5, 12), (3, 7), (3.5, 9 if b % 2 else 10)):
+            k.play(bass, low + step, at + off, 0.42, 0.5, room=0.02)
+        if b >= 4:
+            for off, note, length in call[b % 8]:
+                k.play(choir, midi(note) + up, at + off, length, 0.3, room=0.4, pan=0.1)
+                k.play(choir, midi(note) + up - (4 if note[:-1] in ("E", "B", "A") else 5), at + off, length, 0.2, room=0.4, pan=-0.4)
+                if b >= 16:
+                    k.play(brass, midi(note) + up, at + off, min(length, 0.5), 0.05, room=0.25, pan=0.5)
         for beat in range(4):
-            k.put(kick(50, 0.24), at + beat, 0.5 if beat % 2 == 0 else 0.3, room=0.03)
+            k.put(kick(52, 0.22), at + beat, 0.62, room=0.02, loose=0.0)
             if beat % 2:
-                k.put(clap(), at + beat, 0.75, pan=0.15, room=0.3)
-                k.put(clap(), at + beat, 0.5, pan=-0.35, room=0.3, loose=0.009)
-                k.put(snare(200, 0.5), at + beat, 0.2)
-            for s in range(4):                                   # tambourine
-                k.put(hat(0.035), at + beat + s / 4, (0.2, 0.09, 0.16, 0.1)[s], pan=0.45, room=0.15)
-    k.save(path, room=2.0)
+                k.put(clap(), at + beat, 0.62, room=0.3)
+                k.put(snare(200, 0.7), at + beat, 0.3, room=0.15)
+            for s in range(4):
+                k.put(tambourine(), at + beat + s / 4, (0.1, 0.05, 0.2, 0.06)[s], pan=0.45, room=0.12)
+        if b >= 16:
+            k.put(clap(), at + 3.5, 0.35, room=0.3)
+        if b % 8 == 7:
+            fill(k, at)
+        if b % 8 == 0:
+            k.put(crash(), at, 0.2, room=0.2)
+    k.save(path, room=1.4)
 
 
 def rnb(path):
-    k = Track(74, 16, swing=0.22)
-    chords = [("F2", "A3 C4 E4 G4"), ("E2", "G3 B3 D4 G4"), ("D2", "F3 A3 C4 E4"), ("C2", "Eb3 G3 Bb3 D4"),
-              ("Bb1", "D3 F3 A3 C4"), ("A1", "C#3 G3 Bb3 F4"), ("D2", "F3 A3 C4 E4"), ("C2", "E3 Bb3 D4 A4")]
-    tune = {0: [(1, "C5", 0.5), (1.5, "E5", 0.5), (2, "G5", 1.5)], 1: [(0.5, "D5", 0.5), (1, "B4", 2)], 2: [(1, "A4", 0.5), (1.5, "C5", 0.5), (2, "E5", 1)], 3: [(0, "D5", 1), (2.5, "Bb4", 1)],
-            4: [(1, "A4", 0.5), (1.5, "C5", 0.5), (2, "F5", 1.5)], 5: [(0.5, "E5", 0.5), (1, "C#5", 2)], 6: [(0, "D5", 2)], 7: [(2, "E5", 0.5), (2.5, "D5", 0.5), (3, "C5", 1)]}
-    for b in range(16):
-        root, notes = chords[b % 8]
+    """Warm chords over an afro-pop beat: the clap is where the hips go, not where the kick is."""
+    k = Track(106, 28, swing=0.14)
+    chords = [("D2", "F3 A3 C4 E4"), ("Bb1", "F3 A3 Bb3 D4"), ("F2", "F3 A3 C4 G4"), ("C2", "E3 G3 C4 D4")]
+    hook = {0: [(0, "A4"), (0.75, "C5"), (1.5, "D5"), (2.5, "F5"), (3, "E5")], 1: [(0, "D5"), (0.75, "C5"), (1.5, "A4"), (3, "C5")],
+            2: [(0, "A4"), (0.75, "C5"), (1.5, "F5"), (2.5, "G5"), (3, "F5")], 3: [(0, "E5"), (0.75, "D5"), (1.5, "C5"), (2.5, "D5")]}
+    for b in range(28):
+        root, notes = chords[b % 4]
         at = b * 4
-        k.chord(rhodes, notes, at, 2.3, 0.19, strum=0.02, pan=-0.2, room=0.3, ducked=True)
-        k.chord(rhodes, notes, at + 2.75, 1.1, 0.13, strum=0.015, pan=-0.2, room=0.3, ducked=True)
-        for off, up, length in ((0, 0, 1.3), (1.75, 0, 0.5), (2.5, 7, 0.6), (3.5, 12 if b % 2 else 0, 0.45)):
-            k.play(sub, midi(root) + up, at + off, length, 0.42, room=0.0, ducked=True)
+        for off, length in ((0, 0.6), (0.75, 0.5), (1.5, 0.8), (2.5, 0.4), (3.25, 0.5)):
+            k.chord(rhodes, notes, at + off, length, 0.15, pan=-0.2, room=0.2, ducked=True)
+        for off, step, length in ((0, 0, 0.6), (0.75, 0, 0.4), (1.5, 7, 0.6), (2.5, 12, 0.35), (3, 7, 0.4), (3.5, 0, 0.35)):
+            k.play(bass, midi(root) + step + (12 if midi(root) < 36 else 0), at + off, length, 0.5, room=0.0, ducked=True)
+            k.play(sub, midi(root) + step, at + off, length, 0.2, room=0.0, ducked=True)
         if b >= 4:
-            for off, note, length in tune[b % 8]:
-                k.play(bell, note, at + off, length, 0.17, pan=0.35, room=0.6)
-                k.play(bell, note, at + off + 0.75, length, 0.05, pan=-0.6, room=0.6)      # an echo
-        if b >= 8:
+            for off, note in hook[b % 4]:
+                k.play(marimba, midi(note) + (12 if 12 <= b < 20 else 0), at + off, 0.5, 0.36, pan=0.3, room=0.3)
+                k.play(bell, note, at + off + 0.75, 0.4, 0.05, pan=-0.6, room=0.5)
+        if b >= 12:
             for i, n in enumerate(notes.split()[1:]):
-                k.play(choir, n, at, 3.7, 0.075, pan=(-0.6, 0.0, 0.6)[i], room=0.5, ducked=True)
-        for beat in (0, 1.75, 2.5) if b % 2 == 0 else (0, 0.75, 2.5):
-            k.put(kick(45, 0.36), at + beat, 0.62, room=0.02, loose=0.0)
-            k.kick_ducks(at + beat)
-        for beat in (1, 3):
-            k.put(clap(), at + beat, 0.55, room=0.35)
-            k.put(rim(), at + beat, 0.16, room=0.3, pan=0.2)
+                k.play(choir, midi(n) + 12, at, 1.4, 0.09, pan=(-0.6, 0.0, 0.6)[i], room=0.4, ducked=True)
+                k.play(choir, midi(n) + 12, at + 2.5, 1.1, 0.09, pan=(-0.6, 0.0, 0.6)[i], room=0.4, ducked=True)
+        if b >= 20:
+            for off, up in ((0.5, 0), (1, 3), (2, 7), (2.75, 3)):
+                k.play(guitar, midi(notes.split()[1]) + 12 + (up if b % 4 == 0 else 0), at + off, 0.3, 0.16, pan=0.6, room=0.2)
+        for beat in range(4):
+            k.put(kick(48, 0.24), at + beat, 0.72 if beat % 2 == 0 else 0.5, room=0.02, loose=0.0)
+            k.kick_ducks(at + beat, 0.3)
+        for beat, vol in ((0.75, 0.3), (1.5, 0.6), (2.75, 0.3), (3.5, 0.6)):
+            k.put(clap() if vol > 0.5 else rim(), at + beat, vol, room=0.22, pan=0.0 if vol > 0.5 else -0.3)
         for s in range(16):
-            k.put(hat(0.018), at + s / 4, (0.17, 0.06, 0.13, 0.08)[s % 4], pan=0.3, room=0.05)
-        k.put(hat(0.12), at + 3.5, 0.11, pan=0.3)
-    k.save(path, room=2.2, bright=5500)
+            k.put(shaker(), at + s / 4, (0.3, 0.13, 0.22, 0.15)[s % 4], pan=0.4, room=0.06)
+        k.put(hat(0.08), at + 2.5, 0.12, pan=-0.3)
+        if b % 8 == 7 or b == 27:
+            fill(k, at, 0.3)
+        if b in (4, 12, 20):
+            k.put(crash(), at, 0.16, room=0.2)
+    k.save(path, room=1.6, bright=6000)
 
 
 def hiphop(path):
-    k = Track(91, 16, swing=0.3)
-    chords = [("D2", "F3 A3 C4 E4"), ("Bb1", "D3 F3 A3 C4"), ("G1", "Bb3 D4 F4 A4"), ("A1", "G3 C#4 E4 Bb4")]
-    riff = [[(0.5, "D5"), (0.75, "F5"), (1.5, "E5"), (2.25, "C5")], [(0.5, "D5"), (1.5, "A4"), (1.75, "C5"), (2.5, "D5")],
-            [(0.5, "D5"), (0.75, "F5"), (1.5, "G5"), (2.25, "F5")], [(0.5, "E5"), (1.25, "C#5"), (2, "Bb4"), (3, "A4")]]
-    for b in range(16):
-        root, notes = chords[b % 4]
+    """Street party: a dembow drum, horn stabs, a heavy bass and a crowd that shouts along."""
+    k = Track(102, 28)
+    roots = ["E2", "E2", "C2", "D2"]
+    stabs = ["E4 G4 B4", "E4 G4 B4", "E4 G4 C5", "F#4 A4 D5"]
+    riff = {0: [(0, "E5"), (0.75, "G5"), (1.5, "E5"), (2.5, "D5"), (3, "E5")], 1: [(0, "E5"), (0.75, "G5"), (1.5, "A5"), (2.5, "G5"), (3, "E5")],
+            2: [(0, "C5"), (0.75, "E5"), (1.5, "G5"), (2.5, "E5"), (3, "D5")], 3: [(0, "D5"), (0.75, "F#5"), (1.5, "A5"), (2.25, "G5"), (3, "F#5")]}
+    for b in range(28):
+        i = b % 4
         at = b * 4
-        for off, length in ((0, 0.7), (1.75, 0.4), (2.5, 0.9)):
-            k.chord(rhodes, notes, at + off, length, 0.18, pan=-0.3, room=0.15, ducked=True)
-        for off, up, length in ((0, 0, 0.7), (0.75, 0, 0.3), (1.75, 12, 0.3), (2.5, 0, 0.6), (3.25, 7, 0.3), (3.5, 10, 0.4)):
-            k.play(bass, midi(root) + up, at + off, length, 0.62, room=0.0, ducked=True)
-        if b % 8 >= 2:
-            for off, note in riff[b % 4]:
-                k.play(guitar, note, at + off, 0.6, 0.26, pan=0.35, room=0.3)
-        for beat in (0, 0.75, 2.5) if b % 2 == 0 else (0, 1.75, 2.25, 2.5):
-            k.put(kick(52, 0.26), at + beat, 0.85, room=0.03, loose=0.0)
-            k.kick_ducks(at + beat, 0.3)
-        for beat in (1, 3):
-            k.put(snare(185, 0.9), at + beat, 0.62, room=0.18, loose=0.003)
+        root = midi(roots[i])
+        for off, step, length in ((0, 0, 0.65), (0.75, 0, 0.5), (1.5, 0, 0.4), (2, 0, 0.6), (2.75, 7, 0.4), (3.5, 10 if i < 2 else 12, 0.35)):
+            k.play(log_drum, root + step, at + off, length, 0.5, room=0.02, ducked=True)
+        for off, length in ((0, 0.3), (1.5, 0.3)) if b % 2 == 0 else ((0, 0.3), (1.5, 0.3), (2.75, 0.2), (3.5, 0.25)):
+            k.chord(brass, stabs[i], at + off, length, 0.11, pan=-0.25, room=0.2)
+        if 4 <= b < 12 or b >= 16:
+            for off, note in riff[i]:
+                k.play(marimba, note, at + off, 0.4, 0.34, pan=0.35, room=0.25)
+                if b >= 20:
+                    k.play(brass, midi(note), at + off, 0.3, 0.09, pan=0.2, room=0.2)
+        if b >= 8 and b % 2 == 1:
+            for off in (2, 3):       # "hey! hey!"
+                for n in stabs[i].split():
+                    k.play(choir, n, at + off, 0.18, 0.24, room=0.35)
+        for beat in range(4):
+            k.put(kick(50, 0.24), at + beat, 0.85, room=0.02, loose=0.0)
+            k.kick_ducks(at + beat, 0.35)
+        for beat in (0.75, 1.5, 2.75, 3.5):
+            k.put(snare(200, 0.9), at + beat, 0.5, room=0.14, loose=0.0)
+            if beat in (1.5, 3.5):
+                k.put(clap(), at + beat, 0.4, room=0.2)
+        for s in range(16):
+            k.put(hat(0.016), at + s / 4, (0.2, 0.09, 0.24, 0.1)[s % 4], pan=0.25, room=0.04)
         if b % 4 == 3:
-            k.put(snare(185, 0.9), at + 3.75, 0.3, room=0.18)
-        for s in range(8):
-            k.put(hat(0.022), at + s / 2, 0.24 if s % 2 == 0 else 0.15, pan=0.2, room=0.04)
-        k.put(hat(0.022), at + 1.75, 0.12, pan=0.2)
-        k.put(hat(0.11), at + 3.5, 0.13, pan=0.2)
-    k.save(path, room=1.0, bright=4500)
+            for s in range(6):
+                k.put(hat(0.012), at + 3 + s / 8, 0.12 + 0.02 * s, pan=0.25)
+        if b % 8 == 7 or b == 27:
+            fill(k, at, 0.45)
+        if b in (4, 8, 16, 20):
+            k.put(crash(), at, 0.18, room=0.2)
+    k.save(path, room=0.9, bright=5000)
 
 
 def benga(path):
-    k = Track(136, 32)
-    # Two guitars answer each other over a bass that never stops, the way benga is built.
+    """Two guitars answer each other over a bass that never stops, the way benga is built, and now nobody stays seated."""
+    k = Track(148, 40)
     chords = ["G", "G", "C", "D", "G", "G", "C", "D"]
     tones = {"G": ["G4", "B4", "D5", "G5"], "C": ["G4", "C5", "E5", "G5"], "D": ["F#4", "A4", "D5", "F#5"]}
     roots = {"G": "G2", "C": "C2", "D": "D2"}
     lead_up = {"G": ["B5", "A5", "G5", "D5", "E5", "G5"], "C": ["C6", "B5", "G5", "E5", "G5", "A5"], "D": ["A5", "G5", "F#5", "D5", "E5", "F#5"]}
-    for b in range(32):
+    for b in range(40):
         c = chords[b % 8]
         at = b * 4
         low = tones[c]
         order = (0, 2, 1, 3, 2, 1, 2, 3) if b % 2 == 0 else (3, 2, 1, 2, 0, 2, 1, 2)
         for s, i in enumerate(order):
-            k.play(guitar, low[i], at + s / 2, 0.45, 0.32 if s % 2 == 0 else 0.25, pan=-0.45, room=0.16)
-        if b >= 8 and not 16 <= b < 20:
+            k.play(guitar, low[i], at + s / 2, 0.42, 0.34 if s % 2 == 0 else 0.27, pan=-0.45, room=0.14)
+        if b >= 4 and not 24 <= b < 28:
             line = lead_up[c]
-            for s, i in enumerate((0, 1, 2, 3, 4, 5) if b % 2 == 0 else (2, 1, 0, 1, 2, 3)):
-                k.play(guitar, line[i], at + (0, 0.5, 1, 2, 2.5, 3)[s], 0.4, 0.3, pan=0.45, room=0.22)
-                if b >= 24:
-                    k.play(guitar, midi(line[i]) - (3 if line[i][:-1] in ("G", "C", "D") else 4), at + (0, 0.5, 1, 2, 2.5, 3)[s], 0.4, 0.18, pan=0.1, room=0.22)
+            fast = b >= 28               # the climax, where the lead guitar runs
+            times = [s / 2 for s in range(8)] if fast else [0, 0.5, 1, 2, 2.5, 3]
+            turns = (0, 1, 2, 3, 4, 5, 4, 2) if fast else (0, 1, 2, 3, 4, 5)
+            if b % 2:
+                turns = (2, 1, 0, 1, 2, 3, 2, 1) if fast else (2, 1, 0, 1, 2, 3)
+            for off, i in zip(times, turns):
+                k.play(guitar, line[i], at + off, 0.36, 0.36, pan=0.45, room=0.2)
+                if b >= 12:
+                    k.play(guitar, midi(line[i]) - (3 if line[i][:-1] in ("G", "C", "D") else 4), at + off, 0.36, 0.2, pan=0.1, room=0.2)
+        if 16 <= b < 24 or b >= 32:
+            for off, length in ((0, 0.4), (1.5, 0.4), (3, 0.6)):
+                for n in low[1:]:
+                    k.play(brass, n, at + off, length, 0.065, pan=0.0, room=0.2)
         root = midi(roots[c])
-        for off, up in ((0, 0), (1, 7), (1.5, 12), (2, 0), (2.5, 4), (3, 7), (3.5, 9 if b % 2 else 4)):
-            k.play(bass, root + up, at + off, 0.42, 0.6, room=0.02)
+        for off, up in ((0, 0), (0.5, 0), (1, 7), (1.5, 12), (2, 0), (2.5, 4), (3, 7), (3.5, 9 if b % 2 else 4)):
+            k.play(bass, root + up, at + off, 0.38, 0.6, room=0.02)
         for beat in range(4):
-            k.put(kick(56, 0.17), at + beat, 0.55, room=0.02)
-            k.put(hat(0.02), at + beat + 0.5, 0.24, pan=0.15)
-            k.put(hat(0.012), at + beat, 0.12, pan=0.15)
-        k.put(rim(), at + 1, 0.2, pan=-0.1, room=0.2)
-        k.put(rim(), at + 2.5, 0.2, pan=-0.1, room=0.2)
-        k.put(snare(230, 0.6), at + 3, 0.26, room=0.15)
+            k.put(kick(56, 0.17), at + beat, 0.75, room=0.02, loose=0.0)
+            k.put(hat(0.03), at + beat + 0.5, 0.3, pan=0.15)
+            k.put(shaker(0.03), at + beat, 0.16, pan=0.4)
+            k.put(shaker(0.03), at + beat + 0.25, 0.1, pan=0.4)
+            k.put(shaker(0.03), at + beat + 0.75, 0.12, pan=0.4)
+        for beat in (1, 3):
+            k.put(snare(230, 0.6), at + beat, 0.36, room=0.12)
+        for beat in (0, 0.75, 1.5, 2.5, 3):
+            k.put(rim(), at + beat, 0.2, pan=-0.2, room=0.15)
         if b % 8 == 7:
-            for s in range(4):
-                k.put(snare(230, 0.6), at + 3 + s / 4, 0.2 + 0.05 * s, room=0.15)
-    k.save(path, room=1.2)
+            fill(k, at, 0.4)
+        if b % 8 == 4 or b == 28:
+            k.put(crash(), at, 0.14, room=0.2)
+    k.save(path, room=1.1)
 
 
-out = sys.argv[1]
-for make in (gospel, rnb, hiphop, benga):
-    folder = os.path.join(out, make.__name__)
-    os.makedirs(folder, exist_ok=True)
-    make(os.path.join(folder, "stand_in.ogg"))
+def menu(path):
+    """What plays behind the menus: bright and bouncing, with a tune that is easy to keep."""
+    k = Track(114, 32, swing=0.1)
+    chords = [("A1", "C4 E4 G4 B4"), ("F1", "C4 E4 F4 A4"), ("C2", "C4 E4 G4 D5"), ("G1", "B3 D4 G4 A4")]
+    hook = {0: [(0, "E5"), (0.5, "G5"), (1, "A5"), (1.75, "G5"), (2.5, "E5"), (3, "D5")], 1: [(0, "C5"), (0.5, "D5"), (1, "E5"), (2.5, "C5"), (3, "D5")],
+            2: [(0, "E5"), (0.5, "G5"), (1, "A5"), (1.75, "C6"), (2.5, "A5"), (3, "G5")], 3: [(0, "D5"), (0.5, "E5"), (1, "D5"), (1.75, "B4"), (2.5, "D5")]}
+    for b in range(32):
+        root, notes = chords[b % 4]
+        at = b * 4
+        quiet = 16 <= b < 20                 # a breath in the middle
+        for off, length in ((0.5, 0.35), (1.5, 0.35), (2.25, 0.3), (3.5, 0.4)):
+            k.chord(piano, notes, at + off, length, 0.14, pan=-0.25, room=0.2, ducked=True)
+        if not quiet:
+            for off, step, length in ((0, 12, 0.5), (0.75, 12, 0.3), (1.5, 0, 0.6), (2.5, 12, 0.3), (2.75, 19, 0.3), (3.5, 12, 0.35)) if b % 2 == 0 else ((0, 12, 0.5), (1.25, 12, 0.3), (1.5, 19, 0.4), (2.5, 0, 0.7), (3.5, 24, 0.3)):
+                k.play(log_drum, midi(root) + step, at + off, length, 0.5, room=0.03, ducked=True)
+        if b >= 4:
+            for off, note in hook[b % 4]:
+                k.play(marimba, note, at + off, 0.4, 0.42, pan=0.25, room=0.3)
+                if b >= 8 and not quiet:
+                    k.play(guitar, midi(note) - 12, at + off, 0.35, 0.16, pan=-0.5, room=0.2)
+        if 12 <= b:
+            for i, n in enumerate(notes.split()[1:]):
+                k.play(choir, midi(n), at, 3.6, 0.06, pan=(-0.6, 0.0, 0.6)[i], room=0.45, ducked=True)
+        if b >= 24:
+            for off in (0, 1.5, 3):
+                k.chord(brass, " ".join(notes.split()[1:]), at + off, 0.25, 0.06, pan=0.4, room=0.2)
+        for beat in range(4):
+            k.put(kick(50, 0.24), at + beat, 0.7, room=0.02, loose=0.0)
+            k.kick_ducks(at + beat, 0.35)
+            k.put(hat(0.05), at + beat + 0.5, 0.18, pan=-0.2, room=0.05)
+        for beat in (1, 3):
+            k.put(clap(), at + beat, 0.5, room=0.25)
+        for s in range(16):
+            k.put(shaker(), at + s / 4, (0.26, 0.12, 0.3, 0.14)[s % 4], pan=0.4, room=0.06)
+        if b % 8 == 7 or b == 19:
+            fill(k, at, 0.35)
+        if b % 8 == 4:
+            k.put(crash(), at, 0.15, room=0.25)
+    k.save(path, room=1.5, bright=6500)
+
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    for make in (gospel, rnb, hiphop, benga, menu):
+        folder = os.path.join(out, make.__name__)
+        os.makedirs(folder, exist_ok=True)
+        make(os.path.join(folder, "stand_in.ogg"))

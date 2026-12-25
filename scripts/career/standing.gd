@@ -89,7 +89,7 @@ func _learn(points: int) -> String:
 
 # ---- What a day's work does
 
-## r is the trip's result. Returns {rep, xp, note}.
+## r is the trip's result. Returns {rep, xp, more, note}, where more is the part of xp that a boost added.
 func after_trip(r: Dictionary) -> Dictionary:
 	var carried: int = r.get("carried", 0)
 	var wrong: int = r.get("wrong", 0)
@@ -103,16 +103,26 @@ func after_trip(r: Dictionary) -> Dictionary:
 		by += 1 if r.get("helped", 0) >= 2 and r.get("ignored", 0) == 0 else 0
 		by += (1 if r.get("cheap", false) else 0) - mini(4, ceili(r.get("argued", 0) / 2.0))
 		gain = carried - wrong + (10 if r.comfort >= 90.0 else (5 if r.comfort >= 70.0 else 0)) + (10 if clean else 0)
-	return {"rep": _move(by), "xp": gain, "note": _learn(gain)}
+	return _done(by, gain, r.get("boosted", false))
 
 
-func after_shift(accuracy: float, fined := false) -> Dictionary:
-	return {"rep": _move((1 if accuracy >= 0.9 else (-1 if accuracy < 0.5 else 0)) - (OFFENCE if fined else 0)), "xp": SHIFT_XP, "note": _learn(SHIFT_XP)}
+func after_shift(accuracy: float, fined := false, boosted := false) -> Dictionary:
+	return _done((1 if accuracy >= 0.9 else (-1 if accuracy < 0.5 else 0)) - (OFFENCE if fined else 0), SHIFT_XP, boosted)
+
+
+func _done(by: int, gain: int, boosted: bool) -> Dictionary:
+	var more := gain * (Boost.TIMES - 1) if boosted else 0
+	return {"rep": _move(by), "xp": gain + more, "more": more, "note": _learn(gain + more)}
 
 
 ## The line for the bill at the end of a trip or shift.
 func line(done: Dictionary) -> Array:
 	return ["Reputation %d, level %d" % [rep, level()], "%+d" % done.rep if done.rep != 0 else "no change"]
+
+
+## The experience, for the same bill.
+func xp_line(done: Dictionary) -> Array:
+	return ["Experience, doubled" if done.more > 0 else "Experience", "+ %d XP" % done.xp]
 
 
 ## People who know you come to your matatu, and get in without haggling.

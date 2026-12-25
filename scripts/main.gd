@@ -53,11 +53,13 @@ var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var controls_ui: ControlsUi
 var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
 var shop: ShopUi
 var _day_over := false       # the trip just driven ended a working day
+var menu_music: MenuMusic
 var replay: Replay
 var replay_ui: ReplayUi
 var tester: CanvasLayer       # the tester menu, null in the public version
@@ -77,6 +79,7 @@ func _ready() -> void:
 		career.load_save()
 		career.story.arrive(career, career.catch_up(int(Time.get_unix_time_from_system())))
 	Help.load_all()
+	Controls.load_all()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.sky = Sky.new()
@@ -171,6 +174,7 @@ func _ready() -> void:
 	MapData.roads()              # before the first trip: it borrows the numbers in Route
 	mini = MiniMap.new()
 	mini.tapped.connect(func() -> void: _open_map())
+	mini.taken = func(p: Vector2) -> bool: return hud._pad_at(p) != ""
 	hud._game.add_child(mini)
 	area = AreaMap.new()
 	add_child(area)
@@ -198,6 +202,12 @@ func _ready() -> void:
 	add_child(help_ui)
 	help_ui.setup(self)
 	help_ui.changed.connect(_helped)
+	controls_ui = ControlsUi.new()
+	add_child(controls_ui)
+	controls_ui.setup(self)
+	menu_music = MenuMusic.new()
+	add_child(menu_music)
+	menu_music.setup(self)
 	music_ui = MusicUi.new()
 	add_child(music_ui)
 	music_ui.setup(self)
@@ -789,6 +799,8 @@ func _back() -> void:
 		shop.close()
 	elif replay_ui.is_open():
 		replay_ui.close()
+	elif controls_ui.is_open():
+		controls_ui.close()
 	elif help_ui.is_open():
 		help_ui.close()
 	elif area.is_open():
@@ -823,6 +835,7 @@ func _on_finished(r: Dictionary) -> void:
 	for x in trip.extras:
 		r.merge(x.result())
 	r["damage"] = weather.damage
+	r["boosted"] = trip.boosted
 	if _crews > 0:
 		_convoy_over(r)
 		return
@@ -837,6 +850,8 @@ func _on_finished(r: Dictionary) -> void:
 			lines.append([b[0], ("- " if b[1] < 0 else "") + "KSh " + Career.cash(absi(b[1]))])
 	lines.append(["You keep" if done.net >= 0 else "You lose", "KSh " + Career.cash(absi(done.net)), true])
 	lines.append(career.standing.line(done.standing))
+	if done.standing.xp > 0:
+		lines.append(career.standing.xp_line(done.standing))
 	if done.standing.note != "":
 		lines.append(done.standing.note)
 	lines.append_array(career.story.summary())
@@ -907,7 +922,7 @@ func _physics_process(dt: float) -> void:
 			_auto.drive()
 		else:
 			hud.read_controls()
-			player.in_steer = hud.steer * Help.turn()
+			player.in_steer = hud.steer * (1.0 if hud.tilting else Help.turn())     # tilting has its own strength
 			player.in_gas = hud.gas
 			player.in_brake = hud.brake
 			Help.assist(player, traffic, world.signs)
@@ -930,6 +945,7 @@ func _physics_process(dt: float) -> void:
 			if opening == null and _auto == null:
 				replay.step(dt)
 			sfx.engine(true, absf(player.speed), player.in_gas)
+			_boost(dt)
 			hud.refresh(dt, trip, player)
 			if roam:
 				roam.step(dt, player)
@@ -957,6 +973,22 @@ func _physics_process(dt: float) -> void:
 		traffic.clear_view(dt, cam.position, player)
 
 
+## Double XP runs only while a paid trip or a shift is on the road.
+func _boost(dt: float) -> void:
+	var b := career.story.boost
+	var on := b.on() and (state == CONDUCTING or not trip.free_drive)
+	if on:
+		trip.boosted = true
+		if b.step(dt):
+			if state == CONDUCTING:
+				conductor._tell("Double XP has run out. This shift still counts double", true)
+			else:
+				hud.say("Double XP has run out. This trip still counts double", true)
+	var clock := b.clock() if on else ""
+	hud.show_boost(clock)
+	conductor.double = clock
+
+
 func _rules_of_the_road() -> void:
 	trip.traffic_ahead = false
 	for c in traffic.cars:
@@ -978,6 +1010,7 @@ func _conduct(dt: float) -> void:
 		trip.step(dt, player)
 	if state == CONDUCTING:
 		sfx.engine(true, absf(player.speed), player.in_gas)
+		_boost(dt)
 		conductor.step(dt)
 
 
@@ -987,7 +1020,7 @@ func _end_shift() -> void:
 	sfx.engine(false)
 	sfx.play("win")
 	var good := conductor.accuracy()
-	var pay := career.finish_shift(good, conductor.bonus + conductor.pocket - conductor.fines, conductor.right, conductor.fines > 0)
+	var pay := career.finish_shift(good, conductor.bonus + conductor.pocket - conductor.fines, conductor.right, conductor.fines > 0, trip.boosted)
 	var lines: Array = [["Passengers served", "%d of %d right" % [conductor.right, conductor.asked]], ["Shift pay", "KSh %d" % Career.CONDUCTOR_PAY]]
 	if conductor.bonus > 0:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
@@ -998,6 +1031,7 @@ func _end_shift() -> void:
 	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus - conductor.pocket + conductor.fines)])
 	lines.append(["You earned", "KSh %d" % pay, true])
 	lines.append(career.standing.line(career.last_shift))
+	lines.append(career.standing.xp_line(career.last_shift))
 	if career.last_shift.note != "":
 		lines.append(career.last_shift.note)
 	lines.append_array(career.story.summary())
@@ -1007,13 +1041,29 @@ func _end_shift() -> void:
 	shop.offer(pay)
 
 
-func _unhandled_key_input(e: InputEvent) -> void:
-	if e.is_pressed() and not e.is_echo():
-		match e.keycode:
-			KEY_H: _horn()
-			KEY_C: cam_mode = (cam_mode + 1) % 4
-			KEY_ESCAPE: _pause()
-			KEY_M: area.close() if area.is_open() else _open_map()
+## Keys and controller buttons that do something once. Steering and the pedals are read in Hud.read_controls.
+func _unhandled_input(e: InputEvent) -> void:
+	if not (e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion) or e.is_echo():
+		return
+	if not (e.is_pressed() or e is InputEventJoypadMotion):
+		return
+	match Controls.action_of(e):
+		"horn": _horn()
+		"camera": cam_mode = (cam_mode + 1) % 4
+		"map": area.close() if area.is_open() else _open_map()
+		"radio":
+			if state == DRIVING:
+				hud.radio_pressed.emit()
+		"more":
+			if state == DRIVING and hud._pads["round"].visible:
+				hud.round_pressed.emit()
+			elif state == DRIVING and hud._pads["more"].visible:
+				hud.squeeze_pressed.emit()
+		"pause":
+			if state == PAUSED:
+				_back()
+			else:
+				_pause()
 
 
 func _camera(dt: float) -> void:
