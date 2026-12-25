@@ -81,7 +81,9 @@ func _driving() -> void:
 
 
 func _fares() -> void:
-	_switch("change", "Give change for me", "The game counts the right change. You still take the fare from everyone.", Help.change)
+	var how := _row("Giving change", Help.FARES[Help.fares][1])
+	for id: String in Help.FARES:
+		CareerUi.button(how, Help.FARES[id][0], func() -> void: _pick("fares", id), Help.fares == id)
 	var row := _row("Time to answer", "How long passengers wait for you. Messages stay longer too.")
 	for id: String in Help.WAITS:
 		CareerUi.button(row, Help.WAITS[id][0], func() -> void: _pick("wait", id), Help.wait == id)
@@ -150,7 +152,7 @@ func _pick(what: String, value: Variant) -> void:
 		"safe": Help.safe = value
 		"shake": Help.shake = value
 		"wait": Help.wait = value
-		"change": Help.change = value
+		"fares": Help.fares = value
 		"calls": Help.calls = value
 		"notice": _want_notice(value)
 		"picture": main.quality.pick(value)
