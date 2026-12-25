@@ -286,6 +286,9 @@ func _work() -> void:
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 			if car.wear >= 1.0:
 				button(_row(v), "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+		if not car.is_empty():
+			var free := _card("Free roam", "Drive any road you like, turn round where you want and look for hidden cars. It costs fuel, and the day waits for you.", "Your car", SOFT)
+			button(_row(free), "Drive freely", func() -> void: work_pressed.emit("roam")).disabled = c.broken(car)
 		if c.is_owner():
 			for other in c.cars:
 				if other.uid != c.active:

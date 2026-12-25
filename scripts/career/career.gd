@@ -163,6 +163,23 @@ func trip_fuel(car: Dictionary) -> int:
 	return int(fuel_cost(car) * Route.ALL[route_now()].fuel / 10.0) * 10
 
 
+## Fuel for a free roam, by distance.
+func roam_fuel(metres: float) -> int:
+	return int(ceilf(fuel_cost(active_car()) * metres / 2300.0 / 10.0)) * 10
+
+
+## Pays for a free roam. It does not move the day on or count as a trip.
+func finish_roam(r: Roam) -> Dictionary:
+	var car := active_car()
+	var fuel := roam_fuel(r.metres)
+	car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0)
+	money = maxi(0, money - fuel - r.fines)
+	if not r.offences.is_empty():
+		_add_points(r.offences)
+	_done()
+	return {"km": r.metres / 1000.0, "fuel": fuel, "fines": r.fines}
+
+
 func finish_shift(accuracy: float, extra: int) -> int:
 	var pay := CONDUCTOR_PAY + int(round(clampf(accuracy, 0.0, 1.0) * 10.0)) * 10 + extra
 	money += pay
