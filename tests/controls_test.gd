@@ -83,6 +83,7 @@ func _run() -> void:
 	await _layout()
 	await _keys()
 	await _files()
+	await _music()
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
 
@@ -319,4 +320,25 @@ func _files() -> void:
 	ok(Controls.way == "arrows" and Tilt.middle == 0.0 and not Controls.pads.has("gas") and Controls.pads.horn == [1.0, 0.0, 1.5] and Controls.keys == Controls.first(1), "a damaged file does no harm")
 	hud.arrange()
 	ok(Rect2(Vector2.ZERO, hud._game.size).encloses(Rect2(hud._pads["horn"].position, hud._pads["horn"].size)), "and every button is still there")
+	await frames(1)
+
+
+func _music() -> void:
+	for id: String in Radio.STATIONS.keys() + ["menu"]:
+		ok(Radio.tracks(id).size() > 0, "there is music for %s" % id)
+	var m: MenuMusic = main.menu_music
+	ok(not m.wanted(), "the menu music is silent on the road")
+	main.menu.carry_on()
+	main._pause()
+	main.menu_music._process(0.1)
+	ok(not m.wanted(), "and in the pause menu")
+	main._menu()
+	for i in 40:
+		m._process(0.1)
+	ok(m.wanted() and m.stream != null and m.volume_db == MenuMusic.LOUD, "it plays behind the career pages")
+	Help.music = false
+	for i in 20:
+		m._process(0.1)
+	ok(m.stream_paused, "and can be switched off")
+	Help.music = true
 	await frames(1)

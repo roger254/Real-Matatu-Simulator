@@ -60,6 +60,9 @@ static func all() -> Array[Dictionary]:
 	out.append(scene("Road", "Driver's view", "From behind the wheel of your own matatu.", {"point": "owner", "kind": "drive", "after": func(m: Node) -> void:
 		at(m, Route.STAGE_S[1] + 60.0, 9.0)
 		m.cam_mode = 3}))
+	out.append(scene("Road", "Controls", "Arrows, wheel or tilt, moving the buttons, keys and controller.", {"kind": "drive", "after": func(m: Node) -> void:
+		m._pause()
+		m.controls_ui.open()}))
 	out.append(scene("Road", "Pause menu", "Halfway through a trip, with everything a first owner can open.", {"point": "owner", "kind": "drive", "after": func(m: Node) -> void:
 		at(m, Route.STAGE_S[1] + 80.0, 0.0)
 		m._pause()}))

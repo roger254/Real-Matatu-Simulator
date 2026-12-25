@@ -57,6 +57,7 @@ var controls_ui: ControlsUi
 var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
+var menu_music: MenuMusic
 var replay: Replay
 var replay_ui: ReplayUi
 var tester: CanvasLayer       # the tester menu, null in the public version
@@ -202,6 +203,9 @@ func _ready() -> void:
 	controls_ui = ControlsUi.new()
 	add_child(controls_ui)
 	controls_ui.setup(self)
+	menu_music = MenuMusic.new()
+	add_child(menu_music)
+	menu_music.setup(self)
 	music_ui = MusicUi.new()
 	add_child(music_ui)
 	music_ui.setup(self)

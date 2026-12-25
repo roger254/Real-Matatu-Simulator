@@ -89,6 +89,7 @@ func show_tab(id: String) -> void:
 func _driving() -> void:
 	CareerUi.button(_row("Controls", "Now: %s. Tilt the phone, move the buttons, or choose keys." % Controls.WAYS[Controls.way].to_lower()), "Change", main.controls_ui.open, true).custom_minimum_size.x = 130.0
 	_switch("brakes", "Braking help", "Brakes gently, and in time for vehicles, red lights and bumps. You still stop at the stages yourself.", Help.brakes)
+	_switch("music", "Music on the menus", "The radio in the matatu has its own button while you drive.", Help.music)
 
 
 func _fares() -> void:
@@ -156,6 +157,7 @@ func _pick(what: String, value: Variant) -> void:
 	match what:
 		"steering": Help.steering = value
 		"brakes": Help.brakes = value
+		"music": Help.music = value
 		"big": Help.big = value
 		"safe": Help.safe = value
 		"shake": Help.shake = value
