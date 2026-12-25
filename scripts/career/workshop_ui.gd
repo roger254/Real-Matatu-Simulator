@@ -12,6 +12,7 @@ var career: Career
 var uid := -1
 var group := "paint"
 var trial := {}              # slot -> option being tried on
+var _trouble := ""            # why a picture could not be used
 var spin := 0.0
 var tilt := 0.0
 var _view := "side"
@@ -128,6 +129,7 @@ func _show_car() -> void:
 func shown(car: Dictionary) -> Dictionary:
 	var out := career.workshop.fit(car)
 	out["build"] = career.nganya.levels(car.uid)
+	out["picture"] = career.picture.shown(car.uid)
 	# A hidden car stands in brown primer until all its parts are back, unless you paint it yourself.
 	if not career.restoring.whole(car.uid) and out.paint == "original" and out.graphic == "factory":
 		out.merge({"paint": "brown", "graphic": "plain", "finish": "matte"}, true)
@@ -245,6 +247,8 @@ func _draw_page() -> void:
 			_options(car, slot)
 	if group == "share":
 		_share(car)
+	if group == "graphics" and OwnFiles.can_pick():
+		_picture(car)
 	var sum := career.workshop.total(car, trial)
 	if trial.is_empty():
 		CareerUi.button(_foot, "Done", close, true, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -324,6 +328,42 @@ func _options(car: Dictionary, slot: String) -> void:
 		else:
 			words += "\nYours"
 		CareerUi.button(r, words, try_on.bind(slot, id), on == id, 19).custom_minimum_size = Vector2(0, 66)
+
+
+## The player's own picture. It costs nothing and is on the car at once.
+func _picture(car: Dictionary) -> void:
+	var own := career.picture
+	var r := _head("Your own picture", "It stays on this phone. A design code never holds it.")
+	CareerUi.button(r, "Another picture" if own.has(uid) else "Choose a picture", func() -> void: OwnFiles.pick(OwnFiles.PICTURES, false, use_picture), false, 20)
+	if own.has(uid):
+		for where: String in OwnPicture.PLACES:
+			CareerUi.button(r, OwnPicture.PLACES[where], func() -> void:
+				own.move(uid, where)
+				_look_from("back" if where == "back" else "side")
+				_pictured(car), where == own.place(uid), 20)
+		CareerUi.button(r, "Take it off", func() -> void:
+			own.forget(uid)
+			_pictured(car), false, 20)
+	if _trouble != "":
+		CareerUi.text(_list, _trouble, 20, CareerUi.BAD, true)
+
+
+func _pictured(car: Dictionary, trouble := "") -> void:
+	_trouble = trouble
+	career.store()
+	main.look.dress(main.player, car, shown(car))
+	_draw_page()
+	_trouble = ""
+
+
+func use_picture(addresses: PackedStringArray) -> void:
+	var car := career.car_by(uid)
+	if not visible or car.is_empty() or addresses.is_empty():
+		return
+	var wrong := career.picture.put(uid, addresses[0])
+	if wrong == "":
+		_look_from("back" if career.picture.place(uid) == "back" else "side")
+	_pictured(car, wrong)
 
 
 ## The design as a code, and a place for a friend's code.

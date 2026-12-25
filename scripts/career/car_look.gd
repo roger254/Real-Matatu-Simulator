@@ -43,6 +43,7 @@ func dress(p: Player, car: Dictionary, set_up: Dictionary) -> void:
 	_name(p._body, car, info, ride)
 	_wheels(p, set_up)
 	_words(parts, info, set_up)
+	OwnPicture.draw(parts, info, set_up, colour(set_up.accent, Color.WHITE))
 	var pit: Cockpit = p.get_node_or_null("cockpit")
 	var inside := pit != null and pit.visible
 	if pit:
