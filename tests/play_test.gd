@@ -142,6 +142,7 @@ func _offences() -> void:
 	main.player.locked = true
 	main.rules.caught.clear()
 	Route.POTHOLES.clear()
+	main.trip.hailers.clear()      # one waving near here would excuse pulling over
 	for i in 110:
 		put(400.0, -10.6, 30.0)
 		await frames(1)
