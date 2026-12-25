@@ -24,6 +24,7 @@ var speed := 0.0             # metres per second, negative in reverse
 var yaw := 0.0
 var s := 0.0
 var d := Route.BAY_D
+var track := 0.8              # from the middle of the car to its wheels
 var steer := 0.0
 var brake_time := 0.0
 var slowing := 0.0           # current braking force, m/s2
@@ -66,6 +67,7 @@ func setup(r: Route, dest: String) -> void:
 	add_child(Vehicles.ground_shadow(length - 0.1, width - 0.1))
 	var axles: Array = CarData.of(car_id).axles
 	_radius = axles[3]
+	track = axles[2]
 	for z: float in [axles[0], axles[1]]:
 		for sgn: float in [-1.0, 1.0]:
 			var pivot := Node3D.new()
@@ -85,7 +87,7 @@ func setup(r: Route, dest: String) -> void:
 	steer = 0.0
 	yaw = route.yaw_at(s)
 	position = route.point(s, d)
-	rotation.y = yaw
+	rotation = Vector3(atan(route.slope_at(s)), yaw, 0.0)
 
 
 func kmh() -> float:
@@ -107,9 +109,12 @@ func step(dt: float) -> void:
 		speed += (accel * (1.0 - pow(clampf(speed / top_speed, 0.0, 1.0), 1.6)) + (3.0 if speed < 0.0 else 0.0)) * dt
 	else:
 		speed = move_toward(speed, 0.0, (0.55 + 0.012 * absf(speed)) * dt)
+	if gas or absf(speed) > 0.5:
+		# Hills hold you back on the way up and push you on the way down.
+		speed -= 9.8 * route.slope_at(s) * dt
 	if locked:
 		speed = move_toward(speed, 0.0, 9.0 * dt)
-	if (d < -Route.ROAD_HALF - 0.4) and not Route.near_stage(s, 14.0):
+	if (d < -Route.half_at(s) - 0.4) and not Route.near_stage(s, 14.0):
 		speed = move_toward(speed, signf(speed) * minf(absf(speed), 7.0), 7.0 * dt)
 		if absf(speed) > 4.0 and randf() < dt * 5.0:
 			_hop_v += 0.5
@@ -142,8 +147,15 @@ func step(dt: float) -> void:
 			_hop_v += clampf(absf(speed) * 0.22, 0.3, 3.2)
 			if kmh() > 32.0:
 				bumped.emit(kmh() / 12.0, "Slow down for bumps!")
+	for h in Route.POTHOLES:
+		# Wheels on either side of a hole miss it.
+		if (_last_s - h.x) * (s - h.x) < 0.0 and minf(absf(d - track - h.y), absf(d + track - h.y)) < h.z:
+			_hop_v += clampf(absf(speed) * 0.2, 0.3, 2.2)
+			_roll += 0.03 * signf(d - h.y)
+			if kmh() > 24.0:
+				bumped.emit(kmh() / 14.0, "Pothole! Steer around them")
 	position = route.point(s, d)
-	rotation.y = yaw
+	rotation = Vector3(atan(route.slope_at(s)), yaw, 0.0)
 	_animate(dt, yaw_rate)
 
 
@@ -160,6 +172,19 @@ func _animate(dt: float, yaw_rate: float) -> void:
 		if i < 2:
 			_wheels[i].rotation.y = -steer * 0.42
 		_wheels[i].get_child(0).rotation.x -= speed * dt / _radius
+
+
+## Comes out on the back road after a turn.
+func turn_into(r: Route, at: float) -> void:
+	route = r
+	s = at
+	_last_s = at
+	d = Route.LANE_INNER
+	speed = minf(speed, 5.0)
+	steer = 0.0
+	yaw = route.yaw_at(s)
+	position = route.point(s, d)
+	rotation = Vector3(atan(route.slope_at(s)), yaw, 0.0)
 
 
 ## Pushes the matatu to a new place on the road after touching another vehicle.

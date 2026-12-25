@@ -68,6 +68,8 @@ const HABITS := {
 	"early": ["Early bird", "First at the stage", 1.05, 1.0, 0.04],
 }
 
+const RONGAI_NEEDS := "Opens when you own a matatu"
+
 const STAGES := ["conductor", "driver", "owner"]
 
 static var test_path := ""   # tests set this, so they never touch a real save
@@ -77,6 +79,9 @@ var rng := RandomNumberGenerator.new()
 
 var money := 0
 var trips := 0
+var route := Route.FIRST            # where your own car goes
+var rongai_trips := 0
+var any_route := false             # the test driver may go anywhere
 var best_comfort := 0
 var stage := "conductor"
 var shifts := 0
@@ -117,6 +122,30 @@ func can_drive() -> bool:
 	return licensed and suspended == 0
 
 
+func route_open(id: String) -> bool:
+	return id == Route.FIRST or is_owner()
+
+
+## Only your own car may leave the owner's route.
+func route_now() -> String:
+	return route if any_route or (route_open(route) and not active_car().is_empty()) else Route.FIRST
+
+
+## Every route is driven out in the day and back in the evening.
+func way_back(id: String) -> bool:
+	return (rongai_trips if id == "rongai" else trips - rongai_trips) % 2 == 1
+
+
+func pick_route(id: String) -> void:
+	if route_open(id) and id in Route.ALL:
+		route = id
+		_done()
+
+
+func trip_fuel(car: Dictionary) -> int:
+	return int(fuel_cost(car) * Route.ALL[route_now()].fuel / 10.0) * 10
+
+
 func finish_shift(accuracy: float, extra: int) -> int:
 	var pay := CONDUCTOR_PAY + int(round(clampf(accuracy, 0.0, 1.0) * 10.0)) * 10 + extra
 	money += pay
@@ -141,6 +170,8 @@ func pay_for_licence() -> bool:
 ## One trip driven by the player. Returns the lines of the bill and the final sum.
 func finish_trip(r: Dictionary) -> Dictionary:
 	trips += 1
+	if route_now() == "rongai":
+		rongai_trips += 1
 	best_comfort = maxi(best_comfort, int(r.comfort))
 	var bill: Array = [["Fares collected", int(r.fares)]]
 	var net := int(r.fares)
@@ -154,7 +185,7 @@ func finish_trip(r: Dictionary) -> Dictionary:
 		elif r.fines > 0:
 			trust = maxi(trust - 1, 0)
 	else:
-		var fuel := fuel_cost(car)
+		var fuel := trip_fuel(car)
 		bill.append(["Fuel", -fuel])
 		net -= fuel
 		if is_psv(car):
@@ -648,11 +679,11 @@ func _done() -> void:
 	changed.emit()
 
 
-const NUMBERS := ["money", "trips", "best_comfort", "shifts", "trust", "home", "points", "clean_trips", "suspended", "served", "waiting_money", "next_uid", "last_seen", "active"]
+const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "trust", "home", "points", "clean_trips", "suspended", "served", "waiting_money", "next_uid", "last_seen", "active"]
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -680,6 +711,7 @@ func load_save() -> void:
 	for k: String in LISTS:
 		if data.get(k) is Array:
 			set(k, data[k])
+	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
 	property = property.filter(func(p: Variant) -> bool: return PROPERTY.has(p))

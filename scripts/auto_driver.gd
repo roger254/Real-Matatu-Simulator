@@ -20,13 +20,30 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a == "--style=rude":
 			rude = true
+		if a == "--detour":
+			main.take_turns = true
+		if a.begins_with("--route="):
+			main.career.any_route = true
+			main.career.route = a.get_slice("=", 1)
+			main._new_trip()
 		if a.begins_with("--trips="):
 			want_trips = int(a.get_slice("=", 1))
 		if a.begins_with("--shots="):
 			shots = a.get_slice("=", 1)
 			RenderingServer.render_loop_enabled = false
-	main.traffic.crashed.connect(func(_p: float) -> void: crashes += 1)
+	main.traffic.crashed.connect(func(p: float) -> void:
+		crashes += 1
+		print("hit %.1f at s=%d d=%.1f after %d s" % [p, main.player.s, main.player.d, main.trip.time]))
 	main._on_start()
+
+
+func _clear(lane: float, p: Player) -> bool:
+	for c in main.traffic.cars:
+		if c.dir == 1 and absf(c.d - p.d) > 0.9 and signf(c.d - p.d) == signf(lane - p.d) and absf(c.d - lane) < 3.4:
+			var ahead: float = c.s - p.s
+			if ahead < (c.length + p.length) * 0.5 + 2.0 and ahead > -(c.length + p.length) * 0.5 - 2.0 - maxf(0.0, c.v - p.speed) * 2.5:
+				return false
+	return true
 
 
 func drive() -> void:
@@ -43,10 +60,19 @@ func drive() -> void:
 	var dist := stop_s - p.s
 	var lane := Route.LANE_OUTER
 	for c in main.traffic.cars:
-		if c.dir == 1 and c.d < -4.0 and c.s > p.s - 6.0 and c.s - p.s < 32.0 and c.v < p.speed + 3.0 and dist > 130.0:
+		if c.dir == 1 and c.d < -4.0 and c.s > p.s - 6.0 and c.s - p.s < 32.0 and c.v < p.speed + 3.0 and dist > 170.0:
 			lane = Route.LANE_INNER
 	if dist < 62.0:
 		lane = Route.BAY_D
+	if Route.on_back(p.s):
+		lane = Route.LANE_INNER
+	var wait := false
+	if not rude and absf(lane - p.d) > 0.9 and not _clear(lane, p) and (dist > 30.0 or p.d < -8.8):
+		# Never cut in: stay put until there is a gap.
+		wait = p.d < -8.8 and p.kmh() < 8.0
+		lane = p.d if p.d > -8.8 else Route.BAY_D
+		if not wait and dist > 62.0:
+			lane = Route.LANE_INNER if p.d > -4.5 else Route.LANE_OUTER
 	var top := 26.5 if rude else 17.0
 	if not rude:
 		top = minf(17.0, (Route.limit_at(p.s) - 2.0) / 3.6)
@@ -56,13 +82,17 @@ func drive() -> void:
 		for b in Route.BUMPS:
 			if b > p.s and b - p.s < 45.0:
 				top = 7.5
+	if Route.on_back(p.s):
+		top = minf(top, 10.5)
 	top = minf(top, sqrt(maxf(0.0, 2.0 * (6.5 if rude else 2.4) * (dist - 1.0))))
+	if p.d > -8.3 and dist < 30.0:
+		top = maxf(top, 3.0)      # a stopped car cannot steer into the bay
 	for c in main.traffic.cars:
 		if c.dir == 1 and absf(c.d - p.d) < 1.9:
 			var gap: float = c.s - p.s - (c.length + p.length) * 0.5
 			if gap > 0.0 and gap < (12.0 if rude else 40.0):
 				top = minf(top, maxf(0.0, c.v + (gap - 6.0) * 0.5))
-	if busy:
+	if busy or wait:
 		top = 0.0
 	var aim := clampf((lane - p.d) * 0.09, -0.3, 0.3) - wrapf(main.route.yaw_at(p.s) - p.yaw, -PI, PI)
 	p.in_steer = clampf(aim * 4.0, -1.0, 1.0)
@@ -75,7 +105,7 @@ func drive() -> void:
 		log_every = 20.0
 		print("t=%d s=%d d=%.1f kmh=%d aboard=%d fares=%d comfort=%d next=%d" % [t.time, p.s, p.d, p.kmh(), t.aboard.size(), t.fares, t.comfort, t.next_stage])
 	if t.time > 900.0:
-		print("FAIL: trip took too long")
+		print("FAIL: trip took too long, " + str(main.traffic.cars.filter(func(c: Dictionary) -> bool: return absf(c.s - p.s) < 30.0).map(func(c: Dictionary) -> String: return "%s %.0f %.1f v%.1f %s" % [c.kind, c.s - p.s, c.d, c.v, c.has("jam")])))
 		get_tree().quit(1)
 
 

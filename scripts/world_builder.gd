@@ -9,6 +9,7 @@ const FLOOR := 3.1
 ## Corrections that bring the ground photographs to the same exposure.
 const PAVE := Color(0.74, 0.72, 0.7)
 const LAWN := Color(0.72, 0.78, 0.72)
+const VELD := Color(1.12, 0.92, 0.6)
 
 var route: Route
 var signs: RoadSigns
@@ -24,11 +25,11 @@ func build(r: Route) -> void:
 	var street := StreetSet.new()
 	add_child(street)
 	street.build(route)
-	for i in StreetSet.LAYOUT.size():
-		var s0 := StreetSet.START + i * StreetSet.TILE
+	for i in Route.LAYOUT.size():
+		var s0 := Route.START + i * Route.TILE
 		street.dress(self, rng, s0)
 		for half in 2:
-			_chunk(s0 + half * StreetSet.TILE * 0.5, s0 + (half + 1) * StreetSet.TILE * 0.5)
+			_chunk(s0 + half * Route.TILE * 0.5, s0 + (half + 1) * Route.TILE * 0.5)
 	signs = RoadSigns.new()
 	add_child(signs)
 	signs.build(route)
@@ -36,7 +37,11 @@ func build(r: Route) -> void:
 		_stage(i)
 	for b in Route.BRIDGES:
 		_footbridge(b)
-	_police()
+	if Route.POLICE_S > 0.0:
+		_police()
+	for i in Route.STAGE_S.size() - 1:
+		if route.detour < 0 and not route.back_road(i).is_empty():
+			_direction_sign(i)
 
 
 static func _grey(v: float) -> Color:
@@ -64,29 +69,34 @@ func _strip(k: Kit, m: Material, s0: float, s1: float, d0: float, d1: float, y: 
 func _chunk(s0: float, s1: float) -> void:
 	var g := Kit.new()
 	var grass := Mats.surface("grass")
+	var kind := StreetSet.kind(route, (s0 + s1) * 0.5)
 	var tar := Mats.surface("asphalt", 0.55)
 	for side: float in [-1.0, 1.0]:
-		_strip(g, grass, s0, s1, side * 30.0, side * 150.0, -0.08, 0.12, 25.0, LAWN, LAWN)
+		var dry := kind == "park"
+		_strip(g, grass, s0, s1, side * 30.0, side * 150.0, -0.08, 0.12, 25.0, VELD if dry else LAWN, VELD if dry else LAWN)
 	_road_lines(g, s0, s1)
 	StreetSet.decals(g, route, rng, s0, s1)
 	var line := Mats.overlay("paint")
 	for b: float in Route.BUMPS:
 		if b >= s0 and b < s1:
+			if Route.on_back(b):
+				_ramp(g, tar, b, -5.3, 5.3, 0.0, Color(0.62, 0.52, 0.42))
+				continue
 			_ramp(g, tar, b)
 			for j in range(0, 9, 2):
 				_ramp(g, line, b, -8.1 + j * 0.8, -7.3 + j * 0.8, 0.012, Color("f4c437"))
+	_potholes(g, s0, s1)
 	add_child(g.node(false))
 
 	var k := Kit.new()
 	var s := ceilf(s0 / 40.0) * 40.0
-	while s < s1:
+	while s < s1 and kind != "back":
 		_street_light(k, s)
 		s += 40.0
-	var kind := StreetSet.kind(route, (s0 + s1) * 0.5)
 	if kind != "city":
 		s = ceilf(s0 / 50.0) * 50.0
 		while s < s1:
-			_power_pole(k, s, 17.6)
+			_power_pole(k, s, 9.4 if kind == "back" else 17.6)
 			s += 50.0
 	for side: float in [-1.0, 1.0]:
 		_behind(k, s0, s1, side, kind)
@@ -95,6 +105,12 @@ func _chunk(s0: float, s1: float) -> void:
 
 func _road_lines(g: Kit, s0: float, s1: float) -> void:
 	var line := Mats.overlay("paint")
+	if Route.on_back((s0 + s1) * 0.5):
+		var at := s0
+		while at < s1:
+			_strip(g, line, at, at + 2.5, -0.06, 0.06, 0.018, 0.45, 2.5, _grey(0.75), _grey(0.75))
+			at += 9.0
+		return
 	for d: float in [-7.75, -1.15, 1.15, 7.75]:
 		var c := Color("f0c24a") if absf(d) < 2.0 else Color.WHITE
 		_strip(g, line, s0, s1, d - 0.07, d + 0.07, 0.018, 0.45, 10.0, c, c)
@@ -150,14 +166,32 @@ func _power_pole(k: Kit, s: float, d: float) -> void:
 			prev = q
 
 
+## Broken tar with a dark, uneven bottom. The jolt comes from Player.
+func _potholes(g: Kit, s0: float, s1: float) -> void:
+	var m := Mats.cutout("pothole")
+	for h in Route.POTHOLES:
+		if h.x < s0 or h.x >= s1:
+			continue
+		for side: float in ([1.0, -1.0] if Route.on_back(h.x) else [1.0]):
+			var r := h.z * 1.5
+			var at := h.x + (4.5 if side < 0.0 else 0.0)
+			var d := h.y * side
+			var turn := int(h.x * 7.0) % 2
+			g.quad(m, route.point(at - r * 1.2, d - r, 0.015), route.point(at - r * 1.2, d + r, 0.015), route.point(at + r * 1.2, d + r, 0.015), route.point(at + r * 1.2, d - r, 0.015), Vector3.UP, Rect2(turn, 1.0, 1.0 - 2.0 * turn, -1.0))
+
+
 ## Trees, bushes and a second row of buildings that fill the view behind the street.
 func _behind(k: Kit, s0: float, s1: float, side: float, kind: String) -> void:
+	if kind == "park":
+		_plain(k, s0, s1, side)
+		if side < 0.0 == not route.reversed_trip:
+			return
 	var s := s0
 	while s < s1:
-		var city := route.city_amount(s)
+		var city := route.city_amount(s) if kind != "park" else 0.0
 		var width := 12.8 if rng.randf() < 0.7 else 19.2
 		var mid := s + width * 0.5
-		if rng.randf() < 0.3 + 0.6 * city:
+		if rng.randf() < (0.3 + 0.6 * city if kind != "park" else 0.12):
 			_building(k, mid, side * rng.randf_range(46.0, 62.0), width, 3 + int(rng.randf() * (2.0 + 15.0 * city)), 13.0, -side, city)
 		if kind != "city":
 			_tree(k, route.point(s + rng.randf() * width, side * rng.randf_range(39.0, 45.0), -0.1), city)
@@ -167,6 +201,36 @@ func _behind(k: Kit, s0: float, s1: float, side: float, kind: String) -> void:
 			if rng.randf() < 0.05 and not Route.near_stage(mid, 9.0):
 				_billboard(k, mid, side * 16.6, Basis(Vector3.UP, route.yaw_at(mid)))
 		s += width
+
+
+## Open country: dry grass, thorn trees and a line of far hills.
+func _plain(k: Kit, s0: float, s1: float, side: float) -> void:
+	var grass := Mats.surface("grass")
+	_strip(k, grass, s0, s1, side * 150.0, side * 330.0, -0.1, 0.1, 48.0, VELD, VELD)
+	# Painted in the colour of the air between, so they sit back behind the haze.
+	var hills := Mats.plain("hills", 1.0)
+	hills.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	hills.disable_fog = true
+	var low := Color("a68d7b") if route.reversed_trip else Color("93a39c")
+	var high := Color("8f7a74") if route.reversed_trip else Color("7f939b")
+	var s := s0
+	while s < s1 - 0.1:
+		var e := s + (s1 - s0) / 4.0
+		var a := route.point(s, side * 330.0, -1.0)
+		var b := route.point(e, side * 330.0, -1.0)
+		var a2 := route.point(s, side * 372.0, _hill(s, side))
+		var b2 := route.point(e, side * 372.0, _hill(e, side))
+		var n := (b - a).cross(a2 - a).normalized()
+		k.quad(hills, a, b, b2, a2, n if n.y > 0.0 else -n, Rect2(0, 0, 1, 1), low, high)
+		s = e
+	for i in int((s1 - s0) / 3.0):
+		k.plant(Mats.cutout("shrub"), route.point(rng.randf_range(s0, s1), side * rng.randf_range(18.6, 42.0), -0.05), rng.randf_range(0.5, 1.3), rng.randf() * PI, Color(1.0, 0.92, 0.66) * rng.randf_range(0.75, 1.0))
+	for i in int((s1 - s0) / 14.0):
+		k.plant(Mats.cutout("acacia_far"), route.point(rng.randf_range(s0, s1), side * (45.0 + 240.0 * pow(rng.randf(), 1.4)), -0.1), rng.randf_range(6.5, 10.5), rng.randf() * PI, _grey(rng.randf_range(0.8, 1.0)), 2)
+
+
+static func _hill(s: float, side: float) -> float:
+	return 26.0 + 13.0 * sin(s * 0.011 + side) + 7.0 * sin(s * 0.031 + side * 2.0) + 3.0 * sin(s * 0.083)
 
 
 ## d is the distance of the front wall from the road centre; facing is the side of it the road is on.
@@ -278,7 +342,7 @@ func _stage(i: int) -> void:
 	var h := Route.BAY_HALF_LEN
 	var con := Mats.surface("concrete")
 	# Estate stages get their own paved platform; elsewhere the pavement is already there.
-	if StreetSet.kind(route, s) == "estate":
+	if not StreetSet.kind(route, s) in ["city", "town"]:
 		_strip(k, Mats.surface("pavers"), s - h, s + h, -17.6, -12.4, 0.16, 0.42, 5.0, PAVE, PAVE)
 		_strip(k, con, s - h, s + h, -12.4, -12.399, 0.0, 0.5, 5.0, Color.WHITE, Color.WHITE, 0.16)
 	var line := Mats.overlay("paint")
@@ -304,6 +368,20 @@ func _stage(i: int) -> void:
 	k.box(painted, post + basis * Vector3(0, 4.1, 0.012), Vector3(4.18, 0.98, 0.08), basis, 0.5, Color("123c74"), false)
 	add_child(k.node())
 	_sign("STAGE  " + route.stage_name(i).to_upper(), post + basis * Vector3(0, 4.1, 0.06), basis, 50, Color("f4f4f0"))
+
+
+## Blue board at the turning: the back road to the left, the main road straight on.
+func _direction_sign(i: int) -> void:
+	var s := Route.turn_off(i) + 4.0
+	var b := Basis(Vector3.UP, route.yaw_at(s))
+	var c := route.point(s, -13.6)
+	var k := Kit.new()
+	for x: float in [-1.7, 1.7]:
+		k.cyl(steel, c + b * Vector3(x, 0, 0), c + b * Vector3(x, 5.0, 0), 0.06, 0.06, 7, Color("6d7277"))
+	k.box(painted, c + Vector3(0, 4.1, 0), Vector3(4.5, 1.75, 0.08), b, 0.5, Color("e8e8e4"), false)
+	k.box(painted, c + b * Vector3(0, 4.1, 0.012), Vector3(4.38, 1.63, 0.08), b, 0.5, Color("0f4c8a"), false)
+	add_child(k.node())
+	_sign("\u2190 %s\n\u2191 %s" % [route.back_road(i)[0], Route.ALL[route.id].road], c + b * Vector3(0, 4.1, 0.06), b, 52, Color("f4f4f0"))
 
 
 func _footbridge(s: float) -> void:

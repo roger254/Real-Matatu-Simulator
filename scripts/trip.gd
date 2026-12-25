@@ -16,7 +16,7 @@ var route: Route
 # Set by main before setup(), from the car being driven.
 var seats := SEATS
 var target := TARGET
-var last_stage := Route.STAGE_S.size() - 1
+var last_stage := 4
 var more_waiting := 0
 var comfort_factor := 1.0
 var rules: Violations
@@ -50,11 +50,27 @@ func setup(r: Route) -> void:
 			var count := 9 + more_waiting if i == 0 else rng.randi_range(4, 7) + more_waiting
 			for j in count:
 				var p := Vehicles.person(rng)
-				p.position = route.point(Route.STAGE_S[i] + 3.0 - j * 1.15, -13.1 - (j % 2) * 0.75, 0.16)
-				p.rotation.y = route.yaw_at(Route.STAGE_S[i]) - PI / 2.0 + rng.randf_range(-0.4, 0.4)
+				_stand(p, i, j)
 				add_child(p)
 				list.append({"node": p, "dest": rng.randi_range(i + 1, Route.STAGE_S.size() - 1)})
 		waiting.append(list)
+	_place_hailers()
+
+
+func _stand(p: Node3D, i: int, j: int) -> void:
+	p.position = route.point(Route.STAGE_S[i] + 3.0 - j * 1.15, -13.1 - (j % 2) * 0.75, 0.16)
+	p.rotation.y = route.yaw_at(Route.STAGE_S[i]) - PI / 2.0 + rng.randf_range(-0.4, 0.4)
+
+
+## The trip turned onto a back road: the stages ahead have moved.
+func reroute(r: Route) -> void:
+	route = r
+	for i in waiting.size():
+		for j in waiting[i].size():
+			_stand(waiting[i][j].node, i, j)
+	for h in hailers:
+		h.node.queue_free()
+	hailers.clear()
 	_place_hailers()
 
 
@@ -68,8 +84,9 @@ func _place_hailers() -> void:
 		var s := Route.STAGE_S[i] + rng.randf_range(0.3, 0.75) * (Route.STAGE_S[i + 1] - Route.STAGE_S[i])
 		if absf(s - Route.POLICE_S) < 130.0 or Route.near_stage(s, 60.0):
 			continue
+		var side := -7.2 if Route.on_back(s) else -12.6
 		var p := Vehicles.person(rng)
-		p.position = route.point(s, -12.6, StreetSet.ground(route, s))
+		p.position = route.point(s, side, StreetSet.ground(route, s))
 		p.rotation.y = route.yaw_at(s) - PI / 2.0
 		add_child(p)
 		hailers.append({"node": p, "s": s, "dest": i + 1, "wait": 0.0})
@@ -77,7 +94,7 @@ func _place_hailers() -> void:
 
 func _hail(dt: float, p: Player) -> void:
 	for h in hailers:
-		if absf(h.s - p.s) < 8.0 and p.kmh() < 1.5 and p.d < -5.0 and aboard.size() < seats:
+		if absf(h.s - p.s) < 8.0 and p.kmh() < 1.5 and p.d < (-1.0 if Route.on_back(h.s) else -5.0) and aboard.size() < seats:
 			h.wait += dt
 			if h.wait > 0.8:
 				hailers.erase(h)
@@ -113,7 +130,7 @@ func squeeze(p: Player) -> void:
 
 
 static func fare(hops: int) -> int:
-	return 30 + 20 * hops
+	return Route.fare(hops)
 
 
 func step(dt: float, p: Player) -> void:

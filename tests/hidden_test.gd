@@ -51,6 +51,9 @@ func _initialize() -> void:
 	for id: String in CarData.SPOTS:
 		var spot: Dictionary = CarData.SPOTS[id]
 		c.trips = spot.trips + (1 if (int(spot.trips) % 2 == 1) != spot.evening else 0)
+		c.any_route = true
+		c.route = spot.get("route", Route.FIRST)
+		c.rongai_trips = int(spot.evening) if c.route == "rongai" else 0
 		main.career_ui.work_pressed.emit("drive")
 		await frames(5)
 		ok(main.hidden.placed.has(id), "%s waits by the road" % id)
@@ -63,6 +66,8 @@ func _initialize() -> void:
 		put(s, -6.2)
 		await frames(80)
 		ok(id in c.found and not main.hidden.placed.has(id), "stopping beside %s finds it" % id)
+	c.route = Route.FIRST
+	c.rongai_trips = 0
 	for id: String in CarData.CARS:
 		if not c.cars.any(func(x: Dictionary) -> bool: return x.id == id):
 			c._add_car(id, 0.0)

@@ -274,14 +274,15 @@ func _work() -> void:
 		return
 	if c.suspended == 0:
 		var car := c.active_car()
+		_routes()
 		if car.is_empty():
 			var v := _card("The owner's matatu", "Bring home the target of %s. What is left is yours, and so are the fines." % ksh(Trip.TARGET), "Good trips: %d" % c.trust)
 			button(_row(v), "Drive the route", func() -> void: work_pressed.emit("drive"), true)
 		elif not c.is_psv(car):
-			var v := _card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.fuel_cost(car)))
+			var v := _card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.trip_fuel(car)))
 			button(_row(v), "Go for a drive", func() -> void: work_pressed.emit("drive"), true)
 		else:
-			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.fuel_cost(car)), ksh(Career.SACCO_FEE), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
+			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Career.SACCO_FEE), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 			var r := _row(v)
 			button(r, "Drive the route", func() -> void: work_pressed.emit("drive"), true).disabled = c.broken(car)
@@ -297,6 +298,23 @@ func _work() -> void:
 				button(_row(v3), "Take his shift", func() -> void: c.drive_car(-1))
 	var v4 := _card("Conductor shift", "Steady pay: %s and a bonus for accurate change." % ksh(Career.CONDUCTOR_PAY))
 	button(_row(v4), "Start shift", func() -> void: work_pressed.emit("conduct"), c.suspended > 0)
+
+
+## Which road to drive. Shown to hired drivers too, so they know what is coming.
+func _routes() -> void:
+	var c := career
+	var now := c.route_now()
+	var about: String = Route.ALL[now].about
+	if not c.is_owner():
+		about = "The owner's matatu runs to Kasarani. The road to Rongai opens when you own a matatu."
+	elif c.active_car().is_empty():
+		about = "Otis's shift runs to Kasarani."
+	var v := _card("Route", about, "Back to town" if c.way_back(now) else "To %s" % Route.ALL[now].name, SOFT)
+	if c.active_car().is_empty():
+		return
+	var r := _row(v)
+	for id: String in Route.ALL:
+		button(r, Route.ALL[id].name, func() -> void: c.pick_route(id), id == now)
 
 
 func _where(car: Dictionary) -> String:

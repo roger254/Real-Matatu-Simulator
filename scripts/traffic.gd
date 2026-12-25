@@ -9,6 +9,8 @@ const BEHIND := 90.0
 
 var route: Route
 var signs: RoadSigns
+var jams: Jams
+var time := 0.0
 var rng := RandomNumberGenerator.new()
 var cars: Array[Dictionary] = []
 var _cooldown := 0.0
@@ -22,18 +24,30 @@ func setup(r: Route, player_s: float) -> void:
 	cars.clear()
 	var same := ["car", "matatu", "lorry", "boda", "suv", "bus", "boda", "car", "matatu"]
 	var other := ["car", "matatu", "suv", "lorry", "boda", "car", "bus"]
+	if r.id == "rongai":
+		same = ["matatu", "car", "matatu", "boda", "lorry", "matatu", "boda", "suv", "matatu"]
+		other = ["matatu", "car", "matatu", "lorry", "boda", "suv", "matatu"]
 	for i in same.size():
 		_add(same[i], 1, player_s + 35.0 + i * 24.0)
 	for i in other.size():
 		_add(other[i], -1, player_s + 20.0 + i * 32.0)
 
 
-func _add(kind: String, dir: int, s: float) -> void:
+func _add(kind: String, dir: int, s: float) -> Dictionary:
 	var v := Vehicles.traffic(kind, rng)
 	add_child(v.node)
-	var c := {"node": v.node, "length": v.length, "width": v.width, "kind": kind, "dir": dir, "s": s, "d": 0.0, "v": 8.0, "want": 10.0, "push": 0.0}
+	var c := {"node": v.node, "length": v.length, "width": v.width, "kind": kind, "dir": dir, "s": s, "d": 0.0, "v": 8.0, "want": 10.0, "push": 0.0, "lane": 0.0}
 	_assign(c)
 	cars.append(c)
+	return c
+
+
+## A car kept off the road until a jam needs it.
+func add_spare(kind: String) -> Dictionary:
+	var c := _add(kind, 1, -9999.0)
+	c.spare = true
+	c.node.visible = false
+	return c
 
 
 func _assign(c: Dictionary) -> void:
@@ -41,10 +55,19 @@ func _assign(c: Dictionary) -> void:
 	c.d = (Route.LANE_INNER if inner else Route.LANE_OUTER) * c.dir
 	if c.kind == "boda":
 		c.d = -7.3 * c.dir
+	c.lane = c.d
+	c.d = _lane_at(c)
 	var base: float = {"lorry": 9.0, "boda": 10.5, "bus": 11.0}.get(c.kind, 12.5)
 	c.want = base + rng.randf_range(-1.0, 1.5) + (2.5 if inner else 0.0)
 	c.v = c.want
 	c.push = 0.0
+
+
+## A back road has one lane each way.
+func _lane_at(c: Dictionary) -> float:
+	if Route.on_back(c.s):
+		return (-4.5 if c.kind == "boda" else Route.LANE_INNER) * c.dir
+	return c.lane
 
 
 func _free_spot(s: float, d: float, me: Dictionary) -> bool:
@@ -56,7 +79,10 @@ func _free_spot(s: float, d: float, me: Dictionary) -> bool:
 
 func step(dt: float, p: Player) -> void:
 	_cooldown = maxf(0.0, _cooldown - dt)
+	time += dt
 	for c in cars:
+		if c.s < -9000.0:
+			continue
 		var gap := 999.0
 		var lead := 99.0
 		for o in cars:
@@ -75,13 +101,22 @@ func step(dt: float, p: Player) -> void:
 		if stop + 2.0 < gap:
 			gap = stop + 2.0
 			lead = 0.0
+		var wait := jams.gate(c) if jams else INF
+		if wait + 2.0 < gap:
+			gap = wait + 2.0
+			lead = 0.0
 		var safe := lead + (gap - 3.0 - lead * 0.6) * 0.7
-		var goal: float = clampf(minf(c.want, safe), 0.0, c.want)
+		var goal: float = clampf(minf(c.want * (0.62 if Route.on_back(c.s) else 1.0), safe), 0.0, c.want)
 		c.v = move_toward(c.v, goal, (6.5 if goal < c.v else 2.0) * dt)
 		c.s += c.v * c.dir * dt
+		c.d = move_toward(c.d, _lane_at(c), dt * 1.2)
 		c.push = move_toward(c.push, 0.0, dt * 0.8)
 		var rel: float = c.s - p.s
-		if rel < -BEHIND or rel > AHEAD + 30.0:
+		if c.has("jam"):
+			pass
+		elif c.has("spare") and (rel < -BEHIND or rel > AHEAD + 30.0):
+			c.s = -9999.0
+		elif rel < -BEHIND or rel > AHEAD + 30.0:
 			# Same-way cars reappear ahead; oncoming ones too, once they have passed.
 			var ns := p.s + AHEAD + rng.randf_range(-20.0, 20.0)
 			if rel > 0.0 and c.dir == 1:
@@ -95,7 +130,7 @@ func step(dt: float, p: Player) -> void:
 		if c.node.visible:
 			var yaw := route.yaw_at(c.s)
 			c.node.position = route.point(c.s, c.d + c.push)
-			c.node.rotation.y = yaw if c.dir == 1 else yaw + PI
+			c.node.rotation = Vector3(atan(route.slope_at(c.s)) * c.dir, yaw if c.dir == 1 else yaw + PI, 0.0)
 		if c.dir == 1 and c.node.visible:
 			_touch(c, p)
 

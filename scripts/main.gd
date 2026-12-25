@@ -2,7 +2,7 @@ extends Node3D
 ## Ties the game together: menu, trip, camera, light and saved money.
 ## Test driver: godot -- --autodrive [--shots=DIR] drives a whole trip by itself.
 
-enum { MENU, DRIVING, PAUSED, RESULT, CONDUCTING }
+enum { MENU, DRIVING, PAUSED, RESULT, CONDUCTING, TURNING }
 
 const SHIFT_END := 2         # the conductor's shift ends at this stage
 
@@ -18,6 +18,7 @@ var world: WorldBuilder
 var player: Player
 var traffic: Traffic
 var trip: Trip
+var jams: Jams
 var hud: Hud
 var sfx: Sfx
 var cam: Camera3D
@@ -30,6 +31,8 @@ var _paused_from := MENU
 var _repaints := {}
 var _slow_time := 0.0
 var _detail := 2
+var take_turns := false       # the test driver takes every back road
+var _turning := false
 
 
 func _ready() -> void:
@@ -72,12 +75,16 @@ func _ready() -> void:
 	add_child(player)
 	traffic = Traffic.new()
 	add_child(traffic)
+	jams = Jams.new()
+	add_child(jams)
+	traffic.jams = jams
 	sfx = Sfx.new()
 	add_child(sfx)
 	hud = Hud.new()
 	add_child(hud)
 	hud.start_pressed.connect(_panel_pressed)
 	hud.squeeze_pressed.connect(func() -> void: trip.squeeze(player))
+	hud.turn_pressed.connect(func() -> void: _turning = not _turning)
 	hud.horn_pressed.connect(_horn)
 	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 3)
 	hud.pause_pressed.connect(_pause)
@@ -122,12 +129,10 @@ func _menu() -> void:
 
 
 func _new_trip(conducting := false) -> void:
-	route = Route.new(career.trips % 2 == 1)
-	if world:
-		world.queue_free()
-	world = WorldBuilder.new()
-	add_child(world)
-	world.build(route)
+	var road := Route.FIRST if conducting else career.route_now()
+	route = Route.new(career.way_back(road), road)
+	_turning = false
+	_build_world()
 	if trip:
 		trip.queue_free()
 	if rules:
@@ -157,12 +162,63 @@ func _new_trip(conducting := false) -> void:
 	player.use_car(CarData.FIRST if car.is_empty() else car.id, career.mods(car))
 	player.setup(route, route.stage_name(4))
 	_dress()
-	traffic.setup(route, player.s)
-	_hide_cars()
-	traffic.signs = world.signs
+	jams.route = route
+	jams.plan(conducting or career.trips < 2, route.reversed_trip)
+	_fill_road()
 	_cam_yaw = player.yaw
 	_light(route.reversed_trip)
 	_camera(1.0)
+
+
+func _build_world() -> void:
+	if world:
+		world.queue_free()
+	world = WorldBuilder.new()
+	add_child(world)
+	world.build(route)
+	hud.new_road()
+
+
+func _fill_road() -> void:
+	traffic.setup(route, player.s)
+	traffic.signs = world.signs
+	jams.place(route, traffic)
+	_hide_cars()
+
+
+## Offers the back road between a stage and its turning, and takes it when asked.
+func _junction() -> void:
+	var from := trip.next_stage - 1
+	var back := route.back_road(from) if route.detour < 0 and from < Route.STAGE_S.size() - 1 else []
+	if back.is_empty() or player.s > Route.turn_off(from) or player.s < Route.STAGE_S[from] - 12.0:
+		_turning = false
+		hud.offer("")
+		return
+	if take_turns:
+		_turning = true
+	hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
+		"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
+	if _turning and player.s > Route.turn_off(from) - 2.0:
+		_take_back_road(from, back[0])
+
+
+func _take_back_road(from: int, label: String) -> void:
+	state = TURNING
+	sfx.engine(false)
+	hud.offer("")
+	await hud.fade(true, label)
+	route = Route.new(route.reversed_trip, route.id, from)
+	_build_world()
+	player.turn_into(route, Route.BACK[0] + 8.0)
+	rules.reroute(route, world.signs, player.s)
+	trip.reroute(route)
+	_fill_road()
+	_cam_yaw = player.yaw
+	_camera(1.0)
+	await get_tree().process_frame
+	if state == TURNING:
+		state = DRIVING
+	hud.fade(false)
 
 
 ## Trips out of town run in daylight, trips back in the golden evening.
@@ -268,6 +324,8 @@ func _on_start() -> void:
 
 
 func _pause() -> void:
+	if state == TURNING:
+		return
 	if state == DRIVING or state == CONDUCTING:
 		_paused_from = state
 		state = PAUSED
@@ -322,12 +380,14 @@ func _physics_process(dt: float) -> void:
 			player.in_brake = hud.brake
 		player.step(dt)
 		_rules_of_the_road()
+		jams.step(player)
 		traffic.step(dt, player)
 		hidden.step(dt, player)
 		trip.step(dt, player)
 		if state == DRIVING:
 			sfx.engine(true, absf(player.speed), player.in_gas)
 			hud.refresh(dt, trip, player)
+			_junction()
 	_camera(dt)
 
 
@@ -389,6 +449,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 func _camera(dt: float) -> void:
 	_cam_yaw = lerp_angle(_cam_yaw, player.yaw, clampf(dt * 4.5, 0.0, 1.0))
 	cam.h_offset = 0.0
+	var rise := route.slope_at(player.s)
 	if career_ui.visible:
 		# Your car stands to the right of the menu.
 		cam.fov = 50.0
@@ -402,12 +463,13 @@ func _camera(dt: float) -> void:
 	cam.fov = 62.0 + 10.0 * fast
 	match cam_mode:
 		0:
-			cam.position = player.position - f * (7.6 + fast * 1.4) + Vector3(0, 3.7, 0)
-			cam.look_at(player.position + f * 7.0 + Vector3(0, 1.0, 0))
+			cam.position = player.position - f * (7.6 + fast * 1.4) + Vector3(0, 3.7 - rise * 6.0, 0)
+			cam.look_at(player.position + f * 7.0 + Vector3(0, 1.0 + rise * 7.0, 0))
 		1:
 			cam.position = player.position - f * 15.0 + Vector3(0, 9.0, 0)
 			cam.look_at(player.position + f * 9.0)
 		2:
 			f = Route.forward(player.yaw)
 			cam.position = player.position + f * 2.5 + Vector3(0, 1.55, 0)
-			cam.look_at(cam.position + f * 10.0 + Vector3(0, -0.6, 0))
+			cam.position.y += rise * 2.5
+			cam.look_at(cam.position + f * 10.0 + Vector3(0, -0.6 + rise * 10.0, 0))

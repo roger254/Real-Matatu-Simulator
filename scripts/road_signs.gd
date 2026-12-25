@@ -5,8 +5,6 @@ extends Node3D
 const GREEN := 14.0
 const AMBER := 3.0
 const RED := 9.0
-## The crossing lies between the two stop lines, this many metres apart.
-const CROSSING := 9.0
 const COLOURS := {"red": Color(1.0, 0.06, 0.03), "amber": Color(1.0, 0.5, 0.02), "green": Color(0.05, 1.0, 0.35)}
 
 var route: Route
@@ -24,7 +22,7 @@ func lights_state(i: int) -> String:
 ## Metres left to a stop line that must be obeyed now, or INF. dir is 1 for the player's way, -1 for oncoming.
 func stop_in(s: float, dir: int, speed: float) -> float:
 	for i in Route.LIGHTS.size():
-		var line: float = Route.LIGHTS[i] + (CROSSING if dir < 0 else 0.0)
+		var line: float = Route.LIGHTS[i] + (Route.CROSSING if dir < 0 else 0.0)
 		var left := (line - s) * dir
 		if left < -0.5 or left > 70.0:
 			continue
@@ -42,12 +40,9 @@ func build(r: Route) -> void:
 	for i in Route.LIGHTS.size():
 		_crossing(paint, k, Route.LIGHTS[i])
 		_shown.append("")
-	_limit(k, 24.0, 50)
-	for s: float in [330.0, 640.0]:
-		_limit(k, s, 50)
-	_limit(k, Route.HIGHWAY[0], 80)
-	_limit(k, 1460.0, 80)
-	_limit(k, Route.HIGHWAY[1], 50)
+	for s: float in [24.0, 330.0, 640.0, Route.HIGHWAY[0], Route.HIGHWAY[1]]:
+		_limit(k, s, int(Route.limit_at(s)))
+	_limit(k, (Route.HIGHWAY[0] + Route.HIGHWAY[1]) * 0.5 + 40.0, 80)
 	var s := 120.0
 	while s < Route.LENGTH - 60.0:
 		if not Route.near_stage(s, 22.0) and not near_crossing(s):
@@ -65,7 +60,7 @@ func _process(dt: float) -> void:
 
 static func near_crossing(s: float) -> bool:
 	for x in Route.LIGHTS:
-		if s > x - 14.0 and s < x + CROSSING + 14.0:
+		if s > x - 14.0 and s < x + Route.CROSSING + 14.0:
 			return true
 	return false
 
@@ -103,13 +98,13 @@ func _crossing(paint: Kit, k: Kit, s: float) -> void:
 	var bar := func(s0: float, s1: float, d0: float, d1: float) -> void:
 		paint.quad(line, route.point(s0, d0, 0.022), route.point(s0, d1, 0.022), route.point(s1, d1, 0.022), route.point(s1, d0, 0.022), Vector3.UP, Rect2(d0 * 0.45, -s0 * 0.45, (d1 - d0) * 0.45, -(s1 - s0) * 0.45))
 	bar.call(s - 0.4, s, -8.1, -0.9)
-	bar.call(s + CROSSING, s + CROSSING + 0.4, 0.9, 8.1)
+	bar.call(s + Route.CROSSING, s + Route.CROSSING + 0.4, 0.9, 8.1)
 	for i in 10:
 		for side: float in [-1.0, 1.0]:
 			bar.call(s + 2.6, s + 6.4, side * (0.95 + i * 1.15) - 0.3, side * (0.95 + i * 1.15) + 0.3)
 	_lamps.append({"red": [], "amber": [], "green": []})
 	_pole(k, s + 0.6, -1.0)
-	_pole(k, s + CROSSING - 0.6, 1.0)
+	_pole(k, s + Route.CROSSING - 0.6, 1.0)
 
 
 ## A post at the kerb with a head at eye height and an arm holding a second head over the lanes.

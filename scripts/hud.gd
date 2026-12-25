@@ -7,6 +7,7 @@ signal horn_pressed
 signal camera_pressed
 signal pause_pressed
 signal squeeze_pressed
+signal turn_pressed
 
 const INK := Color("16181d")
 const YELLOW := Color("f2b632")
@@ -18,6 +19,11 @@ var brake := false
 var _root: Control
 var _game: Control
 var _pads := {}
+var _offer: Control
+var _offer_text: Label
+var _offer_button: Button
+var _fade: ColorRect
+var _fade_text: Label
 var _touch := {}
 var _money: Label
 var _seats: Label
@@ -125,8 +131,6 @@ func _ready() -> void:
 	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_strip = RouteStrip.new()
 	_strip.custom_minimum_size = Vector2(440, 30)
-	for x in Route.STAGE_S:
-		_strip.stops.append(_frac(x))
 	mid.add_child(_strip)
 
 	_speed = Label.new()
@@ -136,6 +140,34 @@ func _ready() -> void:
 	_place(_speed_unit, Vector2(0.5, 1), Vector2(-100, -46), Vector2(200, 28))
 	_speed_unit.add_theme_font_size_override("font_size", 20)
 	_speed_unit.text = "km/h"
+	var card := _card(Vector2(0.5, 0), Vector2(-300, 190), Vector2(600, 0))
+	_offer = card.get_parent()
+	_offer_text = _label(card, 23, Color.WHITE)
+	_offer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_offer_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_offer_button = Button.new()
+	_offer_button.custom_minimum_size = Vector2(0, 66)
+	_offer_button.focus_mode = Control.FOCUS_NONE
+	_offer_button.add_theme_font_size_override("font_size", 25)
+	for state: String in ["hover", "pressed"]:
+		_offer_button.add_theme_stylebox_override(state, _style(Color("4a525f"), 6))
+	_offer_button.mouse_filter = Control.MOUSE_FILTER_IGNORE      # read in _input, so it works while a thumb holds the pedal
+	card.add_child(_offer_button)
+	_offer.visible = false
+	_fade = ColorRect.new()
+	_fade.color = INK
+	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade.modulate.a = 0.0
+	_fade.visible = false
+	_fade_text = Label.new()
+	_fade_text.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_fade_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fade_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_fade_text.add_theme_font_size_override("font_size", 38)
+	_fade.add_child(_fade_text)
+	_root.add_child(_fade)
+	_fade.z_index = 5
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_msg = Label.new()
 	_place(_msg, Vector2(0.5, 0), Vector2(-400, 136), Vector2(800, 50))
 	_msg.add_theme_font_size_override("font_size", 34)
@@ -243,6 +275,8 @@ func _input(e: InputEvent) -> void:
 				pause_pressed.emit()
 			elif hit == "more":
 				squeeze_pressed.emit()
+			elif hit == "" and _offer.visible and _offer_button.get_global_rect().grow(12.0).has_point(e.position):
+				turn_pressed.emit()
 		else:
 			_touch.erase(e.index)
 	elif e is InputEventScreenDrag:
@@ -302,6 +336,35 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	_strip.queue_redraw()
 	_msg_time -= dt
 	_msg.modulate.a = clampf(_msg_time * 2.0, 0.0, 1.0)
+
+
+## The stages have moved: another route, or a back road.
+func new_road() -> void:
+	_strip.stops.clear()
+	for x in Route.STAGE_S:
+		_strip.stops.append(_frac(x))
+
+
+## Traffic report with a button for the back road. No text hides it.
+func offer(text: String, button := "", chosen := false) -> void:
+	_offer.visible = text != ""
+	if text == "" or (_offer_text.text == text and _offer_button.text == button):
+		return
+	_offer_text.text = text
+	_offer_button.text = button
+	_offer_button.add_theme_color_override("font_color", INK if chosen else Color.WHITE)
+	_offer_button.add_theme_stylebox_override("normal", _style(YELLOW if chosen else Color("39404b"), 6))
+
+
+## Darkens the picture for a moment. The new streets are built while it is dark.
+func fade(on: bool, text := "") -> void:
+	if on:
+		_fade_text.text = text
+		_fade.visible = true
+	var tw := create_tween()
+	tw.tween_property(_fade, "modulate:a", 1.0 if on else 0.0, 0.35)
+	await tw.finished
+	_fade.visible = on
 
 
 func say(text: String, good: bool) -> void:

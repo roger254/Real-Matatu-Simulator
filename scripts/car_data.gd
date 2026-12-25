@@ -67,12 +67,13 @@ const CARS := {
 }
 
 ## Where each hidden car waits. evening: on the trip back to town. stage: just past this stage's bay.
+## route: on the road to Kasarani unless it says otherwise.
 ## trips: how many trips the player must have finished before it shows up.
 const SPOTS := {
 	"sungura": {"evening": false, "stage": 1, "trips": 2},
 	"shamba": {"evening": true, "stage": 1, "trips": 5},
 	"mzee": {"evening": false, "stage": 3, "trips": 8},
-	"kifaru": {"evening": true, "stage": 2, "trips": 13},
+	"kifaru": {"route": "rongai", "evening": true, "stage": 1, "trips": 13},
 	"umeme": {"evening": true, "stage": 3, "trips": 21},
 	"dhahabu": {"evening": false, "stage": 2, "trips": 30},
 }

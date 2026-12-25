@@ -57,6 +57,13 @@ func step(dt: float, p: Player, trip: Trip) -> void:
 	_last_s = p.s
 
 
+## The trip turned onto a back road: the same record, on new streets.
+func reroute(r: Route, s: RoadSigns, at: float) -> void:
+	route = r
+	signs = s
+	_last_s = at
+
+
 static func speed_rule(over: float) -> String:
 	if over >= 21.0:
 		return "speed_21"
@@ -82,13 +89,13 @@ func _check_speed(p: Player, limit: float) -> bool:
 func _speed_cameras(p: Player, limit: float) -> void:
 	for i in Route.STAGE_S.size() - 1:
 		var at := lerpf(Route.STAGE_S[i], Route.STAGE_S[i + 1], 0.35 + 0.25 * fposmod(i * 0.37 + route.stage_name(0).length() * 0.21, 1.0))
-		if not _cameras.has(i) and _last_s < at and p.s >= at:
+		if not _cameras.has(i) and not Route.on_back(at) and _last_s < at and p.s >= at:
 			_cameras[i] = true
 			_check_speed(p, limit)
 
 
 func _police(p: Player, trip: Trip) -> void:
-	if _police_done or p.s < Route.POLICE_S - 8.0:
+	if _police_done or Route.POLICE_S < 0.0 or p.s < Route.POLICE_S - 8.0:
 		return
 	_police_done = true
 	var bad := _check_speed(p, minf(Route.limit_at(p.s), 80.0))
@@ -101,7 +108,7 @@ func _police(p: Player, trip: Trip) -> void:
 
 
 func _edges(dt: float, p: Player) -> void:
-	var off := p.d < -Route.ROAD_HALF - 1.6 and not Route.near_stage(p.s, 22.0)
+	var off := p.d < -Route.ROAD_HALF - 1.6 and not Route.on_back(p.s) and not Route.near_stage(p.s, 22.0)
 	_pavement = _pavement + dt if off and p.speed > 3.0 else 0.0
 	if _pavement > 1.5:
 		_pavement = -12.0
@@ -110,7 +117,7 @@ func _edges(dt: float, p: Player) -> void:
 
 func _blocking(dt: float, p: Player, trip: Trip) -> void:
 	var held_up := trip.traffic_ahead or signs.stop_in(p.s + p.length * 0.5, 1, 0.0) < 45.0
-	if p.kmh() > 2.0 or p.d < -Route.ROAD_HALF or trip.at_stage >= 0 or held_up:
+	if p.kmh() > 2.0 or p.d < -Route.half_at(p.s) or trip.at_stage >= 0 or held_up:
 		_parked = 0.0
 		return
 	var before := _parked
