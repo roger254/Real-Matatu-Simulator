@@ -19,6 +19,7 @@ var player: Player
 var traffic: Traffic
 var trip: Trip
 var jams: Jams
+var weather: Weather
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
@@ -96,6 +97,8 @@ func _ready() -> void:
 	traffic.crashed.connect(func(power: float) -> void:
 		sfx.play("crash")
 		trip.jolt(power * 1.6, "Ouch! Keep your distance"))
+	weather = Weather.new()
+	add_child(weather)
 	hidden = HiddenCars.new()
 	add_child(hidden)
 	hidden.car_found.connect(func(id: String) -> void:
@@ -122,6 +125,7 @@ func _ready() -> void:
 	area.setup(career, career_ui)
 	area.closed.connect(_map_closed)
 	career.changed.connect(_dress)
+	weather.setup(self)
 	_new_trip()
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
@@ -182,6 +186,7 @@ func _new_trip(conducting := false) -> void:
 	_fill_road()
 	_cam_yaw = player.yaw
 	_light(route.reversed_trip)
+	weather.begin()
 	_camera(1.0)
 
 
@@ -390,6 +395,7 @@ func _on_finished(r: Dictionary) -> void:
 	sfx.play("win")
 	if trip.riders:
 		r.merge(trip.riders.result())
+	r["damage"] = weather.damage
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:

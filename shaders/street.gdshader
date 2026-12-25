@@ -15,7 +15,9 @@ uniform float glass = 0.0;      // tilts each pane a little so reflections break
 uniform float glow = 0.0;
 uniform float gain = 1.0;
 uniform vec3 light_gain = vec3(1.75);
+global uniform float wet;
 varying vec3 wpos;
+varying float level;
 varying vec3 pane;
 
 void vertex() {
@@ -24,6 +26,7 @@ void vertex() {
 	bend(unused, TANGENT);
 	bend(VERTEX, NORMAL);
 	BINORMAL = cross(NORMAL, TANGENT);
+	level = smoothstep(0.8, 0.95, NORMAL.y);
 	pane = fract(COLOR.rgb * vec3(911.0, 1733.0, 2711.0)) - 0.5;
 }
 
@@ -44,6 +47,15 @@ void fragment() {
 	SPECULAR = 0.5 * clamp(dot(l, vec3(0.6, 1.2, 0.6)), 0.08, 1.0);
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_depth;
+	if (wet > 0.0) {
+		// Rain darkens everything a little, and lies in the low parts of anything flat.
+		float film = wet * level * smoothstep(0.75, 0.3, g.r);
+		ALBEDO *= mix(1.0, 0.62, wet * (0.4 + 0.6 * level));
+		ROUGHNESS = mix(ROUGHNESS, mix(0.5, 0.2, film), wet * level);
+		SPECULAR *= mix(1.0, mix(0.35, 0.6, film), wet * level);
+		NORMAL_MAP_DEPTH *= 1.0 - 0.8 * film;
+		l *= mix(1.0, 0.8, wet);
+	}
 	if (glass > 0.0) {
 		NORMAL = normalize(NORMAL + (pane + (g - 0.5) * 0.35) * glass);
 		SPECULAR = 0.75;

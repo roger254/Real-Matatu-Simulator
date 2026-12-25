@@ -1,5 +1,5 @@
 extends SceneTree
-## Plays the career in the real game: godot --headless --fixed-fps 60 -s tests/play_test.gd -- [conduct|cabin|offences|own]
+## Plays the career in the real game: godot --headless --fixed-fps 60 -s tests/play_test.gd -- [conduct|cabin|offences|own|rain]
 
 var bad := 0
 var main: Node
@@ -162,12 +162,73 @@ func _offences() -> void:
 	main.hud.squeeze_pressed.emit()
 	ok(main.trip.aboard.size() >= 14, "and the button does it (%d)" % main.trip.aboard.size())
 	main.trip.aboard.resize(3)
+	main.trip.hailers.clear()      # one placed by chance near here would pay too
 	main.trip.hailers.append({"node": Vehicles.person(main.trip.rng), "s": 900.0, "dest": 3, "wait": 0.0})
 	main.trip.add_child(main.trip.hailers[-1].node)
 	put(900.0, -9.5, 0.0)
 	var was: int = main.trip.fares
 	await frames(80)
 	ok(main.trip.fares == was + 80, "someone waving between stages pays to get in")
+
+
+func _hit(kmh: float) -> void:
+	var hole: Vector3 = Route.POTHOLES[1]
+	main.weather._rest = 0.0
+	put(hole.x - 1.0, hole.y - main.player.track, kmh)
+	main.player._last_s = hole.x - 1.0
+	await frames(30)
+
+
+func _rain() -> void:
+	var c: Career = main.career
+	c.licensed = true
+	c.trust = 5
+	c.money = 60000
+	c.buy_car(CarData.FIRST, false)
+	Weather.force = 0
+	main.career_ui.work_pressed.emit("drive")
+	await frames(3)
+	var grip: float = main.player.grip
+	var fast: float = main.player.top_speed
+	var due: float = main.trip.due[4]
+	await _hit(60.0)
+	ok(not main.weather.visible and main.weather.damage == 0.0 and main.trip.knocks > 0, "a dry pothole only shakes the passengers")
+	Weather.force = 1
+	main._menu()
+	main.career_ui.work_pressed.emit("drive")
+	await frames(3)
+	ok(main.weather.visible and main.player.grip < grip and main.trip.due[4] > due, "rain takes grip and gives more time")
+	ok(main.weather._water != null and not main.sun.visible, "the holes fill up and the sun is gone")
+	await _hit(26.0)
+	ok(main.weather.damage == 0.0, "slow driving is safe")
+	await _hit(42.0)
+	var first: float = main.weather.damage
+	ok(first > 2.0 and first < 6.0 and not main.weather.bent, "a pothole in the rain damages the car (%.1f)" % first)
+	await _hit(60.0)
+	ok(main.weather.bent and main.player.top_speed < fast, "a hard hit bends a wheel")
+	for i in 8:
+		await _hit(60.0)
+	ok(main.weather.damage <= 20.01, "one trip can only do so much harm (%.1f)" % main.weather.damage)
+	var water: Node = main.weather._water
+	main.state = 1
+	main._take_back_road(1, "Juja Road")
+	await frames(90)
+	ok(main.weather._water != water and main.weather._route == main.route, "a back road gets its own puddles")
+	var wear: float = c.cars[0].wear
+	var cost := c.repair_cost(c.cars[0])
+	main.trip._finish()
+	ok(c.cars[0].wear > wear + 20.0 and c.repair_cost(c.cars[0]) > cost + 1000, "the car needs a repair")
+	print("     repair was %d, now %d" % [cost, c.repair_cost(c.cars[0])])
+	c.drive_car(-1)
+	main.hud._panel_box.get_child(-1).pressed.emit()
+	ok(is_equal_approx(main.player.top_speed, Player.TOP_SPEED), "the next trip starts with straight wheels")
+	var bill: Array = c.finish_trip({"fares": 1400, "tips": 0, "fines": 0, "comfort": 80.0, "target": 1200, "damage": 10.0}).bill
+	ok(bill.any(func(b: Array) -> bool: return b[0] == "Pothole damage" and b[1] == -150), "a hired driver pays a share")
+	Weather.force = -1
+	var wet := 0
+	for i in 400:
+		wet += int(Weather.rolls_rain(i + 2, 6))
+	ok(wet > 100 and wet < 180 and not Weather.rolls_rain(0, 0), "about a third of trips are wet (%d of 400), never the first" % wet)
 
 
 func _own() -> void:
