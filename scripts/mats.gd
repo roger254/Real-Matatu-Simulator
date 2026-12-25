@@ -122,7 +122,7 @@ static func people() -> Material:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/people.gdshader")
 	m.set_shader_parameter("albedo_tex", tex("people"))
-	m.set_shader_parameter("moves", load("res://assets/models/people_moves.res"))
+	m.set_shader_parameter("moves", ImageTexture.create_from_image(Vehicles.MOVES))
 	_cache["people"] = m
 	return m
 

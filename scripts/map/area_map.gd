@@ -334,9 +334,11 @@ class MapCanvas extends Control:
 		var line := _line(r.line)
 		var fast := line.slice(int(r.highway[0] / MapData.STEP), int(r.highway[1] / MapData.STEP) + 1)
 		draw_polyline(line, Hud.INK, 11.0, true)
-		draw_polyline(fast, Hud.INK, 15.0, true)
+		if fast.size() > 1:
+			draw_polyline(fast, Hud.INK, 15.0, true)
 		draw_polyline(line, colour, 6.0, true)
-		draw_polyline(fast, colour, 10.0, true)
+		if fast.size() > 1:
+			draw_polyline(fast, colour, 10.0, true)
 
 	func _stages(r: MapData.Road) -> void:
 		var names: Array = Route.ALL[r.id].names
