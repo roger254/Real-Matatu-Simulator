@@ -54,6 +54,7 @@ func _jobs() -> void:
 	c.finish_shift(1.0, 0, 9)
 	c.finish_shift(1.0, 0, 9)
 	ok(j.ready() == 3, "good shifts finish them")
+	ok(c.story.summary().size() == 1 and c.story.summary()[0].contains("collect KSh"), "the result screen says so in one line")
 	var had := c.money
 	var id: String = j.slots[0].id
 	var pay: int = j.slots[0].pay
