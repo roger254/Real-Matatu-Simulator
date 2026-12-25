@@ -89,6 +89,23 @@ func _game() -> void:
 		ok(c.workshop.fit(car).rims == "stock" and ui.buy() and c.workshop.fit(car).rims == "mesh", "%s: trying is free, buying stays" % id)
 		ui.close()
 	ok(main.player.car_id == c.active_car().id and main.career_ui.visible, "the car you drive comes back")
+	ok(main.player._body.visible, "the workshop closes on the outside of the car")
+	main._on_work("drive")
+	main.cam_mode = 3
+	for i in 5:
+		await process_frame
+	var pit: Cockpit = main.player.get_node("cockpit")
+	ok(pit.visible and not main.player._body.visible, "the fourth view is from the driver's seat")
+	ok(main.cam.global_position.distance_to(pit.to_global(pit.eye)) < 0.3, "the camera is where the driver sits")
+	main.player.in_gas = true
+	main.player.locked = false
+	for i in 200:
+		main.player.step(1.0 / 60.0)
+		pit._process(1.0 / 60.0)
+	ok(absf(pit._hang.rotation.x) > 0.01 and absf(pit._hang.rotation.x) < 1.1, "what hangs from the mirror swings")
+	main.cam_mode = 0
+	await process_frame
+	ok(main.player._body.visible and not pit.visible, "and back outside")
 
 
 func _triangles(n: Node) -> int:

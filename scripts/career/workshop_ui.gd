@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The workshop: try any part on your car, turn the car round, and pay only for what you keep.
 
 const VIEWS := {      # how far the car is turned, camera height, distance as a share of the car's length, height looked at
-	"side": [-0.6, 1.9, 2.0, 0.95], "front": [-1.1, 1.5, 1.8, 0.85], "back": [1.0, 1.8, 1.65, 0.95], "high": [-0.7, 4.0, 1.9, 1.4], "wheel": [-0.25, 0.8, 0.72, 0.45],
+	"side": [-0.6, 1.9, 2.0, 0.95], "front": [-1.1, 1.5, 1.8, 0.85], "back": [1.0, 1.8, 1.65, 0.95], "high": [-0.7, 4.0, 1.9, 1.4], "wheel": [-0.25, 0.8, 0.72, 0.45], "inside": [0.0, 1.5, 1.0, 0.9],
 }
 const WIDE := 600.0
 
@@ -107,6 +107,7 @@ func close() -> void:
 	visible = false
 	main.traffic.visible = true
 	main.cam.v_offset = 0.0
+	main.look.inside(main.player, false)
 	_show_car()
 	main.career_ui.open("garage")
 
@@ -133,6 +134,8 @@ func shown(car: Dictionary) -> Dictionary:
 
 func try_on(slot: String, id: String) -> void:
 	var car := career.car_by(uid)
+	if not Workshop.fits(slot, id, car.id):
+		return
 	if career.workshop.fit(car)[slot] == id:
 		trial.erase(slot)
 	else:
@@ -172,6 +175,15 @@ func place(cam: Camera3D, p: Player) -> void:
 		_now[i] = lerpf(_now[i], VIEWS[_view][i], 0.12)
 	p.rotation = Vector3(0, p.yaw + _now[0] + spin, 0)
 	var size := get_viewport().get_visible_rect().size
+	var sitting: bool = _view == "inside" and main.look.inside(p, true)
+	if sitting:
+		cam.fov = 66.0
+		p.rotation = Vector3(0, p.yaw, 0)
+		p.get_node("cockpit").look_across(cam, -spin, -tilt)
+		cam.v_offset = 0.0
+		cam.h_offset = -0.42
+		return
+	main.look.inside(p, false)
 	cam.fov = 45.0
 	var far: float = maxf(p.length, 4.2) * _now[2]
 	var side := Route.right(p.yaw)
@@ -247,6 +259,8 @@ func _matters(slot: String, on: Dictionary) -> bool:
 	match slot:
 		"accent":
 			return not on.graphic in ["factory", "plain"] or on.finish == "pearl" or on.front == "lip" or on.rear in ["lip", "wing"] or on.skirts == "match"
+		"word_colour":
+			return on.slogan != "none"
 		"third":
 			return not on.graphic in ["factory", "plain", "zebra"]
 	return true
@@ -307,7 +321,7 @@ func _options(car: Dictionary, slot: String) -> void:
 ## How the car drives, with the change that the tried parts would make.
 func _draw_stats(car: Dictionary) -> void:
 	_clear(_bars)
-	_stats.visible = group in ["engine", "chassis"]
+	_stats.visible = group in ["engine", "chassis"] and _view != "inside"
 	if not _stats.visible:
 		return
 	var rows := []
