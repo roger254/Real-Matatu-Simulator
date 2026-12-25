@@ -51,7 +51,7 @@ func begin(fresh: bool) -> void:
 
 func _find_place() -> void:
 	_s = 0.0
-	for i in 12:
+	for i in 60:
 		var s := randf_range(Route.STAGE_S[1] + 60.0, Route.STAGE_S[-2] - 60.0)
 		if not Route.near_stage(s, 45.0) and not Route.on_back(s) and not RoadSigns.near_crossing(s) and absf(s - Route.POLICE_S) > 130.0 and Route.limit_at(s) < 60.0 \
 				and not Route.BRIDGES.any(func(b: float) -> bool: return absf(b - s) < 12.0):

@@ -192,6 +192,7 @@ func _best(c: Career) -> void:
 	await drive()
 	ok(hub.best._car == null, "no copy before there is a best trip")
 	var way := hub.best._key
+	main.trip.time = 0.0
 	for i in 160:
 		main.trip.time = i * 0.5
 		main.player.s = 60.0 + i * 4.0
@@ -217,6 +218,22 @@ func _best(c: Career) -> void:
 	ok(BestTrip.score({"comfort": 95.0, "time": 260.0, "offences": [], "knocks": 0}) > BestTrip.score({"comfort": 60.0, "time": 200.0, "offences": [{}], "knocks": 3}), "smooth and legal beats fast")
 	main._panel_pressed()
 	await frames(2)
+	c.trips = 10
+	await drive()
+	main.trip.time = 60.0
+	hub.best._now.clear()
+	hub.best.step(0.0)
+	ok(hub.best._now.is_empty(), "a trip carried on later is not recorded")
+	hub.breakdown._at = 100.0
+	jump(400.0)
+	hub.breakdown.step(0.0)
+	ok(hub.breakdown.broken == "", "and does not break down for a place long past")
+	main.roam = Roam.new()
+	main._new_trip()
+	ok(hub.best._label.text == "" and hub.best._key == "", "free roam is not compared")
+	main.roam = null
+	main._new_trip()
+	main._menu()
 	var again := BestTrip.new()
 	again.hub = hub
 	again.restore(JSON.parse_string(JSON.stringify(hub.best.save())))

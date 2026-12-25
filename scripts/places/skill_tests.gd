@@ -241,6 +241,7 @@ func _end(got: int) -> void:
 	hub.save()
 	stop()
 	m.state = m.RESULT
+	m._again = false
 	m.player.locked = true
 	m.sfx.engine(false)
 	m.sfx.play("win" if got > 0 else "door")

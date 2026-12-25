@@ -38,6 +38,11 @@ func _init() -> void:
 		_buttons.append(b)
 
 
+func aside(on: bool) -> void:
+	offset_left = 340.0 if on else 24.0
+	offset_right = offset_left + 320.0
+
+
 func ask(q: Dictionary) -> void:
 	visible = not q.is_empty()
 	if not visible:

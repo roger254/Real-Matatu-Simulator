@@ -258,7 +258,7 @@ static func _story(ui: CareerUi) -> void:
 		bubble(ui, "", beat.choice[s.chosen][0], true)
 		bubble(ui, ch.who, beat.choice[s.chosen][1])
 	if s.at_end():
-		var v := ui._card("The end", "Your reward is the %s paint, free on every matatu you own." % Career.PAINTS[ch.paint][0], "+ %s" % CareerUi.ksh(Chapters.PAY), CareerUi.GOOD)
+		var v := ui._card("The end", "Your reward is the %s paint, free on every matatu you own." % Workshop.COLOURS[ch.paint][0], "+ %s" % CareerUi.ksh(Chapters.PAY), CareerUi.GOOD)
 		CareerUi.button(ui._row(v), "Take the reward", func() -> void: s.finish(c), true)
 		return
 	var v := ui._card(beat.do, "", "%d of %d" % [s.got, beat.need], CareerUi.SOFT)

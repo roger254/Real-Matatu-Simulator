@@ -71,6 +71,7 @@ func _material(n: String, tile: String) -> Material:
 	s.set_shader_parameter("light_tex", _tex(tile + "_light"))
 	s.set_shader_parameter("light_gain", EVENING if _route.reversed_trip else DAY)
 	s.set_shader_parameter("grunge_tex", _tex("grunge"))
+	s.set_shader_parameter("lamps", 0.0 if tile.get_slice("_", 0) in ["back", "tea", "dry"] else 1.0)
 	for i in 5:
 		s.set_shader_parameter(["grime", "rough", "metal", "glass", "glow"][i], look[i + 2])
 	return s

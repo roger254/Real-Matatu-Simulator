@@ -32,6 +32,8 @@ func begin(fresh: bool) -> void:
 
 func step(_dt: float) -> void:
 	var p: Player = hub.main.player
+	if _at > 0.0 and p.s > _at + 80.0:
+		_at = -1.0               # a trip carried on from further along
 	if _at > 0.0 and broken == "" and p.s > _at and not Route.near_stage(p.s, 20.0):
 		fail(WORDS.keys().pick_random())
 	if broken != "":

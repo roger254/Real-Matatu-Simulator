@@ -74,11 +74,16 @@ func ready() -> int:
 
 
 func after_work(c: Career, w: Dictionary, told: Array[String]) -> void:
+	var ended := 0
+	var earned := 0
 	for s in slots:
 		var was := finished(s)
 		s.done = mini(s.done + Story.measure(JOBS[s.id][2], w), need(s))
 		if finished(s) and not was:
-			told.append("%s's job is done: KSh %d on your phone" % [JOBS[s.id][0], s.pay])
+			ended += 1
+			earned += int(s.pay)
+	if ended > 0:
+		told.append("%s done: collect KSh %s on your phone" % ["Job" if ended == 1 else "%d jobs" % ended, Career.cash(earned)])
 	morning(c)
 
 

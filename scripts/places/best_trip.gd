@@ -61,12 +61,16 @@ static func score(r: Dictionary) -> int:
 	return maxi(0, int(1000.0 + r.comfort * 5.0 - r.time * 1.5) - 200 * r.offences.size() - 40 * r.knocks)
 
 
-func begin(fresh: bool) -> void:
+## Before every trip, also those that are not compared.
+func leave() -> void:
 	_car = null
+	_key = ""
 	_label.text = ""
+
+
+func begin(fresh: bool) -> void:
 	if not fresh or hub.main.roam != null or hub.main.trip.free_drive:
-		_key = ""                # a back road is another road, so this trip is not compared
-		return
+		return                   # a back road is another road, so this trip is not compared
 	var r: Route = hub.main.route
 	_key = r.id + ("<" if r.reversed_trip else "")
 	_now = []
@@ -98,6 +102,8 @@ func step(_dt: float) -> void:
 		return
 	var t: Trip = hub.main.trip
 	var p: Player = hub.main.player
+	if _now.is_empty() and t.time > 2.0:
+		_next = INF              # carried on from a saved trip, so its start is not known
 	while t.time >= _next and _now.size() < LONGEST:
 		_now.append([snappedf(p.s, 0.1), snappedf(p.d, 0.01), snappedf(wrapf(p.yaw - hub.main.route.yaw_at(p.s), -PI, PI), 0.01)])
 		_next += EVERY

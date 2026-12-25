@@ -24,6 +24,10 @@ const EVENING := [
 	"Good evening to everybody going home, and patience to everybody who thinks they are.",
 	"The sun is going down over the city. Shades off, lights on.",
 ]
+const NIGHT := [
+	"Good night to those in bed, and good morning to nurses, watchmen and matatu crews.",
+	"It is late. If your eyes are closing, stop at a stage and find some tea.",
+]
 const MORNING := [
 	"Good morning! If you are late, you are in good company.",
 	"The tea is hot, the road is long. Let's go to work.",
@@ -75,6 +79,9 @@ func on() -> bool:
 
 
 func step(dt: float) -> void:
+	if main.trip.extras.any(func(x: TripExtra) -> bool: return x.asking()):
+		_box.visible = false     # the presenter waits while a passenger is talking
+		return
 	_show -= dt
 	_next -= dt
 	_box.visible = on() and _show > 0.0 and main.trip.at_stage < 0
@@ -116,7 +123,7 @@ func _talk() -> String:
 		return _pick(RAIN)
 	if not _said.has("hour"):
 		_said["hour"] = true
-		return _pick(EVENING if main.is_evening() else MORNING)
+		return _pick(NIGHT if main.night_shift else EVENING if main.is_evening() else MORNING)
 	return _pick(CHAT)
 
 
