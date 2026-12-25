@@ -78,4 +78,7 @@ const WORDS := {
 	"The fare is KSh %d and they gave you %d. Make up %d from notes and coins, then \"Give change\". You can make this easier or harder in Settings.": "Nauli ni KSh {1} na wamekupa {2}. Panga {3} kwa noti na sarafu, kisha \"Rudisha chenji\". Unaweza kurahisisha au kuifanya ngumu kwenye Mipangilio.",
 	"The fare is KSh %d and they gave you %d, so %d goes back. Tap notes until your change is right, then \"Give change\".": "Nauli ni KSh {1} na wamekupa {2}, kwa hivyo {3} inarudi. Gusa noti hadi chenji iwe sahihi, kisha \"Rudisha chenji\".",
 	"Before you move over, tap the arrow for that side. Drivers with enough room let you in. When it says Wait, somebody is too close to stop.": "Dere, kabla ya kubadilisha leni, gusa mshale wa upande huo. Madereva wenye nafasi watakupa njia. Ikisema Ngoja, kuna mtu yuko karibu sana kusimama.",
+	"The P is the hand brake. It stops you at once when you need it, but pull it at speed and everybody shouts at you.": "Hiyo P ni breki ya mkono. Inakusimamisha mara moja ukiihitaji, lakini ukiivuta kwa speed kila mtu atakupigia kelele.",
+	"Waiting here for a while? Switch the engine off with this button, and it burns no fuel. Tap again to start.": "Unangoja hapa kidogo? Zima injini kwa kitufe hiki, na haitachoma mafuta. Gusa tena kuwasha.",
+	"This bar is your fuel, and it is running low. Stop at a stage with a petrol station and fill up. The timetable allows for it.": "Huu mstari ni mafuta yako, na yanaisha. Simama kwa steji yenye petrol station ujaze. Ratiba ina muda wa hiyo.",
 }

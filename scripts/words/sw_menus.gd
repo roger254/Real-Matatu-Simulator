@@ -9,6 +9,8 @@ const WORDS := {
 	"Right": "Kulia",
 	"Go": "Gesi",
 	"Brake": "Breki",
+	"Hand brake": "Breki ya mkono",
+	"Engine on and off": "Washa na uzime injini",
 	"Left indicator": "Indiketa ya kushoto",
 	"Right indicator": "Indiketa ya kulia",
 	"View": "Mwonekano",
