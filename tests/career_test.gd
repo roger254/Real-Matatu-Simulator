@@ -88,7 +88,12 @@ func _buying() -> void:
 	ok(not c.upgrade(car.uid, "engine"), "three levels at most")
 	car.wear = 100.0
 	ok(c.broken(car) and c.mods(car).top_speed < 1.12, "a worn out matatu pulls worse")
+	var half := c.repair_cost(car)
+	var worn: float = car.wear
 	ok(c.repair(car.uid) and car.wear == 0.0, "repair mends it")
+	car.wear = worn
+	ok(absi(c.repair_cost(car) - half * 2) <= 1 and c.repairs == 1, "the first full repair is half price")
+	car.wear = 0.0
 	car.wear = 50.0
 	c.money = 100
 	ok(c.repair(car.uid) and c.money == 0 and car.wear < 50.0 and car.wear > 0.0, "part repair with little money")

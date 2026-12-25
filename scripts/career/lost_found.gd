@@ -4,7 +4,7 @@ extends RefCounted
 ## Career owns one and saves it. Rules and words only; PassengerUi draws the card.
 
 const CHANCE := 0.3
-const SHAME := 4              # reputation lost for keeping something
+const SHAME := 8              # reputation lost for keeping something
 const THANKS := 2             # and gained for taking it back
 
 # id -> what, found, cost of taking it back, worth if you keep it, the story, reward, reputation at the end
