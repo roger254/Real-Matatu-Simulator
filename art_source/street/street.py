@@ -1,8 +1,9 @@
 """Builds the City Centre street (0..LEN m) with real depth, packs a lightmap, and writes street/street.npz for baking and export.
 Local axes: x = metres right of the road centre, y = metres along the road, z = up."""
 import numpy as np, random, math, pickle, sys
+# Also park_a, park_b (game fence and dry grass on the left, open plots on the right), rongai_a, rongai_b (packed town on dirt shoulders)
 # Tile name: city_a, city_b (tall streets), town_a, town_b (low shop streets), estate_a, estate_b (dirt shoulders, walls, flats)
-NAME=sys.argv[1]; KIND=NAME[:-2]; random.seed(dict(city_a=11,city_b=23,town_a=31,town_b=47,estate_a=59,estate_b=71)[NAME]); LEN=160.0
+NAME=sys.argv[1]; KIND=NAME[:-2]; random.seed(dict(city_a=11,city_b=23,town_a=31,town_b=47,estate_a=59,estate_b=71,park_a=83,park_b=97,rongai_a=101,rongai_b=113,back_a=131,back_b=149)[NAME]); LEN=160.0
 Q=[]      # (material, 4 corner points, 4 uvs, 4 colours, lightmap rect id, 4 lightmap corner fractions, normal jitter)
 RECT=[]   # lightmap rectangles in metres
 def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
@@ -12,7 +13,8 @@ def quad(m,p,uv,col=(1,1,1),lm=None,lf=None,jit=None):
     c=np.array(col,float); c=np.tile(c,(4,1)) if c.ndim==1 else c
     Q.append((m,p,np.array(uv,float),c,lm,lf,jit))
 def ruv(u0,v0,u1,v1): return [(u0,v0),(u1,v0),(u1,v1),(u0,v1)]
-SC=dict(wall=.35,conc=.35,pave=.42,asph=.3,metal=.5,shut=.55,glass=.2,iron=.5,block=.45,soil=.3)
+SC=dict(wall=.35,conc=.35,pave=.42,asph=.3,metal=.5,shut=.55,glass=.2,iron=.5,block=.45,soil=.3,veld=.3)
+ROUGH=KIND in('estate','park','rongai','back')   # dirt shoulders instead of a kerb and pavement
 class F:
     """A facade frame: u runs left to right as seen from the road, z up, o out towards the road."""
     def __init__(s,d,y,face): s.d,s.y,s.f=d,y,face
@@ -252,7 +254,33 @@ def low_row(face,d,items,off=-30):
             while p<y+W-3.3: kiosk(d-sg*1.6,p if face>0 else p+3,face); p+=random.uniform(3.8,6.5)
         else: building(d,yy,face,W,a[0],k,a[1],D=11)
         y+=W
-if NAME=='city_a':
+def park_fence(d,face):
+    """Tall wire fence of a game park: posts, struts and strands."""
+    f=F(d,-30 if face>0 else LEN,face); u=0.
+    while u<LEN+30:
+        k=random.uniform(.8,1.05); f.box('conc',u,0,u+.12,2.5,-.06,.06,(.62*k,.6*k,.56*k),'flrt')
+        if int(u/3)%8==0: f.q('conc',(u+.12,1.9,0),(u+1.5,0,0),(u+1.62,0,0),(u+.12,2.05,0),col=(.55,.53,.5))
+        for i,z in enumerate((.25,.5,.75,1.0,1.3,1.6,1.95,2.3)): f.front('metal',u,z,min(u+3,LEN+30),z+.018,.07,col=(.34,.34,.33) if i%2 else (.5,.5,.48))
+        u+=3
+if NAME=='rongai_a':
+    low_row(1,-18.4,[('shops',14.8),('old',10.4,1,YEL),('flats',17,4,WARM),('kiosks',12),('shops',11.1),('bands',13.8,3,MINT),('shops',18.5),('old',12.9,2,BLUE),('flats',13.6,5,CREAM),('shops',14.8),('kiosks',10)])
+    low_row(-1,18.4,[('flats',13.6,4,PINK),('shops',18.5),('old',12.9,2,CREAM),('shops',11.1),('bands',18.4,4,PALE),('kiosks',14),('old',10.4,1,MINT),('flats',17,3,YEL),('shops',14.8),('open',7)])
+elif NAME=='rongai_b':
+    low_row(1,-18.4,[('bands',13.8,2,PINK),('shops',18.5),('flats',17,5,PALE),('shops',11.1),('old',12.9,2,MINT),('kiosks',16),('open',7),('shops',14.8),('flats',13.6,3,BLUE),('old',10.4,1,WARM),('shops',18.5)])
+    low_row(-1,18.4,[('shops',14.8),('kiosks',12),('flats',17,4,CREAM),('old',12.9,2,WARM),('shops',18.5),('bands',13.8,3,BLUE),('shops',11.1),('flats',13.6,5,MINT),('old',10.4,1,PINK),('kiosks',12)])
+elif NAME=='back_a':
+    low_row(1,-15.4,[('yard',22,4,CREAM),('shops',14.8),('gap',12),('kiosks',16),('flats',13.6,4,WARM),('shops',11.1),('yard',20,3,MINT),('old',10.4,1,PINK),('kiosks',14)])
+    low_row(-1,15.4,[('shops',18.5),('yard',22,5,PALE),('kiosks',14),('gap',10),('shops',14.8),('flats',17,3,YEL),('gap',9),('old',12.9,2,BLUE)])
+elif NAME=='back_b':
+    low_row(1,-15.4,[('kiosks',14),('flats',17,5,PINK),('shops',18.5),('yard',24,4,YEL),('gap',11),('old',12.9,1,CREAM),('shops',14.8),('yard',20,5,PALE)])
+    low_row(-1,15.4,[('gap',12),('shops',14.8),('flats',13.6,4,MINT),('kiosks',18),('yard',22,3,WARM),('shops',11.1),('old',10.4,2,GREY),('yard',20,4,CREAM)])
+elif NAME=='park_a':
+    park_fence(-17.6,1)
+    low_row(-1,18.4,[('gap',26),('open',22),('kiosks',14),('gap',18),('yard',24,3,CREAM),('open',30),('gap',34)])
+elif NAME=='park_b':
+    park_fence(-17.6,1)
+    low_row(-1,18.4,[('open',34),('gap',28),('shops',14.8),('open',26),('gap',30),('yard',22,4,PALE),('open',20)])
+elif NAME=='city_a':
     row(1,-18.4,-30,LEN,[(17.2,5,'bands',PALE),(12.9,3,'old',YEL),(20.4,6,'flats',WARM),(15,8,'fins',GREY),(18,9,'glass',GREY),(13.6,4,'flats',MINT),(17.2,6,'bands',CREAM),(12.9,2,'old',PINK),(20,7,'fins',PALE)])
     row(-1,18.4,-30,LEN,[(15,7,'fins',PALE),(20.4,5,'flats',CREAM),(12.9,2,'old',BLUE),(18.4,6,'bands',MINT),(20.4,7,'flats',PALE),(18,8,'glass',GREY),(12.9,3,'old',CREAM),(17.2,5,'bands',WARM),(17,6,'flats',YEL)])
 elif NAME=='city_b':
@@ -281,22 +309,28 @@ def sheet(m,x0,x1,y0,y1,z,nx,ny,colf,scale,zf=None):
         for j in range(ny):
             c=[(X[i],Y[j]),(X[i+1],Y[j]),(X[i+1],Y[j+1]),(X[i],Y[j+1])]
             quad(m,[(a,b,z if zf is None else zf(a,b)) for a,b in c],[(a*scale,b*scale) for a,b in c],[colf(a,b) for a,b in c],r,[((a-x0)/(x1-x0),(b-y0)/(y1-y0)) for a,b in c])
-DIRT=dict(city=0,town=.3,estate=.75)[KIND]
+DIRT=dict(city=0,town=.3,estate=.75,park=.6,rongai=1.0,back=1.0)[KIND]
 def tar(x,y):
+    if KIND=='back': # one lane each way with broken edges, dirt beyond
+        a=abs(x); v=.9+.34*(noise(x,y)-.5)-.12*math.exp(-((a-2.15)/.35)**2)-.12*math.exp(-((a-3.65)/.35)**2); e=5.5+1.1*(noise(x*.2+31,y*2.1)-.5); dust=min(1,max(0,(a-e+.35)/.7)+.25*max(0,noise(x*1.4,y*1.2+77)-.5)); c=np.array([v,v,v]); return tuple(c*(1-dust)+np.array([1.18,.93,.7])*(.75+.3*noise(x,y))*dust)
     a=abs(x); v=.92+.3*(noise(x,y)-.5)
     for l in(2.9,6.2): v-=.13*math.exp(-((a-l-.75)/.32)**2)+.13*math.exp(-((a-l+.75)/.32)**2)+.09*math.exp(-((a-l)/.25)**2)*noise(x+9,y*.5)
-    dust=np.clip((a-9.5)/2.9,0,1)**1.5*.75+(np.clip((a-(8.0 if KIND=='estate' else 9)+noise(x+40,y*1.7)*1.6)/1.6,0,1)*DIRT)+np.clip((1.0-a)/.7,0,1)*.55+.12*max(0,noise(x*2,y+77)-.6)*2; dust=min(1,dust)
+    dust=np.clip((a-9.5)/2.9,0,1)**1.5*.75+(np.clip((a-(8.0 if ROUGH else 9)+noise(x+40,y*1.7)*1.6)/1.6,0,1)*DIRT)+np.clip((1.0-a)/.7,0,1)*.55+.12*max(0,noise(x*2,y+77)-.6)*2; dust=min(1,dust)
     c=np.array([v,v,v]); return tuple(c*(1-dust)+np.array([1.18,.93,.7])*(.75+.3*noise(x,y))*dust)
-sheet('asph',-12.4,12.4,-30,LEN,0,34,190,tar,.3)
+sheet('asph',-12.4,12.4,-30,LEN,0,40 if KIND=='back' else 34,190,tar,.3)
 def pav(x,y):
     a=abs(x); v=.8+.35*(noise(x*1.5,y*1.5)-.5); edge=np.clip((a-17.6)/.8,0,1)*.22+np.clip((13.2-a)/.6,0,1)*.15; v-=edge; return (v,v*.965,v*.92)
 def dirt(x,y):
     v=.62+.5*(noise(x*1.3,y*1.3)-.5); return (v*.92,v*1.12,v*.98)
-if KIND!='city':
+def veld(x,y):
+    v=.8+.7*(noise(x*1.1,y*1.1)-.5); w=noise(x*.3+11,y*.3); return (v*(1.75+.35*w),v*(1.4+.15*w),v*1.0)
+if KIND=='park':
+    for sx in(-1,1): a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('veld',a,b,-30,LEN,-.02,8,60,veld,.3)
+elif KIND!='city':
     for sx in(-1,1):
         a,b=(18.45,40) if sx>0 else (-40,-18.45); sheet('soil',a,b,-30,LEN,.02 if KIND=='town' else -.02,6,40,dirt,.3)
 for sx in(-1,1):
-    if KIND=='estate':
+    if ROUGH:
         a,b=(12.4,18.45) if sx>0 else (-18.45,-12.4); sheet('soil',a,b,-30,LEN,0,7,95,dirt,.3,lambda x,y:-.02+.05*noise(x*2,y*2)*min(1,(abs(x)-12.4)*2)*min(1,(18.45-abs(x))*2)); continue
     a,b=(12.62,18.45) if sx>0 else (-18.45,-12.62); sheet('pave',a,b,-30,LEN,.16,6,95,pav,.42)
     y=-30.
@@ -307,7 +341,7 @@ for sx in(-1,1):
         quad('conc',[p(xa,yy[0],0),p(xa,yy[1],0),p(xa,yy[1],.17),p(xa,yy[0],.17)] if sx<0 else [p(xa,yy[1],0),p(xa,yy[0],0),p(xa,yy[0],.17),p(xa,yy[1],.17)],ruv(y*.35,0,y*.35+.35,.06),[tuple(k*.62 for k in c)]*2+[c]*2)
         quad('conc',[p(xa,yy[0],.17),p(xb,yy[0],.17),p(xb,yy[1],.17),p(xa,yy[1],.17)] if sx>0 else [p(xb,yy[0],.17),p(xa,yy[0],.17),p(xa,yy[1],.17),p(xb,yy[1],.17)],ruv(.3,y*.35,.38,y*.35+.35),c); y+=1
 # median barrier
-y=-30.
+y=-30. if KIND!='back' else LEN
 prof=[(.34,0),(.34,.09),(.2,.34),(.1,.86),(0,.88)]
 while y<LEN:
     v=random.uniform(.8,1)

@@ -142,6 +142,7 @@ func _ready() -> void:
 	_speed_unit.text = "km/h"
 	var card := _card(Vector2(0.5, 0), Vector2(-300, 190), Vector2(600, 0))
 	_offer = card.get_parent()
+	(_offer.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(INK, 0.88)
 	_offer_text = _label(card, 23, Color.WHITE)
 	_offer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_offer_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -22,7 +22,7 @@ me=bpy.data.meshes.new('street'); me.vertices.add(4*n); me.vertices.foreach_set(
 for nm,data in(('UVMap',uv),('Light',luv)): l=me.uv_layers.new(name=nm); l.data.foreach_set('uv',data.ravel())
 ca=me.color_attributes.new('Col','FLOAT_COLOR','CORNER'); ca.data.foreach_set('color',np.c_[col,np.ones(4*n)].ravel()); me.color_attributes.active_color=ca
 ob=bpy.data.objects.new('street',me); sc.collection.objects.link(ob); bpy.context.view_layer.objects.active=ob; ob.select_set(True)
-base=dict(wall=(.62,.58,.52),conc=(.42,.40,.37),asph=(.12,.115,.11),pave=(.33,.29,.26),metal=(1,)*3,shut=(.7,)*3,glass=(1,)*3,sign=(.45,.3,.25),shop=(.15,)*3,prop=(.4,)*3,lamp=(1,)*3,cloth=(1,)*3,pane=(.05,)*3,iron=(.45,.45,.45),block=(.42,.40,.37),soil=(.36,.24,.16))
+base=dict(wall=(.62,.58,.52),conc=(.42,.40,.37),asph=(.12,.115,.11),pave=(.33,.29,.26),metal=(1,)*3,shut=(.7,)*3,glass=(1,)*3,sign=(.45,.3,.25),shop=(.15,)*3,prop=(.4,)*3,lamp=(1,)*3,cloth=(1,)*3,pane=(.05,)*3,iron=(.45,.45,.45),block=(.42,.40,.37),soil=(.36,.24,.16),veld=(.3,.25,.12))
 img=bpy.data.images.new('lm',S,S,float_buffer=True,alpha=False)
 for nm in names:
     m=bpy.data.materials.new(nm); m.use_nodes=True; nt=m.node_tree; bs=nt.nodes['Principled BSDF']; bs.inputs['Roughness'].default_value=1; bs.inputs['Specular IOR Level'].default_value=0
