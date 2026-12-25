@@ -181,6 +181,7 @@ func _new_trip(conducting := false) -> void:
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
+		trip.extras = _trip_extras()
 	trip.setup(route)
 	trip.message.connect(hud.say)
 	trip.sound.connect(sfx.play)
@@ -201,6 +202,18 @@ func _new_trip(conducting := false) -> void:
 	hud.show_roam(roam != null)
 	weather.begin()
 	_camera(1.0)
+
+
+## Passenger features for a paid trip.
+func _trip_extras() -> Array[TripExtra]:
+	var fill := FillOrGo.new()
+	fill.traffic = traffic
+	var ask := Requests.new()
+	ask.raining = Weather.rolls_rain(career.trips, career.shifts)
+	var out: Array[TripExtra] = [fill, ask]
+	for x in out:
+		x.hud = hud
+	return out
 
 
 func _build_world() -> void:
@@ -472,6 +485,8 @@ func _on_finished(r: Dictionary) -> void:
 	sfx.play("win")
 	if trip.riders:
 		r.merge(trip.riders.result())
+	for x in trip.extras:
+		r.merge(x.result())
 	r["damage"] = weather.damage
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
