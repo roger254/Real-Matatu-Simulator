@@ -26,6 +26,7 @@ var look := CarLook.new()
 var hud: Hud
 var mini: MiniMap
 var area: AreaMap
+var places: Places
 var sfx: Sfx
 var radio: Radio
 var cam: Camera3D
@@ -147,6 +148,10 @@ func _ready() -> void:
 	garage = WorkshopUi.new()
 	add_child(garage)
 	garage.setup(self)
+	places = Places.new()
+	add_child(places)
+	places.setup(self)
+	area.places = places
 	career.changed.connect(_dress)
 	weather.setup(self)
 	town = TownRadio.new()
@@ -162,6 +167,7 @@ func _ready() -> void:
 
 
 func _menu() -> void:
+	places.menu()
 	state = MENU
 	hud.show_game(false)
 	hud._panel.visible = false
@@ -203,6 +209,7 @@ func _new_trip(conducting := false) -> void:
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
+		trip.extras = _trip_extras()
 	var working := not conducting and not trip.free_drive
 	trip.hustle = Hustle.new(career.hustle, Hustle.unit_for(career)) if working and career.hustle != "" else null
 	if trip.hustle:
@@ -230,9 +237,27 @@ func _new_trip(conducting := false) -> void:
 	_cam_yaw = player.yaw
 	_light(is_evening())
 	hud.show_roam(roam != null)
+	places.begin(conducting)
 	weather.begin()
 	town.begin()
 	_camera(1.0)
+
+
+## Passenger features for a paid trip.
+func _trip_extras() -> Array[TripExtra]:
+	var fill := FillOrGo.new()
+	fill.traffic = traffic
+	var ask := Requests.new()
+	ask.raining = Weather.rolls_rain(career.trips, career.shifts)
+	var fares := FareRun.new()
+	fares.board = career.fares
+	var rush := FareBoard.rush(career.trips)
+	fares.value = FareBoard.worth(rush, ask.raining)
+	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
+	var out: Array[TripExtra] = [fill, ask, fares]
+	for x in out:
+		x.hud = hud
+	return out
 
 
 func _build_world() -> void:
@@ -243,6 +268,7 @@ func _build_world() -> void:
 	world.build(route)
 	Decorations.add(world, route, Story.today())
 	world.add_child(Walkers.new(route, player))
+	world.add_child(Herds.new(route))
 	hud.new_road()
 
 
@@ -267,6 +293,8 @@ func _junction() -> void:
 		_turning = true
 	if roam:
 		hud.offer("You can turn off here.", "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
+	elif route.is_panya(from):
+		hud.offer("%s is %s ahead. You know a short cut here." % [Route.ALL[route.id].road, jams.report(from)], "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	else:
 		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
 			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
@@ -339,6 +367,7 @@ func _take_back_road(from: int, label: String) -> void:
 	rules.reroute(route, world.signs, player.s)
 	trip.reroute(route)
 	_fill_road()
+	places.begin(false, false)
 	_cam_yaw = player.yaw
 	_camera(1.0)
 	await get_tree().process_frame
@@ -479,7 +508,10 @@ func _on_finished(r: Dictionary) -> void:
 	sfx.play("win")
 	if trip.riders:
 		r.merge(trip.riders.result())
+	for x in trip.extras:
+		r.merge(x.result())
 	r["damage"] = weather.damage
+	places.finish(r)
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
@@ -490,6 +522,8 @@ func _on_finished(r: Dictionary) -> void:
 	if done.standing.note != "":
 		lines.append(done.standing.note)
 	lines.append_array(career.story.summary())
+	if not done.comment.is_empty():
+		lines.append(Comments.line(done.comment))
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	if career.suspended > 0:
 		lines.append("Your licence is suspended. See your record.")
@@ -546,6 +580,8 @@ func _physics_process(dt: float) -> void:
 				roam.step(dt, player)
 				hud.refresh_roam(roam, career.roam_fuel(roam.metres), roam.fines + trip.fines())
 			mini.show_drive(route, player, traffic, jams, trip)
+			if places.playing and _auto == null:
+				places.step(dt)
 			_junction()
 			town.step(dt)
 	_camera(dt)
