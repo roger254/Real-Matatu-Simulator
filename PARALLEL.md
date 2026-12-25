@@ -14,7 +14,7 @@ Raise the version name and code (`project.godot`, `export_presets.cfg`) on `deve
 An urgent fix starts from `main` as `feature/<name>`, and goes into both `main` and `development`.
 Never commit keys or passwords.
 
-GitHub cannot run the workflows until the account's billing is fixed. Until then whoever merges runs `tools/test.sh` before each merge, and `tools/build_android.sh` for each tester build and release.
+GitHub runs `tools/test.sh` on every push to `development` and the feature branches, and tests and builds every push to `main`. Run the tests yourself before pushing all the same. The repository is public: anything pushed can be read and copied by anyone.
 
 Who owns what:
 
