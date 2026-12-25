@@ -162,6 +162,9 @@ func _place_hailers() -> void:
 
 
 func _hail(dt: float, p: Player) -> void:
+	# Waiting at a red light or behind other cars is not stopping for somebody.
+	if traffic_ahead or rules and rules.signs.stop_in(p.s + p.length * 0.5, 1, 0.0) < 45.0:
+		return
 	for h in hailers:
 		if absf(h.s - p.s) < 8.0 and p.kmh() < 1.5 and p.d < (-1.0 if Route.on_back(h.s) else -5.0) and aboard.size() < seats:
 			h.wait += dt

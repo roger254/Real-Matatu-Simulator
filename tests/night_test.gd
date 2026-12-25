@@ -152,6 +152,18 @@ func _play() -> void:
 		most = maxf(most, run._shut)
 		off = maxf(off, absf(p.d - Route.LANE_OUTER))
 	ok(most > 0.6 and off > 0.2, "a tired driver nods off and wanders (%.1f m)" % off)
+	var hailers: Array = main.trip.hailers
+	p.speed = 0.0
+	hailers.assign([{"node": Vehicles.person(main.trip.rng), "s": p.s, "dest": 4, "wait": 0.0}])
+	main.trip.add_child(hailers[0].node)
+	p.d = Route.LANE_OUTER
+	main.trip.aboard.clear()
+	main.trip.traffic_ahead = true
+	main.trip._hail(2.0, p)
+	ok(hailers.size() == 1, "nobody gets in while you wait in a queue")
+	main.trip.traffic_ahead = false
+	main.trip._hail(2.0, p)
+	ok(hailers.is_empty() or main.rules.signs.stop_in(p.s + p.length * 0.5, 1, 0.0) < 45.0, "but they do when you stop for them")
 	var tips: int = main.trip.tips
 	main.trip.comfort = 95.0
 	run.got_off({"night": "nurse", "late": false})
