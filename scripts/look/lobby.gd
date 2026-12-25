@@ -106,12 +106,15 @@ func plan() -> Dictionary:
 			"about": "%s so far. %s" % [CareerUi.ksh(saved.fares + saved.tips), "Everything is as you left it." if saved.stamp[2] == c.active else "It waits in %s." % ("the owner's matatu" if saved.stamp[2] == -1 else c.title(c.car_by(saved.stamp[2])))], "act": func() -> void:
 				TripSave.go_back(c, saved)
 				ui.work_pressed.emit("resume")}
+	var step := Journey.objective(c)
+	if not step.is_empty():
+		step["road"] = c.route_now() if c.licensed else Route.FIRST
+		step["act"] = ui.start_step.bind(step.kind)
+		return step
 	if not c.can_drive():
 		var first: String = Route.ALL[Route.FIRST].name
 		var about := "Collect the fares and give the right change. Otis drives."
-		if c.shifts == 0 and not c.licensed:
-			about = ("It was only a dream. " if c.opened else "") + "You are new in town, with one bag and a phone number. Your friend Otis has found you work on his matatu: collect the fares while he drives."
-		elif c.suspended > 0:
+		if c.suspended > 0:
 			about = "Your licence is suspended. %d more shift%s and it is back." % [c.suspended, "" if c.suspended == 1 else "s"]
 		return {"road": Route.FIRST, "head": "Conductor's shift", "title": first, "about": about, "go": "Start shift", "act": func() -> void: ui.work_pressed.emit("conduct")}
 	var car := c.active_car()
@@ -146,6 +149,7 @@ func draw() -> void:
 	go.name = "Go"
 	Board.with_icon(go, "garage" if now.go == "Garage" else "play", 44, Board.INK)
 	_put(go, Vector2(1, 1), Vector2(-308, -NAV - 128), Vector2(308, 104))
+	go.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_note = CareerUi.text(_in, "", 30, Color.WHITE)
 	_note.add_theme_color_override("font_outline_color", Board.INK)
 	_note.add_theme_constant_override("outline_size", 9)
@@ -252,7 +256,7 @@ func _board(now: Dictionary) -> void:
 	to.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	to.clip_text = true
 	CareerUi.text(v, now.about, 20, Board.INK, true)
-	var goal := Goals.nearest(ui.career)
+	var goal := {"text": now.count, "part": now.part, "now": false} if now.has("part") else Goals.nearest(ui.career)
 	if not goal.is_empty():
 		var line := ColorRect.new()
 		line.color = Color(Board.INK, 0.16)

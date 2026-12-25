@@ -54,6 +54,7 @@ var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
 var controls_ui: ControlsUi
+var coach: Coach
 var menu: GameMenu            # behind the pause button
 var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
@@ -249,6 +250,9 @@ func _ready() -> void:
 	town = TownRadio.new()
 	add_child(town)
 	town.setup(self)
+	coach = Coach.new()
+	add_child(coach)
+	coach.setup(self)
 	await _part(0.78, "Building the street")
 	var first := Opening.due(career) and not "--autodrive" in args
 	if first:
@@ -344,10 +348,11 @@ func _new_trip(conducting := false) -> void:
 		career.standing.fill(trip)
 		career.story.fill(trip)
 		career.empire.prepare(career, trip)
-		trip.riders = Riders.new()
-		trip.riders.hud = hud
-		trip.riders.anyone = career.standing.anyone
-		trip.extras = _trip_extras()
+		if not coach.calm():
+			trip.riders = Riders.new()
+			trip.riders.hud = hud
+			trip.riders.anyone = career.standing.anyone
+			trip.extras = _trip_extras()
 	var working := not conducting and not trip.free_drive
 	trip.hustle = Hustle.new(career.hustle, Hustle.unit_for(career)) if working and career.hustle != "" else null
 	if trip.hustle:
@@ -455,7 +460,7 @@ func _fill_road() -> void:
 
 ## Offers the back road between a stage and its turning, and takes it when asked.
 func _junction() -> void:
-	if _crews > 0 or places.tests.running >= 0:
+	if _crews > 0 or places.tests.running >= 0 or coach.calm():
 		return
 	if roam and _ways_on():
 		return
@@ -987,6 +992,8 @@ func _music(riders: int) -> void:
 
 func _physics_process(dt: float) -> void:
 	radio.on_air(state in [DRIVING, CONDUCTING, TURNING])
+	if coach.holding():
+		return
 	if state == CONDUCTING:
 		_conduct(dt)
 	if state == DRIVING:
@@ -1082,6 +1089,7 @@ func _conduct(dt: float) -> void:
 		trip.step(dt, player)
 	if state == CONDUCTING:
 		sfx.engine(true, absf(player.speed), player.in_gas)
+		conductor.patient = coach.patient()
 		_boost(dt)
 		conductor.step(dt)
 

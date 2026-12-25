@@ -50,6 +50,7 @@ var _open_book := -1
 var _open_build := -1
 var _quiz: Array = []
 var _quiz_right := 0
+var tab_buttons := {}                # id of a page -> its button
 var _note := ""
 var _confirm := ""
 
@@ -297,13 +298,15 @@ func _draw_page() -> void:
 		Help.grow(_list)
 		return
 	_bar.visible = true
+	tab_buttons.clear()
 	for t: Array in _tab_list():
-		button(_tabs, t[1], func() -> void:
+		tab_buttons[t[0]] = button(_tabs, t[1], func() -> void:
 			tab = t[0]
 			_confirm = ""
 			_note = ""
 			_scroll.scroll_vertical = 0
-			_draw_page(), t[0] == tab, 22).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_draw_page(), t[0] == tab, 22)
+		tab_buttons[t[0]].size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_tabs.visible = _tabs.get_child_count() > 1
 	if _note != "":
 		text(_list, _note, 22, GOOD, true)
@@ -343,8 +346,8 @@ func _heading() -> void:
 		_bar.value = 0.0
 	elif not c.licensed:
 		_title.text = rank()
-		_goal.text = "Goal: save %s for driving lessons and a licence" % ksh(Career.LICENCE_COST)
-		_bar.value = c.money / float(Career.LICENCE_COST)
+		_goal.text = "Goal: your driving licence"
+		_bar.value = maxf(c.money / float(Career.LICENCE_COST), minf(c.shifts / float(Journey.HELPS_AFTER), 1.0))
 	elif not c.is_owner():
 		var need := c.deposit(CarData.FIRST)
 		_title.text = rank()
@@ -383,9 +386,10 @@ func _work() -> void:
 			_card("New in town", ("It was only a dream: Dhahabu, the highway, the cameras. " if c.opened else "") + "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
 		var v := _card("Conductor shift", "Call out the route, collect fares and give the right change. Pay is %s, and up to %s more for accurate change." % [ksh(Career.CONDUCTOR_PAY), ksh(100)], "%d done" % c.shifts)
 		button(_row(v), "Start shift", func() -> void: work_pressed.emit("conduct"), true)
-		v = _card("Driving lessons and licence", "Learn the road rules, pass a short test, and Otis's boss will let you drive.", ksh(Career.LICENCE_COST))
-		var b := button(_row(v), "Take the test", start_quiz, c.money >= Career.LICENCE_COST)
-		b.disabled = c.money < Career.LICENCE_COST
+		var price := Journey.licence_price(c)
+		v = _card("Driving lessons and licence", "Learn the road rules, pass a short test, and Otis's boss will let you drive." + (" You pay %s and Otis puts in the rest." % ksh(price) if price < Career.LICENCE_COST else " After two shifts Otis puts in what is missing." if c.shifts < Journey.HELPS_AFTER else ""), ksh(Career.LICENCE_COST))
+		var b := button(_row(v), "Take the test", start_quiz, c.money >= price)
+		b.disabled = c.money < price
 		return
 	if c.suspended == 0:
 		var car := c.active_car()
@@ -415,6 +419,20 @@ func _work() -> void:
 				button(_row(v3), "Take his shift", func() -> void: c.drive_car(-1))
 	var v4 := _card("Conductor shift", "Steady pay: %s and a bonus for accurate change." % ksh(Career.CONDUCTOR_PAY))
 	button(_row(v4), "Start shift", func() -> void: work_pressed.emit("conduct"), c.suspended > 0)
+
+
+## Does what a step of the first days asks for, see Journey.objective().
+func start_step(kind: String) -> void:
+	if kind in ["licence", "dream"] and tab == "lobby":
+		open("work")
+	match kind:
+		"licence": start_quiz()
+		"drive": _drive()
+		"dream":
+			dreaming = true
+			_scroll.scroll_vertical = 0
+			_draw_page()
+		_: work_pressed.emit(kind)
 
 
 func _where(car: Dictionary) -> String:
@@ -664,7 +682,9 @@ func answer(a: String) -> void:
 	_quiz.pop_front()
 	if _quiz.is_empty():
 		if _quiz_right >= 4 and career.pay_for_licence():
-			_note = "You passed with %d of 5. Karibu, dereva! The owner's matatu is waiting." % _quiz_right
+			open("lobby")
+			lobby.say("You passed with %d of 5. Karibu, dereva!" % _quiz_right)
+			return
 		else:
 			_note = "%d of 5. Not this time. Read the answers and try again, it's free." % _quiz_right
 		tab = "work"

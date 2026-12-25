@@ -56,6 +56,7 @@ var _say_time := 0.0
 var _tray_label: Label
 var _bar: ProgressBar
 var _held := false
+var patient := false                # nobody gets tired of waiting: the first people a new conductor serves
 
 
 func setup() -> void:
@@ -374,8 +375,12 @@ func step(dt: float) -> void:
 		_wait = queue[0].wait
 	else:
 		_wait += dt
+	if patient:
+		_wait = 0.0
+		for q in queue:
+			q.wait = 0.0
 	if _bar:
-		_bar.visible = Help.patience(PATIENCE) < INF
+		_bar.visible = not patient and Help.patience(PATIENCE) < INF
 		_bar.value = 1.0 - _wait / Help.patience(PATIENCE)
 	if _wait > Help.patience(PATIENCE):
 		if question.is_empty():

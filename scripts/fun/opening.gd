@@ -1,18 +1,14 @@
 class_name Opening
 extends RefCounted
 ## The first minute of a new career: a dream of driving Dhahabu, the nganya everybody knows, on the evening highway.
-## Then the alarm rings on Otis's couch. It teaches the pedals and shows what all the saving is for.
+## Then the alarm rings on Otis's couch. The Coach teaches the buttons meanwhile, and it shows what all the saving is for.
 
 const CAR := "dhahabu"
 const LENGTH := 60.0
 const START_SPEED := 14.0
 # [second, words]
 const WORDS := [
-	[0.6, "Hold the big triangle. She flies!"],
-	[7.0, "Now steer. Overtake them all"],
-	[15.0, "This is Dhahabu, the nganya everybody knows"],
-	[24.0, "Tap the horn. Let Thika Road hear you"],
-	[33.0, "The note button changes the music"],
+	[31.0, "This is Dhahabu, the nganya everybody knows"],
 	[42.0, "They are filming you from the bridge!"],
 	[52.0, "What is that ringing?"],
 ]

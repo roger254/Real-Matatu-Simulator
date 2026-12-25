@@ -37,8 +37,9 @@ func _initialize() -> void:
 func _goals() -> void:
 	var c := Career.new()
 	c.money = 1000
+	c.shifts = 1
 	var g := Goals.nearest(c)
-	ok(g.text.contains("600") and g.text.contains("licence") and absf(g.part - 0.625) < 0.001, "a conductor is told what the licence still costs: " + g.text)
+	ok(g.text.contains("One more shift") and g.text.contains("licence") and absf(g.part - 0.5) < 0.001, "a conductor is told how near the licence is: " + g.text)
 	c.licensed = true
 	c.money = 50000
 	c.trust = 3
