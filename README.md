@@ -20,6 +20,8 @@ Tests:
 - `godot --resolution 1280x720 -s tests/shots.gd -- DIR` takes pictures of the career screens
 - `godot --resolution 1280x720 -s tests/cabin_shots.gd -- DIR` takes pictures of the conductor's view
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
+- `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
+- `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
 - `godot --headless --fixed-fps 60 -- --autodrive --trips=2 [--style=rude]` drives whole trips by itself
 
 Build: `KEYSTORE=... tools/build.sh`

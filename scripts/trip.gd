@@ -25,6 +25,8 @@ var target := TARGET
 var last_stage := 4
 var more_waiting := 0
 var comfort_factor := 1.0
+var board_time := 1.0         # less when people trust the driver
+var riders: Riders            # people for other routes, or null
 var rules: Violations
 var traffic_ahead := false
 var hailers: Array[Dictionary] = []
@@ -65,6 +67,9 @@ func setup(r: Route) -> void:
 				add_child(p)
 				list.append({"node": p, "dest": rng.randi_range(i + 1, Route.STAGE_S.size() - 1)})
 		waiting.append(list)
+	if riders:
+		add_child(riders)
+		riders.setup(self)
 	_place_hailers()
 
 
@@ -105,6 +110,8 @@ func reroute(r: Route) -> void:
 	for i in waiting.size():
 		for j in waiting[i].size():
 			_stand(waiting[i][j].node, i, j)
+	if riders:
+		riders.stand()
 	for h in hailers:
 		h.node.queue_free()
 	hailers.clear()
@@ -181,6 +188,8 @@ func step(dt: float, p: Player) -> void:
 	if rules:
 		rules.step(dt, p, self)
 	_hail(dt, p)
+	if riders:
+		riders.step(p)
 	at_stage = -1
 	for i in Route.STAGE_S.size():
 		var off := p.s - Route.STAGE_S[i]
@@ -203,6 +212,8 @@ func _missed(i: int) -> void:
 			a.late = true
 			upset += 1
 	if upset > 0:
+		if riders:
+			riders.passed += upset
 		comfort = maxf(0.0, comfort - 6.0)
 		message.emit("Shukisha! You passed a passenger's stop", false)
 
@@ -230,7 +241,9 @@ func _serve(dt: float, p: Player) -> void:
 		if w.dest <= at_stage:
 			w.dest = at_stage + 1
 		_board(w, fare(w.dest - at_stage), p)
-		_timer = 0.5
+		_timer = 0.5 * board_time
+	elif riders and riders.board_next(p):
+		_timer = 0.5 * board_time
 	elif aboard.size() >= seats and not _said_full:
 		_said_full = true
 		message.emit("Full! Twende, let's go!", true)
@@ -243,6 +256,8 @@ func _drop(a: Dictionary, p: Player) -> void:
 	aboard.erase(a)
 	got_off.emit(a.get("seat", 0))
 	_said_full = false
+	if a.has("wrong"):
+		riders.let_down(a)
 	if comfort >= 70.0 and not a.late:
 		var tip := 5 if comfort < 90.0 else 10
 		tips += tip

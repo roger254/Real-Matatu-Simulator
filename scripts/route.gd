@@ -31,7 +31,7 @@ const ALL := {
 		"back": {1: ["Juja Road", 2], 2: ["Baba Dogo Road", 3]}, "road": "Thika Road",
 	},
 	"rongai": {
-		"name": "Rongai", "about": "Langata Road and Magadi Road. Hills, speed bumps and the national park. Fares are higher, and so is the fuel.",
+		"name": "Rongai", "level": 4, "about": "Langata Road and Magadi Road. Hills, speed bumps and the national park. Fares are higher, and so is the fuel.",
 		"length": 2630.0, "fare": [40, 27], "fuel": 1.3,
 		"stages": [60.0, 600.0, 1060.0, 1640.0, 2540.0],
 		"names": ["City Centre", "Nyayo", "Langata", "Bomas", "Rongai"],

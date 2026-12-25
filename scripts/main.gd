@@ -155,6 +155,11 @@ func _new_trip(conducting := false) -> void:
 		trip.more_waiting = career.level(car, "sound")
 		trip.comfort_factor = career.comfort_factor(car)
 		trip.free_drive = not career.is_psv(car)
+	if not conducting and not trip.free_drive:
+		career.standing.fill(trip)
+		trip.riders = Riders.new()
+		trip.riders.hud = hud
+		trip.riders.anyone = career.standing.anyone
 	trip.setup(route)
 	trip.message.connect(hud.say)
 	trip.sound.connect(sfx.play)
@@ -353,12 +358,17 @@ func _on_finished(r: Dictionary) -> void:
 	player.locked = true
 	sfx.engine(false)
 	sfx.play("win")
+	if trip.riders:
+		r.merge(trip.riders.result())
 	var done := career.finish_trip(r)
 	var lines: Array = [["Passengers carried", str(r.carried)], ["Comfort", "%d%%" % r.comfort]]
 	for b: Array in done.bill:
 		if b[1] != 0 or b[0] == "Fares collected":
 			lines.append([b[0], ("- " if b[1] < 0 else "") + "KSh " + Career.cash(absi(b[1]))])
 	lines.append(["You keep" if done.net >= 0 else "You lose", "KSh " + Career.cash(absi(done.net)), true])
+	lines.append(career.standing.line(done.standing))
+	if done.standing.note != "":
+		lines.append(done.standing.note)
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	if career.suspended > 0:
 		lines.append("Your licence is suspended. See your record.")
@@ -421,6 +431,9 @@ func _end_shift() -> void:
 		lines.append(["Calling passengers", "+ KSh %d" % conductor.bonus])
 	lines.append(["Accurate change", "+ KSh %d" % (pay - Career.CONDUCTOR_PAY - conductor.bonus)])
 	lines.append(["You earned", "KSh %d" % pay, true])
+	lines.append(career.standing.line(career.last_shift))
+	if career.last_shift.note != "":
+		lines.append(career.last_shift.note)
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	conductor.stop()
 	hud.panel("Shift done", lines, "Carry on")
