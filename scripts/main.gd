@@ -5,6 +5,7 @@ extends Node3D
 enum { MENU, DRIVING, PAUSED, RESULT, CONDUCTING, TURNING }
 
 const SHIFT_END := 2         # the conductor's shift ends at this stage
+const TESTER := "res://scripts/tester/tester.gd"   # left out of public builds, so never name its classes here
 
 var state := MENU
 var career: Career
@@ -47,12 +48,13 @@ var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var tester: CanvasLayer       # the tester menu, null in the public version
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	career = Career.new("user://autodrive.json" if "--autodrive" in args else Career.PATH)
+	career = Career.new("user://autodrive.json" if "--autodrive" in args else Career.slot)
 	if "--autodrive" in args:
 		career.licensed = true
 		career.stage = "driver"
@@ -176,7 +178,12 @@ func _ready() -> void:
 		_auto = AutoDriver.new()
 		_auto.main = self
 		add_child(_auto)
-	elif Opening.due(career):
+		return
+	if ResourceLoader.exists(TESTER):
+		tester = load(TESTER).new()
+		add_child(tester)
+		tester.setup(self)
+	if Opening.due(career):
 		_dream()
 	else:
 		_menu()

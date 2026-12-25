@@ -29,6 +29,11 @@ static func put(main: Node) -> void:
 	data["waiting"] = t.waiting.map(func(list: Array) -> Array: return list.map(func(w: Dictionary) -> int: return w.dest))
 	if t.riders:
 		data["riders"] = [t.riders.wrong, t.riders.passed, t.riders.waiting.map(func(l: Array) -> int: return l.size())]
+	data["extras"] = t.extras.map(func(x: TripExtra) -> Dictionary:
+		var own := {}
+		for k: String in x.kept():
+			own[k] = x.get(k)
+		return own)
 	if t.rules:
 		data["rules"] = [t.rules.caught.duplicate(true), t.rules._police_done, t.rules._cameras.duplicate()]
 	# In the form that FileAccess.get_var() reads: the length first.
@@ -114,6 +119,11 @@ static func restore(main: Node, data: Dictionary) -> void:
 			while t.riders.waiting[i].size() > data.riders[2][i]:
 				t.riders.waiting[i].pop_back().node.queue_free()
 		t.riders.stand()
+	var extras: Array = data.get("extras", [])
+	for i in mini(t.extras.size(), extras.size()):
+		for k: String in t.extras[i].kept():
+			if extras[i].has(k):
+				t.extras[i].set(k, extras[i][k])
 	# Nobody waves behind the car.
 	for h: Dictionary in t.hailers.duplicate():
 		if h.s < p.s:
