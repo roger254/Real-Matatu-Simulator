@@ -49,6 +49,7 @@ func ask(q: Dictionary) -> void:
 		return
 	_act = q.act
 	_words.text = q.text
+	_buttons[0].get_parent().visible = not q.buttons.is_empty()
 	for i in _buttons.size():
 		_buttons[i].visible = i < q.buttons.size()
 		if _buttons[i].visible:

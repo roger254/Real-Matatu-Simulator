@@ -10,7 +10,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/herds.gd` animals beside the park and in dry country; their models come from `art_source/animals.py`. The loud matatus come from `art_source/nganya.py`
 - `scripts/walkers.gd` people who walk along and across the road. `Vehicles.act(person, "walk")` sets what anyone does; `shaders/people.gdshader` moves them
 - `scripts/map/` the maps: `map_data.gd` lays out every road in `Route.ALL`, `mini_map.gd` is the small one while driving, `area_map.gd` the whole area
-- `scripts/places/` things to do along the road: `places.gd` runs them, each is a `Place` in its own file (fuel, inspection, stickers, short cuts, mending potholes, improving stages). Prices are at the top of each file
+- `scripts/places/` things to do along the road: `places.gd` runs them, each is a `Place` in its own file (fuel, inspection, stickers, short cuts, mending potholes, improving stages, breakdowns, helping stuck matatus, racing your best trip, driving tests). Prices are at the top of each file
 - `scripts/trip.gd` passengers, fares, tips, comfort, target (tune the money here)
 - `scripts/hud.gd` buttons and screens; `main.gd` ties it together
 - `scripts/career/career.gd` job, money, cars, loans, garages, crews, property, driving record and saving (tune prices here)
@@ -33,6 +33,7 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --headless --fixed-fps 60 -s tests/map_test.gd` checks both maps. With a screen and `-- DIR` it takes pictures too
 - `godot --fixed-fps 60 -s tests/street_test.gd -- DIR` checks walking people and traffic on bumps and holes, with pictures
 - `godot --headless --fixed-fps 60 -s tests/places_test.gd` checks the things to do along the road, with pictures like the map test
+- `godot --headless --fixed-fps 60 -s tests/roadside_test.gd` checks breakdowns, helping others, the best trip and the driving tests, with pictures like the map test (add `tests`, `help`, `best` or `breakdowns` after the folder for one part)
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --headless --fixed-fps 60 -s tests/fun_test.gd` checks side jobs, the streak, goals and the radio; `tests/fun_shots.gd` takes their pictures

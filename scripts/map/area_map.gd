@@ -171,11 +171,16 @@ func _fill() -> void:
 		for c in box.get_children():
 			box.remove_child(c)
 			c.queue_free()
-	for t: Array in [["routes", "Routes"], ["places", "Places"], ["stickers", "Stickers"]]:
-		CareerUi.button(_tabs, t[1], func() -> void: show_tab(t[0]), t[0] == tab, 19).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for t: Array in [["routes", "Routes"], ["places", "Places"], ["stickers", "Stickers"], ["tests", "Tests"]]:
+		var b := CareerUi.button(_tabs, t[1], func() -> void: show_tab(t[0]), t[0] == tab, 17)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for look: String in ["normal", "hover", "pressed"]:
+			b.get_theme_stylebox(look).content_margin_left = 5.0
+			b.get_theme_stylebox(look).content_margin_right = 5.0
 	match tab:
 		"places": PlacesPage.stage(self, _list)
 		"stickers": PlacesPage.stickers(self, _list)
+		"tests": PlacesPage.tests(self, _list)
 		_: _routes()
 	_scroll.set_deferred("scroll_vertical", at)
 

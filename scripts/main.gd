@@ -260,7 +260,7 @@ func _new_trip(conducting := false) -> void:
 	_light(is_evening())
 	hud.show_roam(roam != null)
 	places.begin(conducting or opening != null)
-	weather.begin()
+	weather.begin(places.tests.running >= 0)
 	night.begin(night_shift)
 	town.begin()
 	_camera(1.0)
@@ -309,6 +309,8 @@ func _fill_road() -> void:
 
 ## Offers the back road between a stage and its turning, and takes it when asked.
 func _junction() -> void:
+	if places.tests.running >= 0:
+		return
 	if roam and _ways_on():
 		return
 	var from := trip.next_stage - 1
@@ -374,6 +376,9 @@ func _next_road(label: String) -> void:
 ## Ends a free roam and pays for it.
 func _go_home() -> void:
 	if roam == null:
+		return
+	if places.tests.running >= 0:
+		places.tests._end(0)
 		return
 	state = RESULT
 	player.locked = true
