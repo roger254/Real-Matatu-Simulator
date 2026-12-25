@@ -1,11 +1,15 @@
 name: Tests
-# Part of every build, or started by hand. Once GitHub's billing works, add under "on" to test every feature branch:
-#   push: {branches-ignore: [main]}
+# Every push to development and the feature branches. main is tested by the build.
 on:
+  push:
+    branches-ignore: [main]
   workflow_call:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   test:
     runs-on: ubuntu-24.04
