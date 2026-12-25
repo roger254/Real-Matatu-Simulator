@@ -11,7 +11,7 @@ const CARS := 90.0            # how near something must be to be remembered, met
 const PEOPLE := 45.0
 const AFTER := {"Full load": 6.0, "Tight squeeze": 4.0, "Launch day": 1.0}   # seconds kept after each moment
 const SQUEEZE := 0.55         # metres between two vehicles
-const SHOTS := [[-9.5, 1.6, 3.4, 62.0], [8.5, 1.5, 1.7, 58.0], [-6.2, -1.7, 1.5, 66.0]]   # metres ahead, right and up, and how wide it sees
+const SHOTS := [[-9.5, 1.6, 3.4, 62.0], [8.5, 1.5, 1.7, 58.0], [-8.0, -2.3, 1.6, 64.0]]   # metres ahead, right and up, and how wide it sees
 
 var main: Node
 var moments := {}             # name: list of samples
