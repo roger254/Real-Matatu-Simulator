@@ -46,6 +46,7 @@ static func day(ui: CareerUi) -> void:
 		CareerUi.button(who, "Anyone who pays" if all else "Only for my route", func() -> void: c.pick_riders(all), c.standing.anyone == all)
 	CareerUi.text(v, "People for other places fill empty seats and pay more, but each one costs %d reputation." % Standing.WRONG if c.standing.anyone
 		else "People stay happy when you take them where they are going.", 20, CareerUi.BAD if c.standing.anyone else CareerUi.SOFT, true)
+	PassengerUi.fares(ui, v)
 
 
 ## How it works, on the Record page.
@@ -61,6 +62,7 @@ static func about(ui: CareerUi) -> void:
 		gets += " %s starts at %d." % [next[1], next[0]]
 	ui._card("Reputation: %d of 100" % s.rep, gets + " Gentle, punctual trips raise it. Fines, missed stops and wrong passengers lower it.", s.label(), CareerUi.BAD if s.rep < 20 else CareerUi.GOOD)
 	ui._card("Level %d" % s.level(), "Every passenger taken to the right stop, gentle driving and trips without fines bring you closer to level %d. Longer routes open as you go up." % (s.level() + 1), "%d of %d" % [s.xp, Standing.xp_for(s.level() + 1)], CareerUi.SOFT)
+	PassengerUi.comments(ui)
 
 
 ## The price tag of a car, with what a good name saves.

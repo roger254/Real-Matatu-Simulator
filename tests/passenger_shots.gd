@@ -50,4 +50,29 @@ func _initialize() -> void:
 	await snap("change")
 	extra(Requests).ask("stop")
 	await snap("stop")
+	var c: Career = main.career
+	c.trips = 5
+	c.standing.xp = 600
+	FareBoard.force = 1
+	Weather.force = 1
+	c.pick_fare(3)
+	main.trip.knocks = 3
+	main.trip.tips = 120
+	main.trip.fares = 1500
+	main.weather.damage = 6.0
+	main.rules._offence("red")
+	extra(FareRun).argued = 3
+	main.trip._finish()
+	await snap("bill")
+	main._panel_pressed()
+	c.fares.grudge = 0
+	c.pick_fare(3)
+	main.career_ui.open("work")
+	await process_frame
+	main.career_ui._scroll.set_deferred("scroll_vertical", 260)
+	await snap("fares")
+	main.career_ui.open("record")
+	await process_frame
+	main.career_ui._scroll.set_deferred("scroll_vertical", 330)
+	await snap("comments")
 	quit()

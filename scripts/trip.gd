@@ -159,9 +159,15 @@ func _hail(dt: float, p: Player) -> void:
 				return
 
 
-func _board(w: Dictionary, paid: int, p: Player) -> void:
+## What a fare comes to after every feature has had its say.
+func price(paid: int) -> int:
 	for x in extras:
 		paid = x.fare(paid)
+	return paid
+
+
+func _board(w: Dictionary, paid: int, p: Player) -> void:
+	paid = price(paid)
 	var seat := 1
 	while aboard.any(func(a: Dictionary) -> bool: return a.get("seat", 0) == seat):
 		seat += 1

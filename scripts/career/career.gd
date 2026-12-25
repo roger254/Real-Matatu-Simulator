@@ -78,6 +78,8 @@ var rng := RandomNumberGenerator.new()
 
 var money := 0
 var standing := Standing.new()     # reputation, level and the plan for the day
+var fares := FareBoard.new()
+var comments := Comments.new()
 var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var route := Route.FIRST            # where your own car goes
@@ -163,6 +165,11 @@ func pick_route(id: String) -> void:
 		_done()
 
 
+func pick_fare(level: int) -> void:
+	fares.level = clampi(level, 0, FareBoard.LEVELS.size() - 1)
+	_done()
+
+
 func pick_riders(anyone: bool) -> void:
 	standing.anyone = anyone
 	_done()
@@ -216,6 +223,8 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	if way_back(route_now()):
 		standing.days += 1
 	var moved := standing.after_trip(r)
+	fares.after_trip(r)
+	var said := comments.after_trip(r, rng)
 	trips += 1
 	if route_now() == "rongai":
 		rongai_trips += 1
@@ -263,7 +272,7 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	money = maxi(0, money + net)
 	_add_points(r.get("offences", []))
 	_round()
-	return {"bill": bill, "net": net, "standing": moved}
+	return {"bill": bill, "net": net, "standing": moved, "comment": said}
 
 
 func tip_factor() -> float:
@@ -747,7 +756,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "fares": fares.save(), "comments": comments.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -779,6 +788,8 @@ func load_save() -> void:
 	for id: String in data.get("far_trips", {}):
 		if Route.ALL.has(id) and data.far_trips[id] is float:
 			far_trips[id] = maxi(0, int(data.far_trips[id]))
+	fares.restore(data.get("fares"))
+	comments.restore(data.get("comments"))
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)

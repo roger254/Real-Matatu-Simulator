@@ -210,7 +210,12 @@ func _trip_extras() -> Array[TripExtra]:
 	fill.traffic = traffic
 	var ask := Requests.new()
 	ask.raining = Weather.rolls_rain(career.trips, career.shifts)
-	var out: Array[TripExtra] = [fill, ask]
+	var fares := FareRun.new()
+	fares.board = career.fares
+	var rush := FareBoard.rush(career.trips)
+	fares.value = FareBoard.worth(rush, ask.raining)
+	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
+	var out: Array[TripExtra] = [fill, ask, fares]
 	for x in out:
 		x.hud = hud
 	return out
@@ -498,6 +503,8 @@ func _on_finished(r: Dictionary) -> void:
 	lines.append(career.standing.line(done.standing))
 	if done.standing.note != "":
 		lines.append(done.standing.note)
+	if not done.comment.is_empty():
+		lines.append(Comments.line(done.comment))
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
 	if career.suspended > 0:
 		lines.append("Your licence is suspended. See your record.")
