@@ -1,5 +1,5 @@
 extends SceneTree
-## Pictures of the shop and what it sells: godot --path . -s tests/shop_shots.gd -- DIR [cars|money]
+## Pictures of the shop and what it sells: godot --path . -s tests/shop_shots.gd -- DIR [cars|money|bill]
 
 func _shot(path: String, frames := 40) -> void:
 	for i in frames:
@@ -41,7 +41,7 @@ func _initialize() -> void:
 	Shop.take(Shop.GOODS.keys(), [])
 	var looks := [["matatu_14", "leso", "teal", "yellow", "white"], ["matatu_14", "kitenge", "navy", "orange", "red"], ["matatu_14", "speakers", "night", "sky", "pink"], ["matatu_14", "crown", "maroon", "gold", "white"],
 		["matatu_14", "legend", "cream", "orange", "brown"], ["nyota", "legend", "sky", "white", "navy"]]
-	for i in (looks.size() if part != "money" else 0):
+	for i in (looks.size() if not part in ["money", "bill"] else 0):
 		var l: Array = looks[i]
 		var car := c._add_car(l[0], 55.0)
 		c.workshop.put_on(car, {"graphic": l[1], "paint": l[2], "accent": l[3], "third": l[4], "under": "aqua", "strips": "pink", "covers": "kitenge" if i % 2 else "neon"})
@@ -58,10 +58,11 @@ func _initialize() -> void:
 	if c.cars.is_empty():
 		c._add_car(CarData.FIRST, 55.0)
 	main.career_ui.open("garage")
-	await _shot(dir + "/garage.jpg", 10)
+	if part != "bill":
+		await _shot(dir + "/garage.jpg", 10)
 	main.career_ui.close()
 	main._new_trip()
 	main.state = main.DRIVING
 	main._on_finished({"carried": 24, "comfort": 88, "fares": 3200, "tips": 120, "target": 0, "fines": 500, "offences": [], "on_time": 200, "stages": 5, "stages_on_time": 4})
-	await _shot(dir + "/bill.jpg", 90)
+	await _shot(dir + "/bill.jpg", 80)
 	quit()
