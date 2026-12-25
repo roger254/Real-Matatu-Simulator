@@ -72,6 +72,9 @@ func _play() -> void:
 	c.money = 90000
 	c.buy_car(CarData.FIRST, false)
 	c.pick_route("rongai")
+	ok(c.route_now() == Route.FIRST, "the road to Rongai needs a level")
+	c.standing.xp = Standing.xp_for(Route.ALL.rongai.level)
+	c.pick_route("rongai")
 	ok(c.route_now() == "rongai" and not c.way_back("rongai"), "an owner may drive to Rongai")
 	main.career_ui.open()
 	await frames(2)
@@ -87,6 +90,7 @@ func _play() -> void:
 	await frames(90)
 	ok(main.state == 1 and main.route.detour == 0 and Route.on_back(main.player.s), "the turn leads onto the back road")
 	ok(main.trip.waiting[1].size() == waiting and main.trip.waiting[1][0].node.position.distance_to(main.route.point(Route.STAGE_S[1], -13.0)) < 12.0, "people wait at the moved stage")
+	ok(main.trip.riders.waiting[1][0].node.position.distance_to(main.route.point(Route.STAGE_S[1], -13.0)) < 22.0, "so do the people for other places")
 	ok(not main.hud._offer.visible, "the report is gone")
 	var fuel := c.trip_fuel(c.active_car())
 	ok(fuel > c.fuel_cost(c.active_car()), "Rongai burns more fuel")

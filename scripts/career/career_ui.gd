@@ -263,6 +263,8 @@ func _work() -> void:
 		button(_row(v), "Collect" if c.waiting_money > 0 else "Pay the bill", func() -> void:
 			c.news.clear()
 			c.collect(), true)
+	if c.shifts + c.trips > 0:
+		StandingUi.summary(self)
 	if not c.licensed:
 		if c.shifts == 0:
 			_card("New in town", "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
@@ -274,20 +276,16 @@ func _work() -> void:
 		return
 	if c.suspended == 0:
 		var car := c.active_car()
-		_routes()
+		StandingUi.day(self)
 		if car.is_empty():
-			var v := _card("The owner's matatu", "Bring home the target of %s. What is left is yours, and so are the fines." % ksh(Trip.TARGET), "Good trips: %d" % c.trust)
-			button(_row(v), "Drive the route", func() -> void: work_pressed.emit("drive"), true)
+			_card("The owner's matatu", "Bring home the target of %s. What is left is yours, and so are the fines." % ksh(Trip.TARGET), "Good trips: %d" % c.trust)
 		elif not c.is_psv(car):
-			var v := _card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.trip_fuel(car)))
-			button(_row(v), "Go for a drive", func() -> void: work_pressed.emit("drive"), true)
+			_card(c.title(car), "A free drive in your own car. No passengers, no target, only fuel.", "Fuel %s" % ksh(c.trip_fuel(car)))
 		else:
 			var costs := "Every trip costs %s in fuel and %s to the SACCO%s." % [ksh(c.trip_fuel(car)), ksh(Career.SACCO_FEE), ", plus a %s loan payment" % ksh(mini(car.pay, car.loan)) if car.loan > 0 else ""]
 			var v := _card(c.title(car), costs, "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
-			var r := _row(v)
-			button(r, "Drive the route", func() -> void: work_pressed.emit("drive"), true).disabled = c.broken(car)
 			if car.wear >= 1.0:
-				button(r, "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
+				button(_row(v), "Repair %s" % ksh(c.repair_cost(car)), func() -> void: c.repair(car.uid)).disabled = c.money <= 0
 		if c.is_owner():
 			for other in c.cars:
 				if other.uid != c.active:
@@ -298,23 +296,6 @@ func _work() -> void:
 				button(_row(v3), "Take his shift", func() -> void: c.drive_car(-1))
 	var v4 := _card("Conductor shift", "Steady pay: %s and a bonus for accurate change." % ksh(Career.CONDUCTOR_PAY))
 	button(_row(v4), "Start shift", func() -> void: work_pressed.emit("conduct"), c.suspended > 0)
-
-
-## Which road to drive. Shown to hired drivers too, so they know what is coming.
-func _routes() -> void:
-	var c := career
-	var now := c.route_now()
-	var about: String = Route.ALL[now].about
-	if not c.is_owner():
-		about = "The owner's matatu runs to Kasarani. The road to Rongai opens when you own a matatu."
-	elif c.active_car().is_empty():
-		about = "Otis's shift runs to Kasarani."
-	var v := _card("Route", about, "Back to town" if c.way_back(now) else "To %s" % Route.ALL[now].name, SOFT)
-	if c.active_car().is_empty():
-		return
-	var r := _row(v)
-	for id: String in Route.ALL:
-		button(r, Route.ALL[id].name, func() -> void: c.pick_route(id), id == now)
 
 
 func _where(car: Dictionary) -> String:
@@ -399,11 +380,12 @@ func _workshop(car: Dictionary, v: VBoxContainer) -> void:
 
 func _buy() -> void:
 	var c := career
+	StandingUi.discount(self)
 	for id: String in CarData.CARS:
 		var car: Dictionary = CarData.CARS[id]
 		if car.hidden or not ResourceLoader.exists("res://assets/models/%s.glb" % car.model):
 			continue
-		var v := _card(car.name, "%s %d seats, top speed %d km/h." % [car.about, car.seats, car.top_speed * 3.6], ksh(car.price))
+		var v := _card(car.name, "%s %d seats, top speed %d km/h." % [car.about, car.seats, car.top_speed * 3.6], ksh(c.price(id)))
 		var why := c.why_not_buy(id, true)
 		var r := _row(v)
 		button(r, "Deposit %s" % ksh(c.deposit(id)), func() -> void:
@@ -474,6 +456,7 @@ func _staff() -> void:
 
 func _record() -> void:
 	var c := career
+	StandingUi.about(self)
 	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Ten clean trips in a row wipe your points." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
 	_card("Trips driven: %d" % c.trips, "Best comfort %d%%. Hidden cars found: %d of %d." % [c.best_comfort, c.found.size(), CarData.CARS.values().filter(func(x: Dictionary) -> bool: return x.hidden).size()])
 	if c.record.is_empty():
@@ -483,8 +466,12 @@ func _record() -> void:
 
 
 func _footer() -> void:
-	if tab != "work" and career.can_drive() and not career.broken(career.active_car()):
-		button(_foot, "Drive", func() -> void: work_pressed.emit("drive"), true, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not career.can_drive():
+		return
+	var worn := career.broken(career.active_car())
+	var b := button(_foot, "Repair it before you drive" if worn else "Drive", func() -> void: work_pressed.emit("drive"), true, 26)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.disabled = worn
 
 
 # ---- The licence test

@@ -68,8 +68,6 @@ const HABITS := {
 	"early": ["Early bird", "First at the stage", 1.05, 1.0, 0.04],
 }
 
-const RONGAI_NEEDS := "Opens when you own a matatu"
-
 const STAGES := ["conductor", "driver", "owner"]
 
 static var test_path := ""   # tests set this, so they never touch a real save
@@ -78,6 +76,8 @@ var path := PATH
 var rng := RandomNumberGenerator.new()
 
 var money := 0
+var standing := Standing.new()     # reputation, level and the plan for the day
+var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
@@ -123,7 +123,18 @@ func can_drive() -> bool:
 
 
 func route_open(id: String) -> bool:
-	return id == Route.FIRST or is_owner()
+	return route_needs(id) == ""
+
+
+## Empty when the route may be driven, otherwise when it opens. Every route but the first needs your own car.
+func route_needs(id: String) -> String:
+	var need := Standing.level_needed(id)
+	var parts: Array[String] = []
+	if standing.level() < need:
+		parts.append("at level %d" % need)
+	if id != Route.FIRST and not is_owner():
+		parts.append("once you own a matatu")
+	return ", ".join(parts)
 
 
 ## Only your own car may leave the owner's route.
@@ -131,15 +142,21 @@ func route_now() -> String:
 	return route if any_route or (route_open(route) and not active_car().is_empty()) else Route.FIRST
 
 
-## Every route is driven out in the day and back in the evening.
+## Every route is driven out in the day and back in the evening. The two trips make one day.
 func way_back(id: String) -> bool:
 	return (rongai_trips if id == "rongai" else trips - rongai_trips) % 2 == 1
 
 
+## The route is chosen in the morning and kept until you are back in town.
 func pick_route(id: String) -> void:
-	if route_open(id) and id in Route.ALL:
+	if id in Route.ALL and route_open(id) and not way_back(route_now()):
 		route = id
 		_done()
+
+
+func pick_riders(anyone: bool) -> void:
+	standing.anyone = anyone
+	_done()
 
 
 func trip_fuel(car: Dictionary) -> int:
@@ -150,6 +167,7 @@ func finish_shift(accuracy: float, extra: int) -> int:
 	var pay := CONDUCTOR_PAY + int(round(clampf(accuracy, 0.0, 1.0) * 10.0)) * 10 + extra
 	money += pay
 	shifts += 1
+	last_shift = standing.after_shift(accuracy)
 	if suspended > 0:
 		suspended -= 1
 		if suspended == 0:
@@ -169,6 +187,9 @@ func pay_for_licence() -> bool:
 
 ## One trip driven by the player. Returns the lines of the bill and the final sum.
 func finish_trip(r: Dictionary) -> Dictionary:
+	if way_back(route_now()):
+		standing.days += 1
+	var moved := standing.after_trip(r)
 	trips += 1
 	if route_now() == "rongai":
 		rongai_trips += 1
@@ -206,7 +227,7 @@ func finish_trip(r: Dictionary) -> Dictionary:
 	money = maxi(0, money + net)
 	_add_points(r.get("offences", []))
 	_round()
-	return {"bill": bill, "net": net}
+	return {"bill": bill, "net": net, "standing": moved}
 
 
 func tip_factor() -> float:
@@ -285,8 +306,13 @@ func loans() -> int:
 	return cars.filter(func(c: Dictionary) -> bool: return c.loan > 0).size()
 
 
+## What a car costs you. A good reputation takes something off.
+func price(id: String) -> int:
+	return standing.price(CarData.CARS[id].price)
+
+
 func deposit(id: String) -> int:
-	return int(CarData.CARS[id].price * DEPOSIT_SHARE)
+	return int(price(id) * DEPOSIT_SHARE)
 
 
 ## Empty when the car can be bought, otherwise the reason it can't.
@@ -299,7 +325,7 @@ func why_not_buy(id: String, on_loan: bool) -> String:
 		return "No parking place left"
 	if on_loan and loans() >= MAX_LOANS:
 		return "The bank allows %d loans at a time" % MAX_LOANS
-	var need: int = deposit(id) if on_loan else CarData.CARS[id].price
+	var need: int = deposit(id) if on_loan else price(id)
 	if money < need:
 		return "You need KSh %s more" % cash(need - money)
 	return ""
@@ -308,11 +334,11 @@ func why_not_buy(id: String, on_loan: bool) -> String:
 func buy_car(id: String, on_loan: bool) -> bool:
 	if CarData.CARS[id].hidden or why_not_buy(id, on_loan) != "":
 		return false
-	var price: int = CarData.CARS[id].price
-	var down := deposit(id) if on_loan else price
+	var cost := price(id)
+	var down := deposit(id) if on_loan else cost
 	money -= down
 	var car := _add_car(id, 25.0)
-	car.loan = price - down
+	car.loan = cost - down
 	car.pay = ceili(car.loan / float(LOAN_TRIPS))
 	stage = "owner"
 	_done()
@@ -685,7 +711,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "standing": standing.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -713,6 +739,7 @@ func load_save() -> void:
 	for k: String in LISTS:
 		if data.get(k) is Array:
 			set(k, data[k])
+	standing.restore(data.get("standing"), trips, shifts, trust)
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
