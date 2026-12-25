@@ -116,6 +116,10 @@ func _scare() -> void:
 	main.career_ui.work_pressed.emit("drive")
 	await play(3)
 	s.after.call(main)
+	if film:
+		for n in FPS * 4:
+			await save("film_scare_%04d" % n)
+		return
 	for i in 5:
 		await play(24)
 		await save("scare_%d" % i)
