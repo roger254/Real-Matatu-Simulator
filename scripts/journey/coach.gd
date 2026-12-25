@@ -99,7 +99,7 @@ func calm() -> bool:
 
 ## Where we are, in the words of the lessons, or nothing when something else is on the screen.
 func _where() -> String:
-	if main.controls_ui.is_open() or main.help_ui.is_open() or main.area.is_open() or main.replay_ui.is_open() or main.replay.playing or main.music_ui.is_open() \
+	if main.controls_ui.is_open() or main.help_ui.is_open() or main.area.is_open() or main.replay_ui.is_open() or main.replay.playing or main.music_ui.is_open() or main.shop.is_open() \
 			or (main.tester != null and main.tester.is_open()):
 		return ""
 	if main.state == main.CONDUCTING:
@@ -225,7 +225,7 @@ func _second() -> void:
 		_close()
 		main.career.store()
 		if main.opening:
-			main.hud.say("You can turn Otis's tips on again under Help options.", true)
+			main.hud.say("You can turn Otis's tips on again in Settings.", true)
 
 
 func _input(e: InputEvent) -> void:

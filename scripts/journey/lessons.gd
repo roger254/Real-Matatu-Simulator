@@ -66,6 +66,8 @@ const ALL := {
 	"worn": {"at": "menu", "say": "Your matatu is getting worn. Repair it before it leaves you standing by the road.", "spot": "tab:garage", "go": "garage"},
 	"crew": {"at": "menu", "say": "One of your matatus is standing still. Hire a driver and a conductor, and it earns while you do something else.", "spot": "tab:staff", "go": "staff"},
 	"property": {"at": "menu", "say": "You have a little money. A better home brings tips, and a shop at the stage earns while you drive.", "spot": "tab:property", "go": "property"},
+	"boost": {"at": "menu", "say": "You have double XP! Every trip and shift counts twice until the clock runs out, and it only runs while you work. Send money home or help people, and you get more.", "spot": "tab:record"},
+	"estate": {"at": "menu", "say": "Now you think like a boss. Your own garage, a petrol station, a SACCO office: large things that change what every trip costs you.", "spot": "tab:property", "go": "property"},
 	"points": {"at": "menu", "say": "That offence is on your record. Too many points and you lose the licence for a while. Clean trips take them off again.", "spot": "tab:record", "go": "record"},
 }
 
@@ -130,6 +132,8 @@ static func now(id: String, m: Node) -> bool:
 		"worn": return known.has("garage") and c.cars.any(func(x: Dictionary) -> bool: return x.wear > 45.0)
 		"crew": return c.cars.filter(func(x: Dictionary) -> bool: return c.can_work(x)).size() > 1 and c.staff.is_empty()
 		"property": return known.has("wish") and c.trips > 4 and c.money >= Career.HOMES[1][1] and c.home == 0
+		"boost": return c.story.boost.on()
+		"estate": return c.is_owner() and known.has("property") and Estate.owned(c) == 0 and c.money >= 100000
 		"points": return c.points > 0
 	return false
 
@@ -157,7 +161,7 @@ static func words(id: String, m: Node) -> String:
 			if Help.fares == "easy":
 				return "The fare is KSh %d and they gave you %d. Tap the button, and %d goes back to them." % [q.fare, q.given, back]
 			if Help.fares == "normal":
-				return "The fare is KSh %d and they gave you %d. Make up %d from notes and coins, then \"Give change\". You can make this easier or harder under Help options." % [q.fare, q.given, back]
+				return "The fare is KSh %d and they gave you %d. Make up %d from notes and coins, then \"Give change\". You can make this easier or harder in Settings." % [q.fare, q.given, back]
 			return "The fare is KSh %d and they gave you %d, so %d goes back. Tap notes until your change is right, then \"Give change\"." % [q.fare, q.given, back]
 		"target": return say.format({"target": Career.cash(m.trip.target)})
 		"payday": return say.format({"pay": CareerUi.ksh(m.career.money)})
