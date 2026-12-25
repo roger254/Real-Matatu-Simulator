@@ -15,6 +15,7 @@ const SEAT_HIGH := 0.42
 const ROWS := [[0.0, [0.7, 0.24, -0.68]], [0.74, [0.7, 0.24, -0.68]], [1.48, [0.71, 0.24, -0.23, -0.7]], [2.22, [0.71, 0.24, -0.23, -0.7]]]
 const FOV := 45.0
 const NEAR := 0.05
+const AISLE: Array[Vector3] = [Vector3(-0.22, FLOOR, 0.3), Vector3(-0.84, FLOOR, -0.62), Vector3(0.8, FLOOR, -0.66), Vector3(-0.22, FLOOR + STEP, 1.05), Vector3(-0.3, FLOOR, -0.55), Vector3(0.3, FLOOR, -0.8)]
 const STEP := 0.15           # each row sits a little higher, so faces show over the row in front
 
 static var _seated := {}
@@ -67,6 +68,14 @@ static func _glow() -> StandardMaterial3D:
 	return m
 
 
+## The cabin with everybody who is on board now.
+static func of(t: Trip) -> Cabin:
+	var out := Cabin.new()
+	for a in t.aboard:
+		out.sit(a.get("seat", 0), a.get("look"), a.get("size", 1.0))
+	return out
+
+
 func seat_count() -> int:
 	return _spots.size()
 
@@ -74,7 +83,10 @@ func seat_count() -> int:
 ## Seats the person who was waiting at the stage. look is their standing mesh.
 func sit(seat: int, look: Mesh, size: float) -> void:
 	leave(seat)
-	if seat < 1 or seat > _spots.size() or look == null:
+	if seat > _spots.size() and look != null:
+		_stand(seat, look, size)
+		return
+	if seat < 1 or look == null:
 		return
 	var mi := MeshInstance3D.new()
 	mi.mesh = look
@@ -84,7 +96,7 @@ func sit(seat: int, look: Mesh, size: float) -> void:
 	mi.set_instance_shader_parameter("act", Vector4(Vehicles.ACTS["chat"][0], Vehicles.ACTS["chat"][1], Vehicles.ACTS["chat"][2] * randf_range(0.8, 1.2), randf()))
 	var twins := []
 	for r: MeshInstance3D in _riders.values():
-		if r.mesh == mi.mesh:
+		if r.mesh == mi.mesh and r.has_meta("nth"):
 			twins.append(r.get_meta("nth"))
 	var nth := 0
 	while nth in twins and nth < 3:
@@ -96,6 +108,35 @@ func sit(seat: int, look: Mesh, size: float) -> void:
 	mi.rotation.y = randf_range(-0.12, 0.12)
 	add_child(mi)
 	_riders[seat] = mi
+
+
+## No seat left: they stand between the seats with a hand on the rail.
+func _stand(seat: int, look: Mesh, size: float) -> void:
+	var n := seat - _spots.size() - 1
+	if n >= AISLE.size():
+		return
+	var mi := MeshInstance3D.new()
+	mi.mesh = look
+	mi.material_override = Mats.people()
+	mi.set_meta("top", 1.25)
+	mi.scale = Vector3.ONE * minf(size, 1.0)
+	mi.position = AISLE[n]
+	mi.rotation.y = randf_range(-0.5, 0.5)
+	add_child(mi)
+	Vehicles.act(mi, "hold")
+	_riders[seat] = mi
+	mi.set_meta("stands", true)
+
+
+## Everybody holds on tight.
+func scare() -> void:
+	for mi: MeshInstance3D in _riders.values():
+		if mi.has_meta("stands"):
+			var tw := mi.create_tween().set_trans(Tween.TRANS_SINE)
+			for lean: float in [0.2, -0.17, 0.11, -0.06, 0.0]:
+				tw.tween_property(mi, "rotation:z", lean, 0.45)
+		else:
+			mi.set_instance_shader_parameter("act", Vector4(Vehicles.ACTS["brace"][0], Vehicles.ACTS["brace"][1], Vehicles.ACTS["brace"][2] * randf_range(0.8, 1.2), randf()))
 
 
 func leave(seat: int) -> void:
@@ -110,7 +151,7 @@ func hold(seat: int, note: int) -> void:
 	if _notes.has(seat):
 		_notes[seat].queue_free()
 		_notes.erase(seat)
-	if note <= 0 or not _riders.has(seat):
+	if note <= 0 or not _riders.has(seat) or seat > _spots.size():
 		return
 	var k := Kit.new()
 	k.box(Mats.plain("cabin_note", 0.8), Vector3.ZERO, Vector3(0.17, 0.085, 0.006), Basis(Vector3.RIGHT, 0.5), 1.0, NOTE_COLOURS.get(note, Color.WHITE), false)
@@ -126,18 +167,18 @@ const NOTE_COLOURS := {50: Color("7f9c6a"), 100: Color("8a74b8"), 200: Color("5f
 ## Just above the passenger's head, in the world.
 func head(seat: int) -> Vector3:
 	var up: float = _riders[seat].get_meta("top") * _riders[seat].scale.y if _riders.has(seat) else 0.8
-	return global_transform * (_spots[seat - 1] + Vector3(0, SEAT_HIGH + up, 0))
+	return global_transform * (_spots[seat - 1] + Vector3(0, SEAT_HIGH + up, 0)) if seat <= _spots.size() else global_transform * (AISLE[mini(seat - _spots.size(), AISLE.size()) - 1] + Vector3(0, 1.75, 0))
 
 
 ## Rides along with the bouncing body, but softer, so nobody gets seasick.
-func place(cam: Camera3D, body: Node3D) -> void:
+func place(cam: Camera3D, body: Node3D, aside := 0.34) -> void:
 	position.y = body.position.y * 0.5
 	rotation = Vector3(body.rotation.x * 0.5, 0, body.rotation.z * 0.5)
 	_cam = cam
 	cam.global_transform = global_transform * Transform3D(Basis.looking_at(Vector3(0.0, -0.35, 1.0)), EYE)
 	# The fare card covers the right of the screen, so the picture is moved to the left of it.
 	var high := 2.0 * NEAR * tan(deg_to_rad(FOV * 0.5))
-	cam.set_frustum(high, Vector2(high * 0.34, 0.0), NEAR, 420.0)
+	cam.set_frustum(high, Vector2(high * aside, 0.0), NEAR, 420.0)
 
 
 ## Gives the camera back for the views from outside.

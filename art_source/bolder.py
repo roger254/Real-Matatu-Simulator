@@ -165,7 +165,8 @@ def outfits(P):
     s=P['p10']; s.paint(top(s)|s.pieces(lambda n,lo,hi,c:n>20 and lo[1]>.85 and hi[1]<1.45 and c.max()<75 and c[0]>c[1]*1.4),flat((196,30,110)),keep=.4); s.paint(low(s),flat((30,60,120))); headwrap(s,printed(LEAF,.20),(250,202,58)); hoops(s)
     s=P['rider']; b=s.pieces(lambda n,lo,hi,c:n>60 and lo[1]>.85 and hi[1]>1.5 and hi[1]<1.62); s.paint(b,vest((250,98,18),.21,.98,1.46)); s.paint(s.pieces(lambda n,lo,hi,c:n>1400),flat((246,190,30)),keep=.5)
 # ---- livelier moves: bigger swings, bent arms, shoulders against hips, a head that looks about, and talking in a seat
-moves.CLIPS=moves.CLIPS+[('chat',32)]; OLD=187
+# and what the police stop and a close call need: flag a car down, wave it on, bend to look, write, hold on tight in a seat, and hold the rail
+moves.CLIPS=moves.CLIPS+[('chat',32),('flag',16),('go',16),('look',32),('write',24),('brace',24),('hold',3)]; OLD=187
 class Lively(moves.Rig):
     def frame(s,clip,t):
         import math; X,Y,Z,cyc=moves.X,moves.Y,moves.Z,moves.cyc; S,C=math.sin,math.cos; w=2*math.pi*t; R={}; v=s.v; sh=[0,0,0]; lift=0
@@ -184,6 +185,9 @@ class Lively(moves.Rig):
             for q,k in(('L',1),('R',-1)): R[f'thigh.{q}']=X(-86)@Y(k*3.5)@Z(k*(3 if s.skirt<1 else 7)); R[f'shin.{q}']=X(82+2*S(w+k)); s.arm(R,q,12,20+3*v[0]+3*k*v[1],58+5*k*v[2],30)
             u=max(0.,S(w))**.5; s.arm(R,'R',12+8*u,20+(12+7*S(3*w))*u,58+(30+16*S(3*w+1))*u,30-8*u); look=cyc(t,[(0,2),(.20,10),(.36,-20),(.56,-16),(.72,14),(.90,6)])
             R['root']=Y(1.2*S(w)); R['spine']=X(-3+1.5*S(2*w))@Y(-1.6*S(w)); R['chest']=X(4)@Z(4*S(w)); R['neck']=Z(look*.35); R['head']=Z(look*.65)@X(2+3*S(3*w))@Y(3*S(w-.6)); hip=(s.h['thigh.L']+s.h['thigh.R'])/2; M=s.solve(R,-hip,False); M[-1][:3,3]+=(-.12,-.02,.30); return M
+        elif clip=='brace':
+            for q,k in(('L',1),('R',-1)): R[f'thigh.{q}']=X(-84)@Y(k*3.5)@Z(k*(3 if s.skirt<1 else 9)); R[f'shin.{q}']=X(70); s.arm(R,q,16+k*6*S(w),66+7*S(2*w+k),34+9*S(2*w),16)
+            R['root']=Y(4*S(w)); R['spine']=X(9+4*S(2*w))@Y(9*S(w)); R['chest']=X(4)@Y(5*S(w)); R['neck']=Y(-5*S(w)); R['head']=X(-7+4*S(2*w+.6))@Y(-7*S(w))@Z(9*v[3]); hip=(s.h['thigh.L']+s.h['thigh.R'])/2; M=s.solve(R,-hip,False); M[-1][:3,3]+=(-.12,-.02,.30); return M
         else:
             b=S(2*w); si=S(w+v[0]); sh[0]=.030*si; R['root']=Y(2.8*si)@Z(3*v[1])
             for q,k in(('L',1),('R',-1)): s.legs(R,q,2+k*3*v[2]+k*1.6*S(w),6+k*4*si+3*abs(v[2]),0,wide=2.2)
@@ -199,6 +203,13 @@ class Lively(moves.Rig):
                     if not(s.bag and q=='L'): s.arm(R,q,15+8*S(w+p),38+17*S(2*w+p),56+24*C(2*w+p),21+19*S(w+p))
                 R['spine']=X(9+3*S(w))@Z(10*S(w)); R['head']=X(9+4*S(4*w))@Z(-11*S(w))
             if clip=='hail': s.arm(R,'R',80+9*S(w),42,28+27*S(w),-22); R['hand.R']=moves.rot(s.eR,-10+34*S(w+.6)); R['head']=Z(9)@X(1+3*S(2*w))@Y(-4); R['spine']=Y(4+2*S(w))@Z(-8); R['chest']=X(-3+2*S(2*w))
+            if clip=='flag': u=S(w); s.arm(R,'R',74+17*u,34,14+8*C(w),0); R['hand.R']=moves.rot(s.eR,-8-20*C(w)); s.arm(R,'L',12,6,24,16); R['neck']=Z(3); R['head']=Z(4)@X(1+2*u); R['spine']=Y(3)@Z(-5)
+            if clip=='hold': s.arm(R,'R',158,14,22,0); R['spine']=Y(4); R['head']=Z(8*v[3])@X(3)
+            if clip=='go': u=S(w); s.arm(R,'R',34+10*u,52+14*u,52-44*C(w),24); s.arm(R,'L',14,8,28,16); R['head']=Z(6)@X(2-4*u); R['spine']=Z(-5+3*u)
+            if clip=='look':
+                for q,k in(('L',1),('R',-1)): s.legs(R,q,38+k*7,52+k*5,12,wide=5)
+                R['root']=X(6); R['spine']=X(30+2*S(w)); R['chest']=X(12); R['neck']=X(-10); R['head']=X(-14+4*S(2*w))@Z(20*S(w)); s.arm(R,'L',12,52,30,18); s.arm(R,'R',10+4*S(w),64+10*S(w),30+12*C(w),10)
+            if clip=='write': s.arm(R,'L',10,24,92,34); s.arm(R,'R',12+1.5*S(4*w),30+2.5*S(5*w),88+3*S(4*w+1),38); u=max(0.,S(w-.9))**2; R['neck']=X(12-10*u); R['head']=X(16-15*u)@Z(3+3*S(w))
         return s.solve(R,sh,True,lift)
 OWN=dict(p0=(1,0),p1=(1,0),p2=(.62,1),p3=(1,0),p4=(1,0),p5=(.7,0),p6=(1,0),p7=(.8,0),p8=(1,0),p9=(1,1),p10=(.75,1),rider=(1,0))      # skirt and bag, as in people2.py
 G=np.array([[-1,0,0,0],[0,0,1,0],[0,1,0,0],[0,0,0,1]],float)
@@ -222,4 +233,6 @@ def lively(M):
     open(H+'/out/moves.bin.new','wb').write(np.array([w,6*rows],np.int32).tobytes()+out.tobytes()); print('rows for one person',rows,'strides',st)
 if __name__=='__main__':
     M,j=load(plain('assets/models/people.glb')); pic=np.asarray(Image.open(io.BytesIO(plain('assets/tex/people.jpg'))).convert('RGB')).astype(float).copy(); P={k:Person(k,M[k],pic) for k in NAMES}
-    lively(M); outfits(P); store({k:P[k].finish() for k in NAMES},j,ROOT+'assets/models/people.glb'); Image.fromarray(pic.astype(np.uint8)).save(ROOT+'assets/tex/people.jpg',quality=93)
+    lively(M)
+    if '--moves' in sys.argv: sys.exit()      # only the moves, for tools/moves.gd
+    outfits(P); store({k:P[k].finish() for k in NAMES},j,ROOT+'assets/models/people.glb'); Image.fromarray(pic.astype(np.uint8)).save(ROOT+'assets/tex/people.jpg',quality=93)

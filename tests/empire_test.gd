@@ -14,6 +14,7 @@ func ok(cond: bool, what: String) -> void:
 
 ## An owner with some matatus. The first is the one the player drives.
 func owner_of(cars := 3, money := 900000) -> Career:
+	PoliceStop.always = 0
 	Career.test_path = FILE
 	DirAccess.remove_absolute(FILE)
 	var c := Career.new()

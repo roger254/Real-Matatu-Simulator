@@ -48,6 +48,7 @@ func _initialize() -> void:
 	if not OS.get_cmdline_user_args().is_empty():
 		dir = OS.get_cmdline_user_args()[0]
 	Career.test_path = PATH
+	PoliceStop.always = 0
 	SafeFile.drop(PATH)
 	SafeFile.drop("user://menu_test_trip.dat")
 	Weather.force = 0

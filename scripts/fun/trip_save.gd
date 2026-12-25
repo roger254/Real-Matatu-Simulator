@@ -34,6 +34,7 @@ static func put(main: Node) -> void:
 		for k: String in x.kept():
 			own[k] = x.get(k)
 		return own)
+	data["load"] = [t.standing, t.standing_fares, t.strain, t.scares]
 	if t.rules:
 		data["rules"] = [t.rules.caught.duplicate(true), t.rules._police_done, t.rules._cameras.duplicate()]
 	# In the form that FileAccess.get_var() reads: the length first.
@@ -93,6 +94,9 @@ static func _whole(data: Dictionary) -> bool:
 	if not (riders is Array and riders.size() == 3 and _number(riders[0]) and _number(riders[1]) and _list(riders[2], _number)):
 		return false
 	if not _list(data.get("extras", []), func(x: Variant) -> bool: return x is Dictionary and x.values().all(_number)):
+		return false
+	var load: Variant = data.get("load", [0, 0, 0.0, 0])
+	if not (_list(load, _number) and load.size() == 4):
 		return false
 	var rules: Variant = data.get("rules", [[], false, {}])
 	return rules is Array and rules.size() == 3 and rules[1] is bool and rules[2] is Dictionary \
@@ -209,6 +213,11 @@ static func restore(main: Node, data: Dictionary) -> void:
 		t.rules._police_done = data.rules[1]
 		t.rules._cameras = data.rules[2]
 		t.streak._fines = t.rules.caught.size()
+	if data.has("load"):
+		t.standing = data.load[0]
+		t.standing_fares = data.load[1]
+		t.strain = data.load[2]
+		t.scares = data.load[3]
 	main.weather.damage = data.damage
 	if data.bent:
 		main.weather.bend()

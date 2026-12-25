@@ -21,6 +21,7 @@ func extra(kind: Variant) -> TripExtra:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://fill_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	Weather.force = 0

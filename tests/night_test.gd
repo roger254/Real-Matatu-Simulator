@@ -22,6 +22,7 @@ func trip(more := {}) -> Dictionary:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://night_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	Weather.force = 0

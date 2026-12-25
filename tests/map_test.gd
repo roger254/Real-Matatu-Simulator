@@ -75,6 +75,7 @@ func _layout() -> void:
 
 
 func _play() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://map_test.json"
 	DirAccess.remove_absolute(Career.test_path)
 	main = load("res://main.tscn").instantiate()

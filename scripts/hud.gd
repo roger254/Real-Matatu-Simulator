@@ -145,10 +145,10 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 10)
 	left.add_child(row)
 	_comfort_row = row
-	_label(row, 20, Color.WHITE).text = "Comfort"
+	_label(row, 20, Color.WHITE).text = "Safety, comfort"
 	_comfort = ProgressBar.new()
 	_comfort.show_percentage = false
-	_comfort.custom_minimum_size = Vector2(150, 6)
+	_comfort.custom_minimum_size = Vector2(105, 6)
 	_comfort.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_comfort_fill = _style(Help.c("62bd84"), 3)
 	_comfort.add_theme_stylebox_override("fill", _comfort_fill)
@@ -370,8 +370,8 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	if t.hustle:
 		_job.text = t.hustle.line(t)
 		_colour(_job, Help.c("9df5b5") if t.hustle.good(t) else Help.c("ff8a7e"))
-	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares < t.target else "Target met. The rest is yours!")
-	_seats.text = "Seats: %d / %d" % [t.aboard.size(), t.seats]
+	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares - t.standing_fares < t.target else "Target met. The rest is yours!")
+	_seats.text = "Seats: %d / %d%s" % [t.aboard.size(), t.seats, ", %d standing" % t.overload() if t.overload() > 0 else ""]
 	_colour(_seats, Help.c("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
 	_pads["more"].visible = t.can_squeeze() and p.kmh() < 1.5
 	_comfort.value = t.comfort

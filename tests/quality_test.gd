@@ -17,6 +17,7 @@ func drive(q: Quality, each: float, seconds: float) -> void:
 
 
 func _initialize() -> void:
+	PoliceStop.always = 0
 	Career.test_path = "user://quality_test.json"
 	for f: String in ["user://quality_test.json", "user://quality_test_picture.cfg"]:
 		SafeFile.drop(f)
