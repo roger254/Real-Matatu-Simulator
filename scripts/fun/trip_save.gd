@@ -35,6 +35,7 @@ static func put(main: Node) -> void:
 			own[k] = x.get(k)
 		return own)
 	data["load"] = [t.standing, t.standing_fares, t.strain, t.scares]
+	data["fuel"] = main.places.fuel.kept()
 	if t.rules:
 		data["rules"] = [t.rules.caught.duplicate(true), t.rules._police_done, t.rules._cameras.duplicate()]
 	# In the form that FileAccess.get_var() reads: the length first.
@@ -98,6 +99,9 @@ static func _whole(data: Dictionary) -> bool:
 	var load: Variant = data.get("load", [0, 0, 0.0, 0])
 	if not (_list(load, _number) and load.size() == 4):
 		return false
+	var fuel: Variant = data.get("fuel", [0, 0, 1.0])
+	if not (_list(fuel, _number) and fuel.size() == 3):
+		return false
 	var rules: Variant = data.get("rules", [[], false, {}])
 	return rules is Array and rules.size() == 3 and rules[1] is bool and rules[2] is Dictionary \
 		and _list(rules[0], func(o: Variant) -> bool: return o is Dictionary and _number(o.get("fine")) and _number(o.get("points")) and o.get("label") is String)
@@ -149,7 +153,7 @@ static func give_up(c: Career) -> void:
 	if data.is_empty():
 		return
 	var fine := fines(data)
-	c.leave_trip(data.get("rules", [[]])[0], fine, data.knocks * 2.0 + data.damage, data.stamp[2])
+	c.leave_trip(data.get("rules", [[]])[0], fine, data.knocks * 2.0 + data.damage, data.stamp[2], int(data.get("fuel", [0])[0]))
 
 
 ## Puts a new trip where the saved one stopped. main has just made it, with the same side job.
@@ -219,6 +223,8 @@ static func restore(main: Node, data: Dictionary) -> void:
 		t.strain = data.load[2]
 		t.scares = data.load[3]
 	t.boosted = data.get("boosted", false)
+	if data.has("fuel"):
+		main.places.fuel.carry_on(data.fuel)
 	main.weather.damage = data.damage
 	if data.bent:
 		main.weather.bend()

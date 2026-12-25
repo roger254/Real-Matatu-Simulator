@@ -24,7 +24,9 @@ static func stage(area: AreaMap, list: VBoxContainer) -> void:
 	if not st.is_empty():
 		area._line(st.name, "KSh %d a litre" % st.price)
 	area._line("Average fuel today", "KSh %d" % roundi(FuelPrices.price(c.standing.days)))
-	area._line("Your fuel card", "%.0f of %.0f litres" % [hub.fuel.litres, FuelPrices.CARD])
+	area._line("In your tank", "%.1f of %.1f litres" % [hub.fuel.share() * hub.fuel.holds(), hub.fuel.holds()])
+	if hub.fuel.card >= 0.1:
+		area._line("Left on your fuel card", "%.1f litres" % hub.fuel.card)
 	if c.is_owner():
 		area._line("Next inspection", "in %d days" % hub.inspection.days_left())
 	CareerUi.text(list, "Improve this stage", 22, Color.WHITE)

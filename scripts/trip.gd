@@ -18,6 +18,10 @@ const DIRT_PACE := 0.05       # added for each metre of dirt road
 const STOP_TIME := 15.0
 const ON_TIME_PAY := 25
 const STANDING := 6           # how many can squeeze in beyond the seats
+# What pulling the hand brake at speed costs at once, from HAND_FAST to twice that and more.
+const HAND_LEAST := 6.0
+const HAND_MOST := 16.0
+const HAND_WORDS: Array[String] = ["Dereva! Do you want to kill us?", "Wueh! My head hit the seat!", "Haki, use the other brake!"]
 const NERVOUS := 40.0         # below this people hesitate to get in
 
 var route: Route
@@ -400,6 +404,22 @@ func jolt(strength: float, text: String) -> void:
 	if not aboard.is_empty():
 		comfort = maxf(0.0, comfort - clampf(strength * 1.6, 2.0, 16.0) / comfort_factor)
 	message.emit(text, false)
+
+
+## The hand brake was pulled. Nobody minds when the car is slow.
+func hand_braked(kmh: float) -> void:
+	if done or aboard.is_empty() or kmh < Player.HAND_FAST:
+		return
+	comfort = maxf(0.0, comfort - lerpf(HAND_LEAST, HAND_MOST, clampf(kmh / Player.HAND_FAST - 1.0, 0.0, 1.0)) / comfort_factor)
+	_harsh = -3.0
+	message.emit(HAND_WORDS[rng.randi() % HAND_WORDS.size()], false)
+
+
+## More time to reach the stages that are still ahead.
+func more_time(seconds: float) -> void:
+	for i in due.size():
+		if i >= next_stage:
+			due[i] += seconds
 
 
 func _finish() -> void:

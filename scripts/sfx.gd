@@ -36,6 +36,17 @@ func _ready() -> void:
 	_make("slide", 0.45, -17.0, func(t: float) -> float:
 		return (randf() - 0.5) * 0.7 * sin(PI * minf(1.0, t / 0.36)) + (sin(TAU * 95.0 * t) * exp(-(t - 0.36) * 40.0) if t > 0.36 else 0.0))
 	_make("lose", 0.5, -13.0, func(t: float) -> float: return sin(TAU * (330.0 if t < 0.2 else 247.0) * t) * exp(-fmod(t, 0.2 if t < 0.2 else 1.0) * 5.0) * 0.6)
+	_make("skid", 0.7, -9.0, func(t: float) -> float:
+		var f := 900.0 - 260.0 * t + 35.0 * sin(TAU * 31.0 * t)
+		return (sin(TAU * f * t) * 0.35 + (randf() - 0.5) * 0.8) * minf(1.0, t * 30.0) * minf(1.0, (0.7 - t) * 5.0) * 0.7)
+	_make("ratchet", 0.22, -14.0, func(t: float) -> float: return (randf() - 0.5) * exp(-fmod(t, 0.05) * 160.0))
+	# The starter turns over, then the engine catches.
+	_make("starter", 0.8, -9.0, func(t: float) -> float:
+		if t < 0.52:
+			return (signf(sin(TAU * 62.0 * t)) * 0.2 + sin(TAU * 210.0 * t) * 0.3) * (0.55 + 0.45 * sin(TAU * 11.0 * t))
+		return (sin(TAU * 48.0 * t) * 0.6 + sin(TAU * 96.0 * t) * 0.3) * exp(-(t - 0.52) * 5.0))
+	_make("engine_off", 0.5, -12.0, func(t: float) -> float: return sin(TAU * (42.0 - 30.0 * t) * t) * exp(-t * 6.0) * 0.8)
+	_make("pump", 0.16, -20.0, func(t: float) -> float: return (sin(TAU * 118.0 * t) * 0.5 + sin(TAU * 236.0 * t) * 0.25 + (randf() - 0.5) * 0.15) * minf(1.0, (0.16 - t) * 40.0))
 	_make("tick", 0.05, -18.0, func(t: float) -> float: return sin(TAU * 1500.0 * t) * exp(-t * 90.0))
 	_make("blink", 0.04, -20.0, func(t: float) -> float: return (sin(TAU * 900.0 * t) * 0.6 + (randf() - 0.5) * 0.5) * exp(-t * 130.0))
 	# One note higher for every step of the smooth driving streak.

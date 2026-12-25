@@ -3,6 +3,7 @@ extends Node3D
 ## The matatu you drive. Arcade steering that is forgiving for a 10-year-old thumb.
 
 signal bumped(strength: float, reason: String)
+signal hand_pulled(kmh: float)
 
 const WHEELBASE := 2.9
 const TOP_SPEED := 27.8      # 100 km/h, the first matatu
@@ -12,6 +13,11 @@ const MAX_D := -1.5          # the median
 const DIRT_GRIP := 0.72
 const DIRT_BRAKE := 0.75
 const DIRT_SPEED := 15.0
+# The hand brake grips at once and harder than the pedal. Below HAND_FAST km/h nobody minds.
+const HAND := 1.35
+const HAND_FAST := 30.0
+const UNFELT := 5.5          # braking that passengers do not complain about
+const HAND_FELT := 8.5       # the shock itself is counted in Trip.hand_braked
 # For each person too many.
 const LOAD_BRAKE := 0.055
 const LOAD_ACCEL := 0.04
@@ -49,6 +55,11 @@ var in_steer := 0.0
 var in_gas := false
 var in_brake := false
 var signals := TurnSignal.new()
+var in_hand := false
+
+var running := true          # the engine
+var hand := false            # the hand brake is holding the wheels
+var _hand_from := 0.0        # km/h when it was pulled
 
 var _body: Node3D
 var _lamps: SignalLamps
@@ -111,6 +122,8 @@ func setup(r: Route, dest: String) -> void:
 	d = Route.BAY_D
 	speed = 0.0
 	steer = 0.0
+	running = true
+	hand = false
 	yaw = route.yaw_at(s)
 	position = route.point(s, d)
 	rotation = Vector3(atan(route.slope_at(s)), yaw, 0.0)
@@ -124,23 +137,33 @@ func step(dt: float) -> void:
 	var brake := self.brake * (1.0 - LOAD_BRAKE * load)
 	var accel := self.accel * (1.0 - LOAD_ACCEL * load)
 	var grip := self.grip * (1.0 - LOAD_GRIP * load)
-	var gas := in_gas and not locked
+	var gas := in_gas and running and not locked
 	var brk := in_brake and not locked
+	var pulled := in_hand and not locked
+	if pulled and not hand:
+		_hand_from = kmh()
+		hand_pulled.emit(_hand_from)
+	hand = pulled
 	brake_time = brake_time + dt if brk else 0.0
 	slowing = 0.0
 	var dirt := Route.surface_at(s) == "dirt"
 	var hold := minf(DIRT_GRIP * on_dirt, 1.0) if dirt else 1.0
-	if brk and speed > 0.05:
+	if hand:
+		var bite := brake * HAND * (minf(DIRT_BRAKE * on_dirt, 1.0) if dirt else 1.0)
+		if absf(speed) > 0.05:
+			slowing = minf(bite, HAND_FELT if _hand_from >= HAND_FAST else UNFELT)
+		speed = move_toward(speed, 0.0, bite * dt)
+	elif brk and speed > 0.05:
 		# Braking builds up while held: short presses are gentle, long ones throw passengers forward.
 		slowing = lerpf(3.0, minf(brake, brake_cap), clampf(brake_time / 1.3, 0.0, 1.0)) * (minf(DIRT_BRAKE * on_dirt, 1.0) if dirt else 1.0)
 		speed = maxf(0.0, speed - slowing * dt)
-	elif brk and brake_time > 0.35:
+	elif brk and brake_time > 0.35 and running:
 		speed = maxf(-3.5, speed - 2.5 * dt)
 	elif gas:
 		speed += (accel * (1.0 - pow(clampf(speed / top_speed, 0.0, 1.0), 1.6)) + (3.0 if speed < 0.0 else 0.0)) * dt
 	else:
 		speed = move_toward(speed, 0.0, (0.55 + 0.012 * absf(speed)) * dt)
-	if gas or absf(speed) > 0.5:
+	if (gas or absf(speed) > 0.5) and not hand:
 		# Hills hold you back on the way up and push you on the way down.
 		speed -= 9.8 * route.slope_at(s) * dt
 	if locked:
@@ -262,16 +285,29 @@ func _make_dust() -> CPUParticles3D:
 func _animate(dt: float, yaw_rate: float) -> void:
 	_hop_v -= (_hop * 120.0 + _hop_v * 7.0) * dt
 	_hop = clampf(_hop + _hop_v * dt, -0.12, 0.3)
-	var idle := sin(Time.get_ticks_msec() * 0.03) * 0.004
+	var idle := sin(Time.get_ticks_msec() * 0.03) * 0.004 if running else 0.0
 	_roll = lerpf(_roll, clampf(speed * yaw_rate * -0.011 * (1.0 + 0.3 * load), -0.07 - 0.008 * load, 0.07 + 0.008 * load), clampf(dt * 6.0, 0, 1))
-	var push := -slowing if slowing > 0.0 else (2.2 if in_gas and speed < 20.0 else 0.0)
+	var push := -slowing if slowing > 0.0 else (2.2 if in_gas and running and speed < 20.0 else 0.0)
 	_pitch = lerpf(_pitch, push * 0.006, clampf(dt * 5.0, 0, 1))
 	_body.position.y = _hop + idle
 	_body.rotation = Vector3(_pitch, 0, _roll)
 	for i in _wheels.size():
 		if i < 2:
 			_wheels[i].rotation.y = -steer * 0.42
-		_wheels[i].get_child(0).rotation.x -= speed * dt / _radius
+		if i < 2 or not hand:      # it locks the back wheels
+			_wheels[i].get_child(0).rotation.x -= speed * dt / _radius
+
+
+## Rolls along by itself, at a place somebody else works out.
+func glide(new_s: float, new_d: float, v: float, dt: float) -> void:
+	speed = v
+	steer = 0.0
+	slowing = 0.0
+	side_force = 0.0
+	shove(new_s, new_d)
+	yaw = route.yaw_at(s)
+	rotation = Vector3(atan(route.slope_at(s)), yaw, 0.0)
+	_animate(dt, 0.0)
 
 
 ## Comes out on the back road after a turn.
