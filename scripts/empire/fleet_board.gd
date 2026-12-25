@@ -37,7 +37,7 @@ static func open_roads(c: Career) -> Array:
 
 ## A choice needs vehicles to send and more than one road to send them on.
 static func open(c: Career) -> bool:
-	return c.is_owner() and c.cars.filter(c.is_psv).size() >= VEHICLES and open_roads(c).size() > 1
+	return c.is_owner() and c.cars.filter(c.can_work).size() >= VEHICLES and open_roads(c).size() > 1
 
 
 func road_of(c: Career, car: Dictionary) -> String:
@@ -47,7 +47,7 @@ func road_of(c: Career, car: Dictionary) -> String:
 
 ## Vehicles with a driver, apart from the player's own.
 static func working(c: Career) -> Array[Dictionary]:
-	return c.cars.filter(func(car: Dictionary) -> bool: return car.uid != c.active and c.is_psv(car) and not c.crew(car.uid, "driver").is_empty())
+	return c.cars.filter(func(car: Dictionary) -> bool: return car.uid != c.active and c.can_work(car) and not c.crew(car.uid, "driver").is_empty())
 
 
 func send(c: Career, uid: int, road: String) -> void:

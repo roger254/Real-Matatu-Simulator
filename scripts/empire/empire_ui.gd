@@ -107,8 +107,8 @@ static func _board(ui: CareerUi) -> void:
 	var c := ui.career
 	var b := c.empire.board
 	if not FleetBoard.open(c):
-		CareerUi.text(ui._list, "With %d matatus and a second route you can send each crew where the people are. You have %d matatu%s and %d route%s." % [FleetBoard.VEHICLES, c.cars.filter(c.is_psv).size(),
-			"" if c.cars.filter(c.is_psv).size() == 1 else "s", FleetBoard.open_roads(c).size(), "" if FleetBoard.open_roads(c).size() == 1 else "s"], 21, CareerUi.SOFT, true)
+		CareerUi.text(ui._list, "With %d matatus and a second route you can send each crew where the people are. You have %d matatu%s and %d route%s." % [FleetBoard.VEHICLES, c.cars.filter(c.can_work).size(),
+			"" if c.cars.filter(c.can_work).size() == 1 else "s", FleetBoard.open_roads(c).size(), "" if FleetBoard.open_roads(c).size() == 1 else "s"], 21, CareerUi.SOFT, true)
 		return
 	if b._day < 0:
 		b.after_round(c)

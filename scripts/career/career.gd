@@ -76,6 +76,11 @@ var standing := Standing.new()     # reputation, level and the plan for the day
 var story := Story.new()             # jobs from the crew, home, savings group and the rest
 var empire := Empire.new()           # skills, promotions and the business around the fleet
 var workshop := Workshop.new()     # parts fitted to each car
+var fans := Fans.new()             # who follows each car
+var logbook := Logbook.new()       # the life of each car
+var nganya := NganyaBuild.new()    # what the artisans built
+var yard := UsedYard.new()         # used matatus and the faults they hide
+var restoring := Restoration.new() # parts the hidden cars still miss
 var fares := FareBoard.new()
 var comments := Comments.new()
 var night := NightShift.new()
@@ -123,6 +128,7 @@ func _init(save_path := PATH) -> void:
 	path = save_path if test_path == "" else test_path
 	rng.randomize()
 	workshop.earned = story.chapters.has_paint
+	workshop.art = nganya.art
 
 
 # ---- Moving up
@@ -239,6 +245,7 @@ func finish_roam(r: Roam) -> Dictionary:
 	var car := active_car()
 	var fuel := roam_fuel(r.metres)
 	car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0 + r.damage)
+	logbook.drive(car.uid, r.metres)
 	money = maxi(0, money - fuel - r.fines)
 	if not r.offences.is_empty():
 		_add_points(r.offences)
@@ -340,6 +347,13 @@ func finish_trip(r: Dictionary) -> Dictionary:
 		bill.append(["Loan repayment", -due])
 		net -= due
 	money = maxi(0, money + net)
+	fans.said = null
+	if not car.is_empty():
+		logbook.after_trip(car, r, route_now(), int(info(car).seats), harm)
+		if is_psv(car):
+			fans.after_trip(car.uid, workshop.fit(car), r, nganya.stars(car.uid))
+	news.append_array(nganya.after_trip(self))
+	news.append_array(yard.after_trip(self))
 	var left := lost.after_trip(r.get("carried", 0), rng)
 	money += left.get("money", 0)
 	standing._move(left.get("rep", 0))
@@ -434,13 +448,20 @@ func deposit(id: String) -> int:
 
 
 ## Empty when the car can be bought, otherwise the reason it can't.
-func why_not_buy(id: String, on_loan: bool) -> String:
+## What stops you from owning one more car, whatever it costs.
+func why_no_car() -> String:
 	if not licensed:
 		return "Get your licence first"
 	if not is_owner() and trust < TRUST_NEEDED:
 		return "The SACCO wants %d good trips first (you have %d)" % [TRUST_NEEDED, trust]
 	if not has_space():
 		return "No parking place left"
+	return ""
+
+
+func why_not_buy(id: String, on_loan: bool) -> String:
+	if why_no_car() != "":
+		return why_no_car()
 	if on_loan and loans() >= MAX_LOANS:
 		return "The bank allows %d loans at a time" % MAX_LOANS
 	var need: int = deposit(id) if on_loan else price(id)
@@ -464,10 +485,62 @@ func buy_car(id: String, on_loan: bool) -> bool:
 	return true
 
 
+## Pays for a car from the used-vehicle yard, in cash.
+func buy_used(o: Dictionary) -> bool:
+	if not o in yard.offers or why_no_car() != "" or not _spend(o.price):
+		return false
+	var car := _add_car(o.id, o.wear)
+	logbook.start(car, o.owners, o.km)
+	yard.bought(o, car.uid)
+	stage = "owner"
+	Dream.bought(self)
+	_done()
+	return true
+
+
+func fix_fault(uid: int) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or yard.fault(uid) == "" or not _spend(UsedYard.fix_cost(car.id, yard.fault(uid))):
+		return false
+	yard.forget(uid)
+	_done()
+	return true
+
+
+## A hidden car joins the garage with parts missing.
+func _add_wreck(id: String) -> void:
+	var before := active
+	restoring.begin(_add_car(id, 40.0))
+	if not restoring.whole(cars[-1].uid):
+		active = before
+
+
+func order_part(uid: int, part: String) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or not part in restoring.missing(uid) or not _spend(Restoration.order_cost(car.id)):
+		return false
+	part_found(uid, part)
+	return true
+
+
+func part_found(uid: int, part: String) -> String:
+	var text := restoring.fit(self, uid, part)
+	if restoring.whole(uid) and text != "":
+		news.append(text)
+	_done()
+	return text
+
+
+## A matatu that can go out with a crew.
+func can_work(car: Dictionary) -> bool:
+	return is_psv(car) and restoring.whole(car.uid)
+
+
 func _add_car(id: String, wear: float) -> Dictionary:
 	var car := {"uid": next_uid, "id": id, "up": {}, "wear": wear, "name": "", "paint": "original", "loan": 0, "pay": 0, "missed": 0}
 	next_uid += 1
 	cars.append(car)
+	logbook.start(car)
 	if active_car().is_empty() and is_psv(car):
 		active = car.uid
 	return car
@@ -482,8 +555,8 @@ func value(car: Dictionary) -> int:
 	for u: String in car.up:
 		for i in level(car, u):
 			v += UPGRADES[u][1] * (i + 1) * 0.4
-	v += workshop.worth(car)
-	return int(v * (1.0 - car.wear * 0.004) / 10.0) * 10
+	v += workshop.worth(car) + nganya.worth(car.uid)
+	return int(v * (1.0 - car.wear * 0.004) * logbook.share(car.uid) * yard.share(car.uid) * restoring.share(car.uid) / 10.0) * 10
 
 
 func sell_car(uid: int) -> bool:
@@ -493,13 +566,18 @@ func sell_car(uid: int) -> bool:
 	money += value(car) - int(car.loan)
 	cars.erase(car)
 	workshop.forget(uid)
+	fans.forget(uid)
+	logbook.forget(uid)
+	nganya.forget(uid)
+	yard.forget(uid)
+	restoring.forget(uid)
 	for p in staff:
 		if p.car == uid:
 			p.car = -1
 	if active == uid:
 		active = -1
 		for c in cars:
-			if is_psv(c) and crew(c.uid, "driver").is_empty():
+			if can_work(c) and crew(c.uid, "driver").is_empty():
 				active = c.uid
 				break
 	_place_held()
@@ -509,7 +587,7 @@ func sell_car(uid: int) -> bool:
 
 func drive_car(uid: int) -> bool:
 	var car := car_by(uid)
-	if uid != -1 and car.is_empty():
+	if uid != -1 and (car.is_empty() or not restoring.whole(uid)):
 		return false
 	# A hired driver steps aside when you want the car yourself.
 	for p in staff:
@@ -544,11 +622,32 @@ func fit_parts(uid: int, wanted: Dictionary) -> bool:
 	if car.is_empty() or wanted.is_empty():
 		return false
 	for slot: String in wanted:
-		if not Workshop.fits(slot, wanted[slot], car.id) or (Workshop.COLOUR_SLOTS.has(slot) and not workshop.open_colour(wanted[slot])):
+		if not Workshop.fits(slot, wanted[slot], car.id) or not workshop.may_use(uid, slot, wanted[slot]):
 			return false
 	if not _spend(workshop.total(car, wanted)):
 		return false
 	workshop.put_on(car, wanted)
+	_done()
+	return true
+
+
+## Has an artisan start on a car.
+func build(uid: int, trade: String, budget: int) -> bool:
+	var car := car_by(uid)
+	if car.is_empty() or not is_psv(car) or nganya.why_not(uid, trade, budget) != "" or not _spend(NganyaBuild.cost(trade, budget)):
+		return false
+	nganya.begin(car, trade, budget)
+	_done()
+	return true
+
+
+func launch(uid: int) -> bool:
+	if not nganya.can_launch(uid) or not _spend(NganyaBuild.LAUNCH_COST):
+		return false
+	nganya.launch(uid)
+	fans.add(uid, 60 * nganya.stars(uid))
+	active = uid
+	logbook.note(uid, "great", "Launch day: the whole street came")
 	_done()
 	return true
 
@@ -577,7 +676,7 @@ func mods(car: Dictionary, set_up := {}) -> Dictionary:
 
 
 func _effects(car: Dictionary, set_up: Dictionary) -> Dictionary:
-	return Workshop.effects(workshop.fit(car) if set_up.is_empty() else set_up)
+	return yard.harm(car.uid, Workshop.effects(workshop.fit(car) if set_up.is_empty() else set_up))
 
 
 func comfort_factor(car: Dictionary, set_up := {}) -> float:
@@ -638,9 +737,9 @@ func car_found(id: String) -> String:
 		return ""
 	found.append(id)
 	var label: String = CarData.CARS[id].name
-	var text := "You found %s! It is in your garage." % label
+	var text := "You found %s! It is in your garage, and it needs parts." % label
 	if has_space():
-		_add_car(id, 40.0)
+		_add_wreck(id)
 	else:
 		held.append(id)
 		text = "You found %s! Otis keeps it until you have a parking place." % label
@@ -651,7 +750,7 @@ func car_found(id: String) -> String:
 func _place_held() -> void:
 	while not held.is_empty() and has_space():
 		var id: String = held.pop_front()
-		_add_car(id, 40.0)
+		_add_wreck(id)
 		news.append("%s has moved into your garage." % CarData.CARS[id].name)
 
 
@@ -716,7 +815,7 @@ func hire(uid: int) -> bool:
 			hopefuls.erase(p)
 			staff.append(p)
 			for c in cars:
-				if c.uid != active and is_psv(c) and crew(c.uid, p.role).is_empty():
+				if c.uid != active and can_work(c) and crew(c.uid, p.role).is_empty():
 					p.car = c.uid
 					break
 			_done()
@@ -757,7 +856,7 @@ func next_post(uid: int) -> void:
 	p.car = -1
 	for i in range(from, cars.size()):
 		var c := cars[i]
-		if c.uid != active and is_psv(c) and crew(c.uid, p.role).is_empty():
+		if c.uid != active and can_work(c) and crew(c.uid, p.role).is_empty():
 			p.car = c.uid
 			break
 	_done()
@@ -859,6 +958,7 @@ const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
 	var data := {"version": VERSION, "city": city, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "night": night.save(), "lost": lost.save(), "dream": dream, "opened": opened}
+	data.merge({"fans": fans.save(), "logbook": logbook.save(), "nganya": nganya.save(), "yard": yard.save(), "restoring": restoring.save()})
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -936,6 +1036,11 @@ func load_save() -> void:
 			cars.append({"uid": int(c.uid), "id": c.id, "up": up, "wear": clampf(c.get("wear", 0.0), 0.0, 100.0), "name": str(c.get("name", "")).left(16),
 				"paint": c.get("paint") if Workshop.COLOURS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
 	workshop.restore(data.get("workshop"), cars)
+	fans.restore(data.get("fans"), cars)
+	logbook.restore(data.get("logbook"), cars)
+	nganya.restore(data.get("nganya"), cars)
+	yard.restore(data.get("yard"), cars)
+	restoring.restore(data.get("restoring"), cars, held)
 	staff = _people(data.get("staff", []))
 	hopefuls = _people(data.get("hopefuls", []))
 	if hopefuls.is_empty():

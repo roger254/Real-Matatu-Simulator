@@ -41,7 +41,7 @@ static func crews(c: Career) -> Array[Dictionary]:
 
 
 func invited(c: Career) -> bool:
-	return c.can_drive() and not c.active_car().is_empty() and c.is_psv(c.active_car()) and crews(c).size() >= 2 and c.standing.days >= next_day
+	return c.can_drive() and not c.active_car().is_empty() and c.can_work(c.active_car()) and crews(c).size() >= 2 and c.standing.days >= next_day
 
 
 static func full_pay(cars: int) -> int:

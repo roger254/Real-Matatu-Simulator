@@ -3,7 +3,7 @@ extends CanvasLayer
 ## The workshop: try any part on your car, turn the car round, and pay only for what you keep.
 
 const VIEWS := {      # how far the car is turned, camera height, distance as a share of the car's length, height looked at
-	"side": [-0.6, 1.9, 2.0, 0.95], "front": [-1.1, 1.5, 1.8, 0.85], "back": [1.0, 1.8, 1.65, 0.95], "high": [-0.7, 4.0, 1.9, 1.4], "wheel": [-0.25, 0.8, 0.72, 0.45],
+	"side": [-0.6, 1.9, 2.0, 0.95], "front": [-1.1, 1.5, 1.8, 0.85], "back": [1.0, 1.8, 1.65, 0.95], "high": [-0.7, 4.0, 1.9, 1.4], "wheel": [-0.25, 0.8, 0.72, 0.45], "inside": [0.0, 1.5, 1.0, 0.9],
 }
 const WIDE := 600.0
 
@@ -107,6 +107,7 @@ func close() -> void:
 	visible = false
 	main.traffic.visible = true
 	main.cam.v_offset = 0.0
+	main.look.inside(main.player, false)
 	_show_car()
 	main.career_ui.open("garage")
 
@@ -126,6 +127,10 @@ func _show_car() -> void:
 ## What to draw on a car: what is fitted, and in the workshop also what is being tried on.
 func shown(car: Dictionary) -> Dictionary:
 	var out := career.workshop.fit(car)
+	out["build"] = career.nganya.levels(car.uid)
+	# A hidden car stands in brown primer until all its parts are back, unless you paint it yourself.
+	if not career.restoring.whole(car.uid) and out.paint == "original" and out.graphic == "factory":
+		out.merge({"paint": "brown", "graphic": "plain", "finish": "matte"}, true)
 	if visible and car.uid == uid:
 		out.merge(trial, true)
 	return out
@@ -133,12 +138,16 @@ func shown(car: Dictionary) -> Dictionary:
 
 func try_on(slot: String, id: String) -> void:
 	var car := career.car_by(uid)
+	if not Workshop.fits(slot, id, car.id):
+		return
 	if career.workshop.fit(car)[slot] == id:
 		trial.erase(slot)
 	else:
 		trial[slot] = id
 	var place: Array = Workshop.COLOUR_SLOTS.get(slot, Workshop.SLOTS.get(slot))
 	_look_from(place[2])
+	if slot == "horn":
+		Horns.play(main.sfx, id)
 	main.look.dress(main.player, car, shown(car))
 	_draw_page()
 
@@ -172,6 +181,15 @@ func place(cam: Camera3D, p: Player) -> void:
 		_now[i] = lerpf(_now[i], VIEWS[_view][i], 0.12)
 	p.rotation = Vector3(0, p.yaw + _now[0] + spin, 0)
 	var size := get_viewport().get_visible_rect().size
+	var sitting: bool = _view == "inside" and main.look.inside(p, true)
+	if sitting:
+		cam.fov = 66.0
+		p.rotation = Vector3(0, p.yaw, 0)
+		p.get_node("cockpit").look_across(cam, -spin, -tilt)
+		cam.v_offset = 0.0
+		cam.h_offset = -0.42
+		return
+	main.look.inside(p, false)
 	cam.fov = 45.0
 	var far: float = maxf(p.length, 4.2) * _now[2]
 	var side := Route.right(p.yaw)
@@ -193,7 +211,7 @@ func place(cam: Camera3D, p: Player) -> void:
 
 func _pick_group(g: String) -> void:
 	group = g
-	var first := ""
+	var first := "side" if g == "share" else ""
 	for all: Dictionary in [Workshop.COLOUR_SLOTS, Workshop.SLOTS]:
 		for slot: String in all:
 			if all[slot][0] == g and first == "":
@@ -225,6 +243,8 @@ func _draw_page() -> void:
 	for slot: String in Workshop.SLOTS:
 		if Workshop.SLOTS[slot][0] == group:
 			_options(car, slot)
+	if group == "share":
+		_share(car)
 	var sum := career.workshop.total(car, trial)
 	if trial.is_empty():
 		CareerUi.button(_foot, "Done", close, true, 24).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -247,6 +267,8 @@ func _matters(slot: String, on: Dictionary) -> bool:
 	match slot:
 		"accent":
 			return not on.graphic in ["factory", "plain"] or on.finish == "pearl" or on.front == "lip" or on.rear in ["lip", "wing"] or on.skirts == "match"
+		"word_colour":
+			return on.slogan != "none"
 		"third":
 			return not on.graphic in ["factory", "plain", "zebra"]
 	return true
@@ -291,7 +313,7 @@ func _options(car: Dictionary, slot: String) -> void:
 	var on: String = shown(car)[slot]
 	var r := _head(Workshop.SLOTS[slot][1], Workshop.describe(slot, on))
 	for id: String in Workshop.SLOTS[slot][3]:
-		if not Workshop.fits(slot, id, car.id):
+		if not Workshop.fits(slot, id, car.id) or not career.workshop.may_use(car.uid, slot, id):
 			continue
 		var words: String = Workshop.option(slot, id)[0]
 		var cost := career.workshop.cost(car, slot, id)
@@ -304,10 +326,47 @@ func _options(car: Dictionary, slot: String) -> void:
 		CareerUi.button(r, words, try_on.bind(slot, id), on == id, 19).custom_minimum_size = Vector2(0, 66)
 
 
+## The design as a code, and a place for a friend's code.
+func _share(car: Dictionary) -> void:
+	var code := LiveryCode.write(shown(car))
+	CareerUi.text(_list, "The code of this design", 23, Color.WHITE)
+	CareerUi.text(_list, code, 25, CareerUi.YELLOW, true)
+	var copy := CareerUi.button(_list, "Copy the code", func() -> void: pass, false, 21)
+	copy.pressed.connect(func() -> void:
+		DisplayServer.clipboard_set(code)
+		copy.text = "Copied")
+	CareerUi.text(_list, "Got a code from a friend?", 23, Color.WHITE)
+	var line := LineEdit.new()
+	line.placeholder_text = "Type or paste it here"
+	line.max_length = 60
+	line.custom_minimum_size = Vector2(0, 56)
+	line.add_theme_font_size_override("font_size", 22)
+	_list.add_child(line)
+	var note := CareerUi.text(_list, "You see it on your car first. You only pay for what you don't have yet.", 20, CareerUi.SOFT, true)
+	var go := func(_t := "") -> void:
+		if not use_code(line.text):
+			note.text = "That is not a design code. Check each letter."
+			note.add_theme_color_override("font_color", CareerUi.BAD)
+	line.text_submitted.connect(go)
+	CareerUi.button(_list, "Try it on", go, true, 22)
+
+
+func use_code(text: String) -> bool:
+	var design := LiveryCode.read(text)
+	if design.is_empty():
+		return false
+	var car := career.car_by(uid)
+	trial = LiveryCode.for_car(design, car, career.workshop)
+	_look_from("side")
+	main.look.dress(main.player, car, shown(car))
+	_draw_page()
+	return true
+
+
 ## How the car drives, with the change that the tried parts would make.
 func _draw_stats(car: Dictionary) -> void:
 	_clear(_bars)
-	_stats.visible = group in ["engine", "chassis"]
+	_stats.visible = group in ["engine", "chassis"] and _view != "inside"
 	if not _stats.visible:
 		return
 	var rows := []

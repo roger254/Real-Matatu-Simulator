@@ -47,6 +47,7 @@ func _initialize() -> void:
 	_skills()
 	_ladder()
 	_newcomer()
+	_wrecks()
 	_board()
 	_turf()
 	_damage()
@@ -141,6 +142,23 @@ func _newcomer() -> void:
 	ok(n.state == "done", "letting them go ends it")
 
 
+func _wrecks() -> void:
+	var c := owner_of(2)
+	c.standing.xp = Standing.xp_for(8)
+	c._add_wreck("dhahabu")
+	var wreck: Dictionary = c.cars[-1]
+	ok(not c.can_work(wreck) and not FleetBoard.open(c), "a car without its parts does not count towards the fleet")
+	c.staff.clear()
+	c.empire.newcomer.look(c)
+	c.empire.newcomer.hire(c, 0)
+	ok(c.person(c.empire.newcomer.uid).car != wreck.uid, "nobody is sent to work in it")
+	worker(c, "driver", wreck.uid)
+	ok(not FleetBoard.working(c).has(wreck) and Convoy.crews(c).is_empty() and c.empire.crew_roads(c).is_empty(), "it is not on the board, in a convoy or on a road")
+	for part: Array in Restoration.PARTS.dhahabu:
+		c.part_found(wreck.uid, part[0])
+	ok(FleetBoard.open(c) and FleetBoard.working(c).size() == 1, "once it runs, it works like any other")
+
+
 func _board() -> void:
 	var c := owner_of(4)
 	var b := c.empire.board
@@ -232,12 +250,25 @@ func _cities() -> void:
 	ok(Cities.why_not(c).contains("5 matatus") and not t.move(c, "mombasa", "ear"), "nobody leaves before there is an empire")
 	c._add_car(CarData.FIRST, 0.0)
 	c.empire.turf.won = ["kasarani", "rongai"]
+	c.yard.stock(c)
+	c._add_wreck("dhahabu")
 	ok(Cities.why_not(c) == "" and not t.move(c, "nairobi", "ear") and not t.move(c, "moon", "ear"), "with one, another city can be chosen")
 	ok(t.move(c, "mombasa", "ear"), "the player begins again")
 	ok(c.city == "mombasa" and Route.FIRST == "mtwapa" and c.route_now() == "mtwapa" and not Route.ALL.has("kasarani"), "in Mombasa, on its own roads")
 	ok(c.cars.is_empty() and c.staff.is_empty() and c.money == Cities.POCKET and c.trips == 0 and c.standing.level() == 1 and c.can_drive() and not c.is_owner(), "with a licence and little else")
 	ok(c.empire.skills.of("ear") == DriverSkills.MOST and c.empire.skills.spare(c) == 0 and c.empire.turf.share.is_empty(), "and one skill mastered")
 	ok(c.story.family.step == 3 and "road" in c.story.titles.earned, "home and titles come along")
+	ok(c.yard.offers.is_empty() and c.restoring.save().missing.is_empty() and c.found.is_empty(), "the old yard and the unfinished cars stay behind")
+	c._add_wreck("dhahabu")
+	var parts := 0
+	for road: String in Route.ALL:
+		parts += c.restoring.on_road(c, road, false).size() + c.restoring.on_road(c, road, true).size()
+	ok(parts == Restoration.PARTS.dhahabu.size(), "every part of a hidden car can be found on the new roads")
+	for p: Array in Restoration.PARTS.dhahabu:
+		ok(Restoration.where(p) != "" and Restoration.who_has(p).contains("stage at"), "%s: %s" % [p[0], Restoration.who_has(p)])
+	c.yard.stock(c)
+	c.store()
+	ok(c.yard.offers.size() == UsedYard.SIZE and again().restoring.missing(c.cars[-1].uid).size() == parts, "a new yard opens, and the parts still missing are saved")
 	var had := c.waiting_money
 	c._round()
 	ok(c.waiting_money == had + Cities.SENDS, "Nairobi sends money")
@@ -248,7 +279,7 @@ func _cities() -> void:
 	root.add_child(main)
 	await physics_frame
 	ok(MapData.roads().size() == 3 and main.route.id == "mtwapa" and main.route.stage_name(0) == "Mombasa Town", "the streets and the map are Mombasa's")
-	for page: String in ["work", "record", "property", "phone"]:
+	for page: String in ["work", "record", "property", "phone", "garage", "buy"]:
 		main.career_ui.open(page)
 		await process_frame
 	main.career_ui.work_pressed.emit("drive")

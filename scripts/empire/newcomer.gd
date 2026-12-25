@@ -32,7 +32,7 @@ func asking() -> bool:
 
 
 func look(c: Career) -> void:
-	if state == "none" and c.cars.filter(c.is_psv).size() >= CARS:
+	if state == "none" and c.cars.filter(c.can_work).size() >= CARS:
 		state = "asking"
 		var used := c.staff.map(func(p: Dictionary) -> String: return p.name)
 		who = NAMES.filter(func(n: String) -> bool: return not n in used)[0]

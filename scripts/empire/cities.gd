@@ -13,7 +13,7 @@ var behind: Array = []       # cities already built up
 
 
 static func why_not(c: Career) -> String:
-	var fleet := c.cars.filter(c.is_psv).size()
+	var fleet := c.cars.filter(c.can_work).size()
 	var needs: Array[String] = []
 	if fleet < FLEET:
 		needs.append("run %d matatus (you have %d)" % [FLEET, fleet])

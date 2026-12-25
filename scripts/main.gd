@@ -12,6 +12,7 @@ var career_ui: CareerUi
 var conductor: ConductorGame
 var rules: Violations
 var hidden: HiddenCars
+var parts: PartHunt
 var otis: AutoDriver
 var route: Route
 var world: WorldBuilder
@@ -115,7 +116,7 @@ func _ready() -> void:
 	hud.round_pressed.connect(_turn_round)
 	hud.home_pressed.connect(_second_pressed)
 	hud.horn_pressed.connect(_horn)
-	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 3)
+	hud.camera_pressed.connect(func() -> void: cam_mode = (cam_mode + 1) % 4)
 	hud.pause_pressed.connect(_pause)
 	player.bumped.connect(func(power: float, why: String) -> void:
 		sfx.play("crash" if why.contains("kerb") else "door")
@@ -134,6 +135,11 @@ func _ready() -> void:
 	hidden.car_found.connect(func(id: String) -> void:
 		sfx.play("win")
 		hud.say(career.car_found(id), true))
+	parts = PartHunt.new()
+	add_child(parts)
+	parts.picked.connect(func(uid: int, part: String) -> void:
+		sfx.play("win")
+		hud.say(career.part_found(uid, part), true))
 	career_ui = CareerUi.new()
 	add_child(career_ui)
 	career_ui.setup(career)
@@ -288,6 +294,18 @@ func _trip_extras() -> Array[TripExtra]:
 	fares.value = FareBoard.worth(rush, ask.raining)
 	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
 	var out: Array[TripExtra] = [fill, ask, fares]
+	var car := career.active_car()
+	if not car.is_empty():
+		trip.more_waiting += career.fans.waiting(car.uid) + career.nganya.crowd(car.uid)
+		var crowd := FanRun.new()
+		crowd.career = career
+		crowd.traffic = traffic
+		crowd.late = night_shift
+		out.append(crowd)
+		if career.nganya.party(car.uid):
+			var party := LaunchParty.new()
+			party.colour = CarLook.colour(car.paint, party.colour)
+			out.append(party)
 	if night_shift:
 		var dark := NightRun.new()
 		dark.tired = career.night.tired(career.standing.days, career.home)
@@ -455,6 +473,7 @@ func _hide_cars() -> void:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % CarData.CARS[id].model) or not (ResourceLoader.exists("res://assets/tex/%s.jpg" % CarData.CARS[id].paint) or ResourceLoader.exists("res://assets/tex/%s.png" % CarData.CARS[id].paint)):
 			skip.append(id)
 	hidden.setup(route, career.trips, skip)
+	parts.setup(route, career.restoring.on_road(career, route.id, route.reversed_trip), hidden.placed.values())
 
 
 ## The lower button of the panel: home after a trip, and out of a drive that is paused.
@@ -600,7 +619,12 @@ func _map_closed() -> void:
 
 
 func _horn() -> void:
-	sfx.play("horn")
+	var car := career.active_car() if state != CONDUCTING else {}
+	var tune: String = career.workshop.fit(car).horn if not car.is_empty() else "stock"
+	Horns.play(sfx, tune)
+	for x in trip.extras:
+		if x is FanRun and state == DRIVING:
+			x.hoot(tune != "stock")
 
 
 func _notification(what: int) -> void:
@@ -640,6 +664,8 @@ func _on_finished(r: Dictionary) -> void:
 	if done.standing.note != "":
 		lines.append(done.standing.note)
 	lines.append_array(career.story.summary())
+	if career.fans.said != null:
+		lines.append(career.fans.said)
 	if not done.comment.is_empty():
 		lines.append(Comments.line(done.comment))
 	if not done.lost.is_empty():
@@ -711,6 +737,7 @@ func _physics_process(dt: float) -> void:
 		jams.step(player)
 		traffic.step(dt, player)
 		hidden.step(dt, player)
+		parts.step(dt, player)
 		_music(trip.aboard.size())
 		trip.step(dt, player)
 		if state == DRIVING:
@@ -798,7 +825,7 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if e.is_pressed() and not e.is_echo():
 		match e.keycode:
 			KEY_H: _horn()
-			KEY_C: cam_mode = (cam_mode + 1) % 3
+			KEY_C: cam_mode = (cam_mode + 1) % 4
 			KEY_ESCAPE: _pause()
 			KEY_M: area.close() if area.is_open() else _open_map()
 
@@ -813,6 +840,7 @@ func _camera(dt: float) -> void:
 	if garage.visible:
 		garage.place(cam, player)
 		return
+	var sitting := look.inside(player, cam_mode == 3 and not career_ui.visible)
 	if career_ui.visible:
 		# Your car stands to the right of the menu.
 		cam.fov = 50.0
@@ -824,6 +852,9 @@ func _camera(dt: float) -> void:
 	var f := Route.forward(_cam_yaw)
 	var fast := clampf(player.speed / Player.TOP_SPEED, 0.0, 1.0)
 	cam.fov = 62.0 + 10.0 * fast
+	if sitting and cam_mode == 3:
+		player.get_node("cockpit").look_out(cam, rise)
+		return
 	match cam_mode:
 		0:
 			cam.position = player.position - f * (7.6 + fast * 1.4) + Vector3(0, 3.7 - rise * 6.0, 0)
@@ -831,7 +862,7 @@ func _camera(dt: float) -> void:
 		1:
 			cam.position = player.position - f * 15.0 + Vector3(0, 9.0, 0)
 			cam.look_at(player.position + f * 9.0)
-		2:
+		_:
 			f = Route.forward(player.yaw)
 			cam.position = player.position + f * 2.5 + Vector3(0, 1.55, 0)
 			cam.position.y += rise * 2.5
