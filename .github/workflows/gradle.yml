@@ -1,0 +1,67 @@
+name: Gradle build
+# The Android build that add-ons such as purchases need, checked against today's build. Runs when either build or an add-on changes.
+# It never sees the upload key: its files are for trying out only.
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['.github/workflows/gradle.yml', 'tools/*.sh', 'addons/**', 'export_presets.cfg']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gradle-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-gradle-${{ hashFiles('tools/ci_godot.sh') }}
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('tools/ci_godot.sh', 'tools/build_gradle.sh') }}
+      - name: Get the tools
+        run: |
+          tools/ci_godot.sh ~/godot gradle
+          T=~/.local/share/godot/export_templates/4.8.stable
+          mkdir -p "$T" ~/.config/godot; cp ~/godot/templates/* "$T/"
+          curl -fsSL --retry 3 -o ~/bundletool.jar https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+          echo "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29  $HOME/bundletool.jar" | sha256sum -c -
+          keytool -genkeypair -keystore ~/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -validity 30 -dname CN=debug
+          keytool -genkeypair -keystore ~/try.keystore -storepass throwaway -alias upload -keyalg RSA -validity 30 -dname CN=try
+          printf throwaway > ~/try.pass
+          cat > ~/.config/godot/editor_settings-4.8.tres <<S
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME_17_X64"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$HOME/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          S
+          ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1 >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
+          { echo "GODOT=$HOME/godot/godot"; echo "BUNDLETOOL=$HOME/bundletool.jar"; echo "UPLOAD_KEY=$HOME/try.keystore"; echo "UPLOAD_PASS_FILE=$HOME/try.pass"; echo "ANDROID_SOURCE=$HOME/godot/templates/android_source.zip"; } >> "$GITHUB_ENV"
+      - name: Today's build
+        run: tools/build_android.sh
+      - name: Gradle build
+        run: tools/build_gradle.sh
+      - name: Compare
+        run: |
+          V=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot); N=real-matatu-simulator-$V
+          tools/compare_builds.sh build/$N.apk build/gradle/$N.apk build/$N.aab build/gradle/$N.aab
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: gradle-try-out
+          path: build/gradle/
+          retention-days: 7
+          compression-level: 0
