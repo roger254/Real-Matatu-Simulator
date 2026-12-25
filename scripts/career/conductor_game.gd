@@ -7,6 +7,8 @@ signal sound(name: String)
 signal menu_pressed
 
 const NOTES := [500, 200, 100, 50, 20, 10]
+# The colours of the real notes and coins.
+const MONEY := {500: Color("8a4a2c"), 200: Color("2f5596"), 100: Color("74458a"), 50: Color("2f7550"), 20: Color("5d646f"), 10: Color("806118")}
 const PATIENCE := 22.0        # at the shortest. Help.wait makes it longer.
 const CALL_BONUS := 20
 const CARD := 470.0
@@ -94,8 +96,7 @@ func setup() -> void:
 	pc.offset_right = -18.0
 	pc.offset_bottom = -18.0
 	pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var st := CareerUi.box(Color(Hud.INK, 0.9), 10)
-	st.set_content_margin_all(18)
+	var st := Board.plate(14.0, 8)
 	pc.add_theme_stylebox_override("panel", st)
 	_root.add_child(pc)
 	_box = VBoxContainer.new()
@@ -497,7 +498,7 @@ func _fill() -> void:
 	_tray_label = null
 	_bar = null
 	if question.is_empty() and queue.is_empty():
-		CareerUi.text(_box, "Everyone has paid. Enjoy the ride.", 24, CareerUi.SOFT, true)
+		CareerUi.text(_box, "Everyone has paid. Enjoy the ride.", 24, Board.FADED, true)
 		return
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
@@ -506,10 +507,10 @@ func _fill() -> void:
 	_bar.value = 1.0
 	_bar.custom_minimum_size = Vector2(0, 6)
 	_bar.add_theme_stylebox_override("fill", CareerUi.box(Hud.YELLOW, 3))
-	_bar.add_theme_stylebox_override("background", CareerUi.box(Color(1, 1, 1, 0.15), 3))
+	_bar.add_theme_stylebox_override("background", CareerUi.box(Color(Board.INK, 0.16), 3))
 	_box.add_child(_bar)
 	if not question.is_empty():
-		CareerUi.text(_box, question.text, 26, Color.WHITE, true)
+		CareerUi.text(_box, question.text, 26, Board.INK, true)
 		var h := VBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
 		_box.add_child(h)
@@ -521,14 +522,16 @@ func _fill() -> void:
 		return
 	var q := queue[0]
 	if q.owed:
-		CareerUi.text(_box, "Seat %d is still owed change" % q.seat, 26, Color.WHITE, true)
-		CareerUi.text(_box, "Give KSh %d" % q.given, 28, LOOKS.owed)
+		_top(q.seat, "Seat %d is still owed change" % q.seat)
+		CareerUi.text(_box, "Give KSh %d" % q.given, 34, Board.RED)
 	else:
-		CareerUi.text(_box, "Seat %d to %s" % [q.seat, trip.route.stage_name(q.dest)], 26, Color.WHITE, true)
+		_top(q.seat, "Gives you KSh %d" % q.given)
 		var row := HBoxContainer.new()
 		_box.add_child(row)
-		CareerUi.text(row, "Fare KSh %d" % q.fare, 26, Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		CareerUi.text(row, "Gives you %d" % q.given, 28, Hud.YELLOW)
+		var to := CareerUi.text(row, "Fare to %s" % trip.route.stage_name(q.dest), 21, Board.FADED)
+		to.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		to.clip_text = true
+		CareerUi.text(row, "KSh %d" % q.fare, 32, Board.INK)
 	if Help.change:
 		var due: int = q.given - q.fare
 		var one := CareerUi.button(_box, "Give KSh %d" % due if q.owed else "Take %d, give back %d" % [q.given, due], take, true, 28)
@@ -543,11 +546,15 @@ func _fill() -> void:
 	for n: int in NOTES:
 		var b := CareerUi.button(notes, str(n), func() -> void: add_note(n), false, 28)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size = Vector2(0, 80)
+		b.custom_minimum_size = Vector2(0, 76)
+		b.add_theme_font_override("font", Board.HEAD)
+		b.add_theme_font_size_override("font_size", 38)
+		for state: String in ["normal", "hover", "pressed"]:
+			b.add_theme_stylebox_override(state, Board.key(MONEY[n], state))
 	var last := HBoxContainer.new()
 	last.add_theme_constant_override("separation", 10)
 	_box.add_child(last)
-	_tray_label = CareerUi.text(_box, "", 26, Color.WHITE)
+	_tray_label = CareerUi.text(_box, "", 28, Board.INK)
 	_box.move_child(_tray_label, last.get_index())
 	add_note(0)
 	CareerUi.button(last, "Clear", func() -> void: add_note(-tray), false, 24)
@@ -555,6 +562,22 @@ func _fill() -> void:
 	_others()
 
 
+## The dark strip on top of the board: whose turn it is, and what they hold out.
+func _top(seat: int, about: String) -> void:
+	var pc := PanelContainer.new()
+	pc.add_theme_stylebox_override("panel", Board.box(Board.INK, 5, 8.0))
+	_box.add_child(pc)
+	_box.move_child(pc, 0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	pc.add_child(row)
+	var n := Board.Number.new(44.0)
+	n.show_text(str(seat))
+	row.add_child(n)
+	var l := CareerUi.text(row, about, 26, Color.WHITE, true)
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+
 func _others() -> void:
 	if queue.size() > 1:
-		CareerUi.text(_box, "%d more to serve. Tap a passenger to pick who is next." % (queue.size() - 1), 20, CareerUi.SOFT, true)
+		CareerUi.text(_box, "%d more to serve. Tap a passenger to pick who is next." % (queue.size() - 1), 20, Board.FADED, true)

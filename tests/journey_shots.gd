@@ -58,6 +58,8 @@ func _run() -> void:
 	seed(7)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
+	while not main.is_started:
+		await physics_frame
 	for i in 20:
 		await physics_frame
 	# The dream.

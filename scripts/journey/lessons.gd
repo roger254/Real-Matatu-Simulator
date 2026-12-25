@@ -61,7 +61,7 @@ const ALL := {
 	"wish": {"at": "menu", "say": "Now, what are you saving for? Choose one thing, and after every trip you see how near it is.", "spot": "objective"},
 	"phone": {"at": "menu", "say": "Your phone is ringing. Family, friends and small jobs all come in there.", "spot": "tab:phone", "go": "phone"},
 	"name": {"at": "menu", "say": "People talk about how you drive. A good name brings discounts and fuller stages. New levels open new roads.", "spot": ""},
-	"buy": {"at": "menu", "say": "You have the deposit, and they trust you. You could have a matatu of your own today!", "spot": "tab:buy", "go": "buy"},
+	"buy": {"at": "menu", "say": "You have the deposit, and they trust you. You could have a matatu of your own today!", "spot": "", "go": "buy"},
 	"garage": {"at": "menu", "say": "Your own matatu! Repair it, make it faster and paint it in the garage. Fuel and the SACCO are yours to pay now.", "spot": "tab:garage", "go": "garage"},
 	"worn": {"at": "menu", "say": "Your matatu is getting worn. Repair it before it leaves you standing by the road.", "spot": "tab:garage", "go": "garage"},
 	"crew": {"at": "menu", "say": "One of your matatus is standing still. Hire a driver and a conductor, and it earns while you do something else.", "spot": "tab:staff", "go": "staff"},

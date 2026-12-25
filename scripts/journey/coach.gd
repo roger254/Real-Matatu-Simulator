@@ -3,8 +3,6 @@ extends CanvasLayer
 ## Otis explains the game while it is played: a small plate with his words, and a light round the thing he means.
 ## The buttons are read in _input like the driving buttons, so a thumb can stay on the pedal.
 
-const PLATE := Color("f7f6f1")
-const RED := Color("cf1f1f")
 const REST := 9.0             # seconds between two lessons on the road
 const A_DAY := 3              # lessons for one trip, after the first two trips
 const LONGEST := 14.0         # a lesson that needs nothing goes by itself
@@ -39,11 +37,7 @@ func setup(m: Node) -> void:
 	_light.draw.connect(_draw_light)
 	_root.add_child(_light)
 	_box = PanelContainer.new()
-	var st := CareerUi.box(PLATE, 8)
-	st.set_content_margin_all(14)
-	st.shadow_color = Color(0, 0, 0, 0.45)
-	st.shadow_size = 10
-	_box.add_theme_stylebox_override("panel", st)
+	_box.add_theme_stylebox_override("panel", Board.plate(14.0))
 	_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	_root.add_child(_box)
 	var h := HBoxContainer.new()
@@ -59,8 +53,8 @@ func setup(m: Node) -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 8)
 	h.add_child(v)
-	CareerUi.text(v, "Otis", 21, RED)
-	_words = CareerUi.text(v, "", 23, Hud.INK, true)
+	CareerUi.text(v, "Otis", 26, Board.RED)
+	_words = CareerUi.text(v, "", 22, Board.INK, true)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	v.add_child(row)
@@ -267,10 +261,16 @@ func spot(what: String) -> Rect2:
 			for q in g.queue:
 				if g.tags.has(q.seat) and (what == "tags" or what == "owed" and q.owed or what == "leaving" and q.dest <= main.trip.next_stage):
 					return _of(g.tags[q.seat])
-		"objective": return _of(main.career_ui.objective_button)
+		"objective": return _lobby("Go")
 	if what.begins_with("tab:"):
-		return _of(main.career_ui.tab_buttons.get(what.trim_prefix("tab:")))
+		var page := what.trim_prefix("tab:")
+		return _lobby("Go" if page == "buy" else "Who" if page == "record" else page) if main.career_ui.lobby.on() else _of(main.career_ui.tab_buttons.get(page))
 	return Rect2()
+
+
+## The lobby makes its buttons again each time it is drawn, so they are looked up by name.
+func _lobby(called: String) -> Rect2:
+	return _of(main.career_ui.lobby.find_child(called, true, false)) if main.career_ui.lobby.on() else Rect2()
 
 
 func _of(c: Variant) -> Rect2:
@@ -286,7 +286,7 @@ func _put() -> void:
 	var target := spot(Lessons.ALL[lesson].spot)
 	var spots: Array[Vector2] = [Vector2((screen.x - sz.x) * 0.5, 196.0), Vector2((screen.x - sz.x) * 0.5, screen.y - sz.y - 130.0), Vector2(360.0, 300.0)]
 	if at == "menu":
-		spots = [Vector2(screen.x - sz.x - 24.0, screen.y - sz.y - 24.0), Vector2(screen.x - sz.x - 24.0, 250.0), Vector2(24.0, screen.y - sz.y - 24.0)]
+		spots = [Vector2(screen.x - sz.x - 40.0, 156.0), Vector2(24.0, screen.y - sz.y - 24.0)]
 	elif at == "shift":
 		spots = [Vector2(24.0, screen.y - sz.y - 24.0), Vector2(24.0, 90.0)]
 	var best := spots[0]

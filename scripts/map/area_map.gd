@@ -16,7 +16,6 @@ var in_trip := false
 var _canvas: MapCanvas
 var _panel: PanelContainer
 var _list: VBoxContainer
-var _open: Button
 var _menu: CareerUi
 var _traffic: VBoxContainer
 var _tabs: HBoxContainer
@@ -73,24 +72,10 @@ func setup(c: Career, menu: CareerUi) -> void:
 	for b: Array in [["-", func() -> void: _canvas.zoom(1.0 / 1.5)], ["+", func() -> void: _canvas.zoom(1.5)], ["Show all", func() -> void: _canvas.fit()]]:
 		CareerUi.button(zoom, b[0], b[1]).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CareerUi.button(v, "Close", close, true, 28)
-	# The way in from the menu, beside its panel.
-	_open = CareerUi.button(self, "Area map", func() -> void: open(), false, 24)
-	_open.anchor_left = 1.0
-	_open.anchor_right = 1.0
-	_open.offset_left = -174.0
-	_open.offset_right = -24.0
-	_open.offset_top = 20.0
-	_open.offset_bottom = 84.0
-	_open.visible = false
-	menu.visibility_changed.connect(_show_button)
 	career.changed.connect(func() -> void:
 		if is_open():
 			_canvas.queue_redraw()
 			_fill.call_deferred())
-
-
-func _show_button() -> void:
-	_open.visible = _menu.visible and not is_open()
 
 
 func is_open() -> bool:
@@ -120,7 +105,6 @@ func open(route: Route = null, player: Player = null, jams: Jams = null) -> void
 		_canvas.facing = (r.at(s + 6.0) - r.at(s - 6.0)) * (-1.0 if back else 1.0)
 	places.guide.look()
 	_root.visible = true
-	_show_button()
 	_canvas.fit.call_deferred()
 	_fill()
 
@@ -128,7 +112,6 @@ func open(route: Route = null, player: Player = null, jams: Jams = null) -> void
 func close() -> void:
 	if is_open():
 		_root.visible = false
-		_show_button()
 		closed.emit()
 
 
@@ -174,8 +157,6 @@ func _fit_notch() -> void:
 		_panel.offset_left = -side - gap
 		_canvas.offset_right = -side - gap
 		_panel.get_theme_stylebox("panel").content_margin_right = 20.0 + gap
-		_open.offset_left = -174.0 - gap
-		_open.offset_right = -24.0 - gap
 
 
 func _fill() -> void:

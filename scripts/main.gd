@@ -2,7 +2,7 @@ extends Node3D
 ## Ties the game together: menu, trip, camera, light and saved money.
 ## Test driver: godot -- --autodrive [--shots=DIR] drives a whole trip by itself.
 
-enum { MENU, DRIVING, PAUSED, RESULT, CONDUCTING, TURNING }
+enum { MENU, DRIVING, PAUSED, RESULT, CONDUCTING, TURNING, LOADING }
 
 const SHIFT_END := 2         # the conductor's shift ends at this stage
 const TESTER := "res://scripts/tester/tester.gd"   # left out of public builds, so never name its classes here
@@ -46,7 +46,7 @@ var quality := Quality.new()
 var take_turns := false       # the test driver takes every back road
 var _crews := 0              # vehicles following in a convoy, 0 on other drives
 var roam: Roam                # set while driving freely
-var next_page := "work"       # the page the menu opens on after this drive
+var next_page := "lobby"      # the page the menu opens on after this drive
 var _choice := -1
 var _turning := false
 var _shift_next := false      # as the conductor, while you may not drive
@@ -63,12 +63,21 @@ var replay: Replay
 var replay_ui: ReplayUi
 var tester: CanvasLayer       # the tester menu, null in the public version
 var _came_back := false       # the phone was put away since the crews last reported
+var loading: Loading          # what covers the screen while a road is built. Tests play without one.
+var is_started := false
+var _gently := false
+var _drawn := 0
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
 
+signal started                # the first screen is there
+
+
 func _ready() -> void:
-	# Arrows and stars, which the letters lack and a browser cannot lend.
-	ThemeDB.fallback_font.fallbacks = [load("res://assets/fonts/signs.ttf")]
+	Board.begin()
+	if loading:
+		_gently = true
+		await _part(0.0, "Waking the crew")
 	var args := OS.get_cmdline_user_args()
 	career = Career.new("user://autodrive.json" if "--autodrive" in args else Career.slot)
 	if "--autodrive" in args:
@@ -78,6 +87,8 @@ func _ready() -> void:
 		career.load_save()
 		career.story.arrive(career, career.catch_up(int(Time.get_unix_time_from_system())))
 	Help.load_all()
+	if loading:
+		await Warm.load_for(career, _part, 0.0, 0.7)
 	Controls.load_all()
 	env = Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -113,6 +124,7 @@ func _ready() -> void:
 	traffic.jams = jams
 	sfx = Sfx.new()
 	add_child(sfx)
+	Board.tap = sfx.play.bind("tick")
 	radio = Radio.new()
 	add_child(radio)
 	hud = Hud.new()
@@ -161,6 +173,9 @@ func _ready() -> void:
 	add_child(career_ui)
 	career_ui.setup(career)
 	career_ui.work_pressed.connect(_wanted)
+	career_ui.lobby = Lobby.new()
+	career_ui.add_child(career_ui.lobby)
+	career_ui.lobby.setup(self)
 	conductor = ConductorGame.new()
 	add_child(conductor)
 	conductor.setup()
@@ -170,6 +185,7 @@ func _ready() -> void:
 	otis.main = self
 	conductor.otis = otis
 	add_child(otis)
+	await _part(0.74, "Unfolding the map")
 	MapData.roads()              # before the first trip: it borrows the numbers in Route
 	mini = MiniMap.new()
 	mini.tapped.connect(func() -> void: _open_map())
@@ -231,7 +247,12 @@ func _ready() -> void:
 	coach = Coach.new()
 	add_child(coach)
 	coach.setup(self)
-	_new_trip()
+	await _part(0.78, "Building the street")
+	var first := Opening.due(career) and not "--autodrive" in args
+	if first:
+		_ready_dream()
+	await _new_trip()
+	_gently = false
 	if "--autodrive" in args:
 		_auto = AutoDriver.new()
 		_auto.main = self
@@ -241,10 +262,12 @@ func _ready() -> void:
 		tester = load(TESTER).new()
 		add_child(tester)
 		tester.setup(self)
-	if Opening.due(career):
-		_dream()
+	if first:
+		_start_dream()
 	else:
 		_menu()
+	is_started = true
+	started.emit()
 
 
 ## The crews worked on while the phone was away. They report when the menu is there to say so.
@@ -262,7 +285,17 @@ func _menu() -> void:
 	hud._panel.visible = false
 	menu.close()
 	career_ui.open(next_page)
-	next_page = "work"
+	next_page = "lobby"
+
+
+## Loading goes on in small steps, so the screen can show how far it is. Without a loading screen nothing waits.
+func _part(done: float, words := "") -> void:
+	if not _gently or loading == null:
+		return
+	loading.show_part(done, words)
+	if Time.get_ticks_msec() - _drawn > 60:
+		await get_tree().process_frame
+		_drawn = Time.get_ticks_msec()
 
 
 func _new_trip(conducting := false) -> void:
@@ -279,7 +312,7 @@ func _new_trip(conducting := false) -> void:
 		Route.POLICE_S = lerpf(Route.STAGE_S[SHIFT_END - 1], Route.STAGE_S[SHIFT_END], 0.7)
 	_saved_stage = 0
 	_turning = false
-	_build_world()
+	await _build_world()
 	if trip:
 		trip.queue_free()
 	if rules:
@@ -392,11 +425,17 @@ func _build_world() -> void:
 		world.queue_free()
 	world = WorldBuilder.new()
 	add_child(world)
-	world.build(route)
+	if _gently:
+		var from: float = loading.part
+		await world.build(route, func(k: float) -> void: await _part(lerpf(from, 0.97, k)))
+	else:
+		world.build(route)
 	Decorations.add(world, route, Story.today())
 	if career.empire.turf.leads(route.id):
 		Turf.add_bays(world, route, career.cars[0].name if not career.cars.is_empty() and career.cars[0].name != "" else "Reserved")
+	await _part(0.97, "Calling the passengers")
 	world.add_child(Walkers.new(route, player))
+	await _part(0.99)
 	world.add_child(Herds.new(route))
 	quality.dress()
 	hud.new_road()
@@ -571,11 +610,13 @@ func _second_pressed() -> void:
 		stop_drive()
 
 
-func _dream() -> void:
+func _ready_dream() -> void:
 	career.opened = true
 	career.store()
 	opening = Opening.new()
-	_new_trip()
+
+
+func _start_dream() -> void:
 	_on_start()
 	player.speed = Opening.START_SPEED
 
@@ -633,13 +674,13 @@ func _panel_pressed(home := false) -> void:
 func _wanted(kind: String) -> void:
 	var saved := TripSave.peek(career) if kind in ["drive", "night"] else {}
 	if not TripSave.keeps(career, saved):
-		_on_work(kind)
+		start_work(kind)
 		return
 	var fine := TripSave.fines(saved)
 	menu.ask("Your trip to %s is still waiting" % saved.to, "Starting another one ends it. Nobody pays for it%s." % (", and the fines of %s stay" % CareerUi.ksh(fine) if fine > 0 else ""),
-		"End that trip", _on_work.bind(kind), "Keep it", func() -> void:
+		"End that trip", start_work.bind(kind), "Keep it", func() -> void:
 			menu.close()
-			career_ui.open())
+			career_ui.open("lobby"))
 
 
 ## Ends whatever is being driven and stands at the menu. A trip is kept, see TripSave.
@@ -658,6 +699,33 @@ func stop_drive() -> void:
 	career.hustle = ""
 	_new_trip()
 	_menu()
+
+
+## The way to work from the menu, behind a loading screen that names the road.
+func start_work(kind: String) -> void:
+	if loading == null:
+		_on_work(kind)
+		return
+	if state == LOADING:
+		return
+	state = LOADING
+	var tree := get_tree()
+	loading.open(career, kind)
+	tree.paused = true                          # nothing may look at a road that is half there
+	get_viewport().disable_3d = true
+	_gently = true
+	_drawn = 0
+	await _part(0.02, "")
+	await Warm.load_for(career, _part, 0.02, 0.3, kind)
+	await _on_work(kind)
+	_gently = false
+	get_viewport().disable_3d = false
+	loading.show_part(1.0)
+	# The first pictures of a new road take longest, so they are drawn behind the screen.
+	for i in 2:
+		await tree.process_frame
+	tree.paused = false
+	loading.close()
 
 
 func _on_work(kind: String) -> void:
@@ -680,7 +748,7 @@ func _on_work(kind: String) -> void:
 	elif kind in ["drive", "night"]:
 		TripSave.give_up(career)
 	# The garage may hold another car than the one standing at the stage.
-	_new_trip(kind == "conduct")
+	await _new_trip(kind == "conduct")
 	if not saved.is_empty():
 		TripSave.restore(self, saved)
 		_saved_stage = trip.next_stage
@@ -810,6 +878,10 @@ func _back() -> void:
 		menu.close()
 	elif state == MENU and garage.visible:
 		garage.close()
+	elif state == LOADING:
+		pass
+	elif state == MENU and not career_ui.in_lobby():
+		career_ui.open("lobby")
 	elif state == MENU:
 		quality.driving(false)
 		get_tree().quit()
@@ -1053,6 +1125,10 @@ func _camera(dt: float) -> void:
 		return
 	var sitting := look.inside(player, cam_mode == 3 and not career_ui.visible)
 	hud.sit(sitting and cam_mode == 3)
+	if career_ui.in_lobby():
+		cam.h_offset = 0.0
+		career_ui.lobby.place(cam, player)
+		return
 	if career_ui.visible:
 		# Your car stands to the right of the menu.
 		cam.fov = 50.0

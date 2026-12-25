@@ -6,14 +6,14 @@ extends RefCounted
 
 const HELPS_AFTER := 2        # shifts after which Otis puts in the rest for the licence
 
-# id -> [head, about, button]
+# id -> [title on the route board, about, button]. The board has room for 110 letters.
 const STEPS := {
-	"shift1": ["Your first shift", "Otis drives, you collect the fares. He shows you how.", "Start the shift"],
-	"shift2": ["One more shift", "Work with Otis once more. Then he puts in the rest for your licence.", "Start the shift"],
-	"licence": ["Get your licence", "Five questions about the road. You need four right, and you can try again for free.", "Take the test"],
-	"trip1": ["Your first trip as a driver", "Take the owner's matatu to Kasarani and bring home the target.", "Drive"],
-	"trip2": ["Bring them back to town", "Pick a side job for the way back, for a little more money.", "Drive"],
-	"dream": ["Choose what you save for", "A vehicle or a home. You see it come closer after every trip.", "Choose"],
+	"shift1": ["First shift", "New in town, one bag and a phone number. Otis has work for you: he drives, you collect the fares.", "Start shift"],
+	"shift2": ["Second shift", "Work with Otis once more. Then he puts in the rest for your driving licence.", "Start shift"],
+	"licence": ["The licence", "Five questions about the road. Four right and you pass. You can try again for free.", "Take the test"],
+	"trip1": ["First trip", "Take the owner's matatu to Kasarani and bring him KSh 1,200. What is left is yours.", "Drive"],
+	"trip2": ["Back to town", "Bring them home again, and pick a side job for a little more money.", "Drive"],
+	"dream": ["Your goal", "Choose what you save for, a vehicle or a home. You see it come closer after every trip.", "Choose"],
 }
 
 static var in_tests := false  # tests play without Otis unless they ask for him
@@ -74,16 +74,16 @@ static func step(c: Career) -> String:
 	return ""
 
 
-## What to do next, for the lobby and the Work page: {id, head, line, button, kind, part, count}, or nothing.
-## kind is what the button does: "conduct", "drive", "licence" or "dream".
+## What to do next, for the lobby: {id, head, title, about, go, kind, part, count}, or nothing.
+## kind is what the button does, see CareerUi.start_step().
 static func objective(c: Career) -> Dictionary:
 	var id := step(c)
 	if id == "":
 		return {}
 	var ids := STEPS.keys()
 	var finished := ids.filter(func(x: String) -> bool: return done(c, x)).size()
-	return {"id": id, "head": STEPS[id][0], "line": STEPS[id][1], "button": STEPS[id][2], "part": finished / float(ids.size()),
-		"count": "%d of %d" % [finished, ids.size()], "kind": {"shift1": "conduct", "shift2": "conduct", "licence": "licence", "dream": "dream"}.get(id, "drive")}
+	return {"id": id, "head": "Your first days", "title": STEPS[id][0], "about": STEPS[id][1], "go": STEPS[id][2], "part": finished / float(ids.size()),
+		"count": "%d of %d done" % [finished, ids.size()], "kind": {"shift1": "conduct", "shift2": "conduct", "licence": "licence", "dream": "dream"}.get(id, "drive")}
 
 
 ## What the licence costs you. After two shifts Otis pays whatever is missing.

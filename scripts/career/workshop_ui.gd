@@ -88,6 +88,9 @@ func setup(m: Node) -> void:
 	main.career_ui.workshop_pressed.connect(open)
 
 
+var from_lobby := false       # closing goes back to where it was opened
+
+
 func open(car_uid: int) -> void:
 	var car := career.car_by(car_uid)
 	if car.is_empty():
@@ -110,7 +113,8 @@ func close() -> void:
 	main.cam.v_offset = 0.0
 	main.look.inside(main.player, false)
 	_show_car()
-	main.career_ui.open("garage")
+	main.career_ui.open("lobby" if from_lobby else "garage")
+	from_lobby = false
 
 
 ## Puts the car on the road in front of the camera. When the workshop closes, the car you drive comes back.

@@ -14,8 +14,8 @@ signal home_pressed
 signal radio_pressed
 signal counted               # one coin of a sum that is counting up
 
-const INK := Color("16181d")
-const YELLOW := Color("f2b632")
+const INK := Board.INK
+const YELLOW := Board.YELLOW
 
 var steer := 0.0
 var gas := false
@@ -36,6 +36,11 @@ var _fade_text: Label
 var _touch := {}
 var _money: Label
 var _seats: Label
+var _seat_marks: Seats
+var _number: Board.Number
+var _far: Label
+var _dial: PanelContainer
+var _limit: LimitSign
 var _radio: Label
 var _job: Label
 var _smooth: Label
@@ -65,45 +70,60 @@ class Pad extends Control:
 	func _draw() -> void:
 		var r := size.x * 0.5
 		var c := size * 0.5
-		draw_circle(c, r, Color(INK, 0.75 if down else 0.42))
-		draw_arc(c, r - 1.5, 0, TAU, 64, Color(1, 1, 1, 0.9 if down else 0.38), 2.0, true)
-		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84")}.get(kind, Color(1, 1, 1, 0.92)) as Color
-		var u := r * 0.34
-		match kind:
-			"left", "right":
-				var g := -1.0 if kind == "left" else 1.0
-				draw_colored_polygon(PackedVector2Array([c + Vector2(g * u * 1.2, 0), c + Vector2(-g * u * 0.6, -u * 1.1), c + Vector2(-g * u * 0.6, u * 1.1)]), w)
-			"wheel":
-				draw_arc(c, r * 0.68, 0, TAU, 48, w, r * 0.13, true)
-				for a: float in [0.0, PI * 0.5, PI]:
-					draw_line(c, c + Vector2.from_angle(a + turned * 1.6) * r * 0.66, w, r * 0.11, true)
-				draw_circle(c, r * 0.2, w)
-			"gas":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -u * 1.2), c + Vector2(u * 1.1, u * 0.6), c + Vector2(-u * 1.1, u * 0.6)]), w)
-			"brake":
-				draw_rect(Rect2(c - Vector2(u, u) * 0.85, Vector2(u, u) * 1.7), w)
-			"horn":
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-u, -u * 0.35), c + Vector2(u * 0.3, -u * 0.35), c + Vector2(u * 1.1, -u), c + Vector2(u * 1.1, u), c + Vector2(u * 0.3, u * 0.35), c + Vector2(-u, u * 0.35)]), w)
-			"radio":
-				draw_circle(c + Vector2(-u * 0.45, u * 0.75), u * 0.42, w)
-				draw_line(c + Vector2(-u * 0.12, u * 0.75), c + Vector2(-u * 0.12, -u), w, u * 0.26)
-				draw_line(c + Vector2(-u * 0.12, -u * 0.85), c + Vector2(u * 0.75, -u * 0.45), w, u * 0.42)
-			"camera":
-				draw_rect(Rect2(c - Vector2(u * 1.1, u * 0.65), Vector2(u * 2.2, u * 1.5)), w)
-				draw_circle(c + Vector2(0, u * 0.1), u * 0.5, INK)
-			"more":
-				draw_rect(Rect2(c - Vector2(u, u * 0.28), Vector2(u * 2.0, u * 0.56)), w)
-				draw_rect(Rect2(c - Vector2(u * 0.28, u), Vector2(u * 0.56, u * 2.0)), w)
-			"round":
-				draw_arc(c + Vector2(0, -u * 0.1), u * 0.75, PI, TAU, 24, w, u * 0.42, true)
-				draw_line(c + Vector2(u * 0.75, -u * 0.1), c + Vector2(u * 0.75, u), w, u * 0.42)
-				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 1.35, 0), c + Vector2(-u * 0.15, 0), c + Vector2(-u * 0.75, u)]), w)
-			"pause":
-				# The way to everything else, so it is the one button nobody should have to look for.
-				draw_circle(c, r, YELLOW.darkened(0.2) if down else YELLOW)
-				for g: float in [-1.0, 1.0]:
-					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 1.35), Vector2(u * 0.5, u * 1.5)), INK)
-				draw_string(get_theme_default_font(), Vector2(0.0, c.y + u * 1.35), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(size.x * 0.217), INK)
+		if kind == "pause":
+			# The way to everything else, so it is the one button nobody should have to look for.
+			draw_style_box(Board.box(YELLOW.darkened(0.2) if down else YELLOW, int(r * 0.22)), Rect2(Vector2.ZERO, size).grow(-r * 0.08))
+			for g: float in [-1.0, 1.0]:
+				draw_rect(Rect2(c + Vector2(g * r * 0.19 - r * 0.085, -r * 0.5), Vector2(r * 0.17, r * 0.55)), INK)
+			draw_string(Board.HEAD, Vector2(0.0, c.y + r * 0.56), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.5), INK)
+			return
+		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84")}.get(kind, Color.WHITE) as Color
+		if kind in ["camera", "radio"]:
+			draw_style_box(Board.box(Color(INK, 0.92 if down else 0.72), int(r * 0.22)), Rect2(Vector2.ZERO, size))
+		else:
+			draw_circle(c, r, Color(INK, 0.85 if down else 0.5))
+			draw_arc(c, r - 2.0, 0, TAU, 64, Color(w, 1.0 if down else 0.78), 3.5, true)
+		if kind == "wheel":
+			draw_arc(c, r * 0.68, 0, TAU, 48, w, r * 0.13, true)
+			for a: float in [0.0, PI * 0.5, PI]:
+				draw_line(c, c + Vector2.from_angle(a + turned * 1.6) * r * 0.66, w, r * 0.11, true)
+			draw_circle(c, r * 0.2, w)
+			return
+		var half := r * (0.5 if kind in ["camera", "radio", "horn", "more", "round"] else 0.42)
+		draw_texture_rect(Board.sign_of({"left": "l", "right": "r"}.get(kind, kind)), Rect2(c - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, w)
+
+
+## The round red speed limit sign beside the speed.
+class LimitSign extends Control:
+	var limit := 50:
+		set(v):
+			if v != limit:
+				limit = v
+				queue_redraw()
+
+	func _draw() -> void:
+		var r := size.x * 0.5
+		draw_circle(size * 0.5, r, Color.WHITE)
+		draw_arc(size * 0.5, r * 0.86, 0, TAU, 48, Board.RED, r * 0.26, true)
+		draw_string(Board.HEAD, Vector2(0.0, size.y * 0.5 + r * 0.34), str(limit), HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.96), INK)
+
+
+## One small mark for each seat, yellow where somebody sits.
+class Seats extends Control:
+	var all := 14
+	var taken := 0
+
+	func show_seats(t: int, a: int) -> void:
+		if t != taken or a != all:
+			taken = t
+			all = maxi(a, 1)
+			queue_redraw()
+
+	func _draw() -> void:
+		var gap := 3.0
+		var w := (size.x - gap * (all - 1)) / all
+		for i in all:
+			draw_rect(Rect2(i * (w + gap), 0.0, w, size.y), YELLOW if i < taken else Color(1, 1, 1, 0.22))
 
 
 class RouteStrip extends Control:
@@ -113,12 +133,12 @@ class RouteStrip extends Control:
 
 	func _draw() -> void:
 		var y := size.y * 0.5
-		draw_line(Vector2(0, y), Vector2(size.x, y), Color(1, 1, 1, 0.35), 3.0, true)
-		draw_line(Vector2(0, y), Vector2(size.x * at, y), YELLOW, 3.0, true)
+		draw_line(Vector2(0, y), Vector2(size.x, y), Color(INK, 0.22), 4.0, true)
+		draw_line(Vector2(0, y), Vector2(size.x * at, y), Board.RED, 4.0, true)
 		for i in stops.size():
 			var p := Vector2(size.x * stops[i], y)
-			draw_circle(p, 6.0, Color.WHITE if i >= next else YELLOW)
-			draw_circle(p, 3.5, INK)
+			draw_circle(p, 6.0, INK if i >= next else Board.RED)
+			draw_circle(p, 3.0, Board.PLATE)
 		draw_circle(Vector2(size.x * at, y), 8.0, YELLOW)
 		draw_arc(Vector2(size.x * at, y), 8.0, 0, TAU, 24, INK, 2.0, true)
 
@@ -150,20 +170,25 @@ func _ready() -> void:
 
 	var left := _card(Vector2(0, 0), Vector2(24, 20), Vector2(292, 0))
 	_money = _label(left, 34, YELLOW)
-	_target = _label(left, 20, Color.WHITE)
+	Board.head(_money, 42)
+	_target = _label(left, 19, Board.SOFT)
 	_seats = _label(left, 20, Color.WHITE)
+	_seat_marks = Seats.new()
+	_seat_marks.custom_minimum_size = Vector2(0, 11)
+	left.add_child(_seat_marks)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	left.add_child(row)
 	_comfort_row = row
-	_label(row, 20, Color.WHITE).text = "Safety, comfort"
+	_label(row, 20, Color.WHITE).text = "Comfort"
 	_comfort = ProgressBar.new()
 	_comfort.show_percentage = false
-	_comfort.custom_minimum_size = Vector2(105, 6)
+	_comfort.custom_minimum_size = Vector2(105, 9)
+	_comfort.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_comfort.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_comfort_fill = _style(Help.c("62bd84"), 3)
+	_comfort_fill = _style(Help.c("62bd84"), 4)
 	_comfort.add_theme_stylebox_override("fill", _comfort_fill)
-	_comfort.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.2), 3))
+	_comfort.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.2), 4))
 	row.add_child(_comfort)
 	_smooth = _label(left, 20, Color.WHITE)
 	_job = _label(left, 20, Color.WHITE)
@@ -171,25 +196,56 @@ func _ready() -> void:
 	_radio = _label(left, 20, Color.WHITE)
 	_left = left.get_parent()
 
-	var mid := _card(Vector2(0.5, 0), Vector2(-240, 20), Vector2(480, 0))
-	_next = _label(mid, 26, Color.WHITE)
-	_next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_clock = _label(mid, 20, Color.WHITE)
-	_clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# The route board: the number, the next stage and how far it is.
+	var mid := _card(Vector2(0.5, 0), Vector2(-250, 16), Vector2(500, 0))
+	mid.get_parent().add_theme_stylebox_override("panel", Board.plate(9.0))
+	var board := HBoxContainer.new()
+	board.add_theme_constant_override("separation", 14)
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	mid.add_child(board)
+	_number = Board.Number.new(66.0)
+	board.add_child(_number)
+	var stage := VBoxContainer.new()
+	stage.add_theme_constant_override("separation", -2)
+	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage.alignment = BoxContainer.ALIGNMENT_CENTER
+	board.add_child(stage)
+	_next = _label(stage, 36, INK)
+	Board.head(_next, 38)
+	_next.clip_text = true
+	_clock = _label(stage, 20, Board.FADED)
+	_clock.clip_text = true
+	_far = _label(board, 34, INK)
+	Board.head(_far, 36)
+	_far.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_strip = RouteStrip.new()
-	_strip.custom_minimum_size = Vector2(440, 30)
+	_strip.custom_minimum_size = Vector2(440, 20)
 	mid.add_child(_strip)
 
-	_speed = Label.new()
-	_place(_speed, Vector2(0.5, 1), Vector2(-100, -112), Vector2(200, 66))
-	_speed.add_theme_font_size_override("font_size", 58)
-	_speed_unit = Label.new()
-	_place(_speed_unit, Vector2(0.5, 1), Vector2(-100, -46), Vector2(200, 28))
-	_speed_unit.add_theme_font_size_override("font_size", 20)
+	_dial = PanelContainer.new()
+	var face := Board.box(Color(INK, 0.78), 8)
+	face.content_margin_left = 16
+	face.content_margin_right = 8
+	face.content_margin_top = 4
+	face.content_margin_bottom = 4
+	_dial.add_theme_stylebox_override("panel", face)
+	_place(_dial, Vector2(0.5, 1), Vector2(-118, -98), Vector2(236, 78))
+	var dial := HBoxContainer.new()
+	dial.add_theme_constant_override("separation", 8)
+	_dial.add_child(dial)
+	_speed = _label(dial, 58, Color.WHITE)
+	Board.head(_speed, 64)
+	_speed.custom_minimum_size.x = 78.0
+	_speed_unit = _label(dial, 19, Board.SOFT)
 	_speed_unit.text = "km/h"
+	_speed_unit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_limit = LimitSign.new()
+	_limit.custom_minimum_size = Vector2(66, 66)
+	_limit.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	dial.add_child(_limit)
 	var card := _card(Vector2(0.5, 0), Vector2(-300, 218), Vector2(600, 0))
 	_offer = card.get_parent()
-	(_offer.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(INK, 0.88)
+	(_offer.get_theme_stylebox("panel") as StyleBoxFlat).bg_color = Color(INK, 0.94)
 	_offer_text = _label(card, 23, Color.WHITE)
 	_offer_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_offer_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -198,8 +254,7 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(0, 66)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 25)
-		for state: String in ["hover", "pressed"]:
-			b.add_theme_stylebox_override(state, _style(Color("4a525f"), 6))
+		Board.dress(b, false)
 		b.mouse_filter = Control.MOUSE_FILTER_IGNORE      # read in _input, so it works while a thumb holds the pedal
 		card.add_child(b)
 		_offer_buttons.append(b)
@@ -215,22 +270,20 @@ func _ready() -> void:
 	_fade_text.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_fade_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_fade_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_fade_text.add_theme_font_size_override("font_size", 38)
+	Board.head(_fade_text, 46)
 	_fade.add_child(_fade_text)
 	_root.add_child(_fade)
 	_fade.z_index = 5
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_msg = Label.new()
 	_place(_msg, Vector2(0.5, 0), Vector2(-400, 164), Vector2(800, 50))
-	_msg.add_theme_font_size_override("font_size", 34)
-	for l: Label in [_speed, _speed_unit, _msg]:
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_theme_color_override("font_outline_color", INK)
-		l.add_theme_constant_override("outline_size", 6)
+	Board.head(_msg, 40)
+	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_msg.add_theme_color_override("font_outline_color", INK)
+	_msg.add_theme_constant_override("outline_size", 9)
 
 	_panel = PanelContainer.new()
-	var st := _style(Color(INK, 0.9), 8)
-	st.set_content_margin_all(34)
+	var st := Board.plate(26.0, 8)
 	_panel.add_theme_stylebox_override("panel", st)
 	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -269,10 +322,7 @@ func _frac(s: float) -> float:
 
 
 func _style(col: Color, radius: int) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = col
-	b.set_corner_radius_all(radius)
-	return b
+	return Board.box(col, radius)
 
 
 func _place(c: Control, anchor: Vector2, offset: Vector2, sz: Vector2) -> void:
@@ -330,7 +380,7 @@ func _show_way() -> void:
 
 func _card(anchor: Vector2, offset: Vector2, sz: Vector2) -> VBoxContainer:
 	var pc := PanelContainer.new()
-	var st := _style(Color(INK, 0.58), 6)
+	var st := _style(Color(INK, 0.76), 8)
 	st.set_content_margin_all(14)
 	pc.add_theme_stylebox_override("panel", st)
 	_place(pc, anchor, offset, sz)
@@ -452,15 +502,21 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	if t.at_stage >= 0:
 		_next.text = t.route.stage_name(t.at_stage) + (": stop here" if p.kmh() >= 1.5 else ": loading")
 	else:
-		_next.text = "%s  %d m" % [t.route.stage_name(i), int(off / 10.0) * 10] + ("  (%d to drop)" % alight if alight > 0 else "")
+		_next.text = t.route.stage_name(i)
+	_number.show_road(t.route.id)
+	_far.visible = t.at_stage < 0
+	_far.text = "%d m" % (int(off / 10.0) * 10)
 	var left := int(ceilf(t.time_left()))
+	var off_here := ", %d get%s off" % [alight, "s" if alight == 1 else ""] if alight > 0 and t.at_stage < 0 else ""
 	_clock.visible = not t.due.is_empty()
-	_clock.text = "On time: %d:%02d left" % [left / 60, left % 60] if left >= 0 else "Late by %d:%02d" % [-left / 60, -left % 60]
-	_colour(_clock, Help.c("ffb3a8") if left < 0 else (YELLOW if left < 15 else Help.c("9df5b5")))
+	_clock.text = ("On time, %d:%02d left" % [left / 60, left % 60] if left >= 0 else "Late by %d:%02d" % [-left / 60, -left % 60]) + off_here
+	_colour(_clock, Help.c("b3261d") if left < 0 else (Color("8a5a00") if left < 15 else Help.c("1f7a45")))
 	var limit := Route.limit_at(p.s)
 	_speed.text = str(int(p.kmh()))
 	_colour(_speed, Help.c("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
-	_speed_unit.text = "km/h  (limit %d)" % limit
+	_limit.limit = limit
+	_seat_marks.visible = not t.free_drive
+	_seat_marks.show_seats(mini(t.aboard.size(), t.seats), t.seats)
 	if _sitting:
 		_target.visible = false
 		_smooth.visible = false
@@ -498,10 +554,9 @@ func sit(on: bool) -> void:
 	_left.position.y += 92.0 if on else -92.0
 	_target.visible = not on
 	_radio.visible = not on
-	for l: Label in [_speed, _speed_unit]:
-		var by := -232.0 if on else 232.0
-		l.offset_left += by
-		l.offset_right += by
+	var by := -232.0 if on else 232.0
+	_dial.offset_left += by
+	_dial.offset_right += by
 
 
 ## A place for a small card that may give way: under the money card or in the second column, clear of the other
@@ -569,8 +624,9 @@ func choose(text: String, buttons: Array, chosen := -1) -> void:
 			continue
 		b.text = buttons[i]
 		b.set_meta("lit", int(i == chosen))
-		b.add_theme_color_override("font_color", INK if i == chosen else Color.WHITE)
-		b.add_theme_stylebox_override("normal", _style(YELLOW if i == chosen else Color("39404b"), 6))
+		Board.dress(b, i == chosen)
+		if i != chosen:
+			b.remove_theme_font_override("font")
 	_offer.size = Vector2(600, 0)
 
 
@@ -631,7 +687,14 @@ func panel(title: String, lines: Array, button: String, second := "") -> void:
 	# A long bill is set tighter, so the button never leaves the screen.
 	var tight := lines.size() > 8
 	_panel_box.add_theme_constant_override("separation", 2 if tight else 10)
-	var h := _label(_panel_box, 38 if tight else 46, YELLOW)
+	var h := _label(_panel_box, 38 if tight else 46, INK)
+	Board.head(h, 40 if tight else 50)
+	var stripe := Board.box(YELLOW, 6)
+	stripe.content_margin_left = 18
+	stripe.content_margin_right = 18
+	stripe.content_margin_top = 4
+	stripe.content_margin_bottom = 6
+	h.add_theme_stylebox_override("normal", stripe)
 	h.text = title
 	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# A long bill gets two columns: how the sum came about, then the sum and what it means.
@@ -661,17 +724,20 @@ func panel(title: String, lines: Array, button: String, second := "") -> void:
 			var row := HBoxContainer.new()
 			box.add_child(row)
 			var big: bool = line.size() > 2
-			var a := _label(row, 32 if big else (23 if tight else 25), YELLOW if big else Color("d9dce2"))
+			var a := _label(row, 32 if big else (23 if tight else 25), INK if big else Board.FADED)
 			a.text = line[0]
 			a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var sum := _label(row, 32 if big else (23 if tight else 25), YELLOW if big else Color.WHITE)
+			var sum := _label(row, 32 if big else (23 if tight else 25), INK)
+			if big:
+				Board.head(a, 40)
+				Board.head(sum, 40)
 			sum.text = line[1]
 			if big and line[1].begins_with("KSh "):
 				_count_up(sum, int(line[1].trim_prefix("KSh ").replace(",", "")))
 		elif line is Dictionary:
 			_goal(box, line)
 		else:
-			var l := _label(box, 25, Color("d9dce2"))
+			var l := _label(box, 23 if tight else 25, Board.FADED)
 			l.text = line
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if long:
@@ -703,18 +769,10 @@ func helped() -> void:
 
 ## The next reward and how near it is.
 func _goal(box: Control, goal: Dictionary) -> void:
-	var l := _label(box, 25, Help.c("9df5b5"))
+	var l := _label(box, 25, Help.c("1f7a45"))
 	l.text = goal.text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var bar := ProgressBar.new()
-	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(0, 10)
-	bar.max_value = 1.0
-	bar.step = 0.001
-	bar.value = goal.part
-	bar.add_theme_stylebox_override("fill", _style(YELLOW, 5))
-	bar.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.18), 5))
-	box.add_child(bar)
+	box.add_child(Board.bar(goal.part, 10.0, true))
 
 
 ## The final sum runs up from nothing, a coin at a time.
@@ -733,11 +791,9 @@ func _count_up(l: Label, sum: int) -> void:
 func _panel_button(text: String, main: bool) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.add_theme_font_size_override("font_size", 32 if main else 26)
+	b.add_theme_font_size_override("font_size", 40 if main else 26)
 	b.custom_minimum_size = Vector2(0, 84 if main else 68)
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		b.add_theme_stylebox_override(state, _style((YELLOW if main else Color("39404b")) if state != "pressed" else Color("c98f12"), 6))
-	for c: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(c, INK if main else Color.WHITE)
+	Board.dress(b, main)
+	Board.springy(b)
 	_panel_box.add_child(b)
 	return b

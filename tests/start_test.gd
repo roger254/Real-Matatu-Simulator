@@ -152,7 +152,7 @@ func _help() -> void:
 	ok(p.in_gas and not p.in_brake and p.brake_cap == INF, "without the help the driver decides alone")
 	main._pause()
 	await frames(2)
-	ok(words(main.menu._box).contains("Settings and help"), "the help can be opened from the pause screen")
+	ok(words(main.menu._box).contains("Settings"), "the help can be opened from the pause screen")
 	main.help_ui.open()
 	main.help_ui._pick("safe", true)
 	ok(CareerUi.GOOD == Color("8fd0ff") and main.world.signs._lamps[0].green[0].material_override.albedo_color == Help.SAFE_LIGHTS.green, "safe colours reach the words and the traffic lights")

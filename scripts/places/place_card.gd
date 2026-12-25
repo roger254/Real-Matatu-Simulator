@@ -20,7 +20,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	add_to_group("cards")
-	var st := CareerUi.box(Color(Hud.INK, 0.8), 6)
+	var st := CareerUi.box(Color(Hud.INK, 0.86), 8)
 	st.set_content_margin_all(12)
 	add_theme_stylebox_override("panel", st)
 	var v := VBoxContainer.new()
