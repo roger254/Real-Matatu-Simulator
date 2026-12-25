@@ -34,6 +34,7 @@ var d := Route.BAY_D
 var track := 0.8              # from the middle of the car to its wheels
 var steer := 0.0
 var brake_time := 0.0
+var brake_cap := INF          # the braking help keeps it gentle
 var slowing := 0.0           # current braking force, m/s2
 var side_force := 0.0
 var locked := true
@@ -117,7 +118,7 @@ func step(dt: float) -> void:
 	var hold := minf(DIRT_GRIP * on_dirt, 1.0) if dirt else 1.0
 	if brk and speed > 0.05:
 		# Braking builds up while held: short presses are gentle, long ones throw passengers forward.
-		slowing = lerpf(3.0, brake, clampf(brake_time / 1.3, 0.0, 1.0)) * (minf(DIRT_BRAKE * on_dirt, 1.0) if dirt else 1.0)
+		slowing = lerpf(3.0, minf(brake, brake_cap), clampf(brake_time / 1.3, 0.0, 1.0)) * (minf(DIRT_BRAKE * on_dirt, 1.0) if dirt else 1.0)
 		speed = maxf(0.0, speed - slowing * dt)
 	elif brk and brake_time > 0.35:
 		speed = maxf(-3.5, speed - 2.5 * dt)

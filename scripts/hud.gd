@@ -62,7 +62,7 @@ class Pad extends Control:
 		var c := size * 0.5
 		draw_circle(c, r, Color(INK, 0.75 if down else 0.42))
 		draw_arc(c, r - 1.5, 0, TAU, 64, Color(1, 1, 1, 0.9 if down else 0.38), 2.0, true)
-		var w := {"gas": Color("8fe0ae"), "brake": Color("ff8f84")}.get(kind, Color(1, 1, 1, 0.92)) as Color
+		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84")}.get(kind, Color(1, 1, 1, 0.92)) as Color
 		var u := r * 0.34
 		match kind:
 			"left", "right":
@@ -146,7 +146,7 @@ func _ready() -> void:
 	_comfort.show_percentage = false
 	_comfort.custom_minimum_size = Vector2(150, 6)
 	_comfort.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_comfort_fill = _style(Color("62bd84"), 3)
+	_comfort_fill = _style(Help.c("62bd84"), 3)
 	_comfort.add_theme_stylebox_override("fill", _comfort_fill)
 	_comfort.add_theme_stylebox_override("background", _style(Color(1, 1, 1, 0.2), 3))
 	row.add_child(_comfort)
@@ -360,17 +360,17 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	_money.text = "KSh %d" % roundi(_shown)
 	_smooth.visible = not t.free_drive
 	_smooth.text = "Smooth driving x%.2f" % t.streak.times()
-	_smooth.add_theme_color_override("font_color", YELLOW if t.streak.steps >= Streak.MOST else (Color("9df5b5") if t.streak.steps > 0 else Color("c3c7ce")))
+	_smooth.add_theme_color_override("font_color", YELLOW if t.streak.steps >= Streak.MOST else (Help.c("9df5b5") if t.streak.steps > 0 else Color("c3c7ce")))
 	_job.visible = t.hustle != null
 	if t.hustle:
 		_job.text = t.hustle.line(t)
-		_job.add_theme_color_override("font_color", Color("9df5b5") if t.hustle.good(t) else Color("ff8a7e"))
+		_job.add_theme_color_override("font_color", Help.c("9df5b5") if t.hustle.good(t) else Help.c("ff8a7e"))
 	_target.text = "Your own matatu" if t.target == 0 else ("Owner's target: %d" % t.target if t.fares < t.target else "Target met. The rest is yours!")
 	_seats.text = "Seats: %d / %d" % [t.aboard.size(), t.seats]
-	_seats.add_theme_color_override("font_color", Color("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
+	_seats.add_theme_color_override("font_color", Help.c("ff8a7e") if t.aboard.size() > t.seats else Color.WHITE)
 	_pads["more"].visible = t.can_squeeze() and p.kmh() < 1.5
 	_comfort.value = t.comfort
-	_comfort_fill.bg_color = Color("62bd84") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Color("ef4b3f"))
+	_comfort_fill.bg_color = Help.c("62bd84") if t.comfort >= 70.0 else (YELLOW if t.comfort >= 40.0 else Help.c("ef4b3f"))
 	var i := mini(t.next_stage, Route.STAGE_S.size() - 1)
 	var off := maxf(0.0, Route.STAGE_S[i] - p.s)
 	var alight := 0
@@ -384,10 +384,10 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	var left := int(ceilf(t.time_left()))
 	_clock.visible = not t.due.is_empty()
 	_clock.text = "On time: %d:%02d left" % [left / 60, left % 60] if left >= 0 else "Late by %d:%02d" % [-left / 60, -left % 60]
-	_clock.add_theme_color_override("font_color", Color("ffb3a8") if left < 0 else (YELLOW if left < 15 else Color("9df5b5")))
+	_clock.add_theme_color_override("font_color", Help.c("ffb3a8") if left < 0 else (YELLOW if left < 15 else Help.c("9df5b5")))
 	var limit := Route.limit_at(p.s)
 	_speed.text = str(int(p.kmh()))
-	_speed.add_theme_color_override("font_color", Color("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
+	_speed.add_theme_color_override("font_color", Help.c("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
 	_speed_unit.text = "km/h  (limit %d)" % limit
 	_strip.at = _frac(p.s)
 	_strip.next = t.next_stage
@@ -398,7 +398,7 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 
 func show_radio(text: String, fits: bool) -> void:
 	_radio.text = text
-	_radio.add_theme_color_override("font_color", Color("9df5b5") if fits else Color("c3c7ce"))
+	_radio.add_theme_color_override("font_color", Help.c("9df5b5") if fits else Color("c3c7ce"))
 
 
 ## Where the card on the left ends, for whatever goes under it.
@@ -447,7 +447,7 @@ func refresh_roam(roam: Roam, fuel: int, fines: int) -> void:
 	_money.text = "Free roam"
 	_target.text = "%.1f km driven" % (roam.metres / 1000.0)
 	_seats.text = "Fuel: KSh %d" % fuel + ("   Fines: KSh %d" % fines if fines > 0 else "")
-	_seats.add_theme_color_override("font_color", Color("ff8a7e") if fines > 0 else Color.WHITE)
+	_seats.add_theme_color_override("font_color", Help.c("ff8a7e") if fines > 0 else Color.WHITE)
 	_next.text = _next.text.replace(": loading", "").replace(": stop here", "")
 
 
@@ -474,7 +474,7 @@ func fade(on: bool, text := "") -> void:
 
 func say(text: String, good: bool) -> void:
 	_msg.text = text
-	_msg.add_theme_color_override("font_color", Color("9df5b5") if good else Color("ffb3a8"))
+	_msg.add_theme_color_override("font_color", Help.c("9df5b5") if good else Help.c("ffb3a8"))
 	_msg_time = 2.2
 
 
@@ -543,11 +543,19 @@ func panel(title: String, lines: Array, button: String, second := "") -> void:
 	_panel_button(button, true).pressed.connect(func() -> void: start_pressed.emit())
 	if second != "":
 		_panel_button(second, false).pressed.connect(func() -> void: home_pressed.emit())
+	Help.grow(_panel_box, 640.0)
+
+
+## Larger text and safe colours reach what is always on the screen.
+func helped() -> void:
+	Help.grow(_game)
+	for id: String in _pads:
+		_pads[id].queue_redraw()
 
 
 ## The next reward and how near it is.
 func _goal(box: Control, goal: Dictionary) -> void:
-	var l := _label(box, 25, Color("9df5b5"))
+	var l := _label(box, 25, Help.c("9df5b5"))
 	l.text = goal.text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var bar := ProgressBar.new()

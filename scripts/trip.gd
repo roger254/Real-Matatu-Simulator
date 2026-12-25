@@ -165,6 +165,9 @@ func _place_hailers() -> void:
 
 
 func _hail(dt: float, p: Player) -> void:
+	# Waiting at a red light or behind other cars is not stopping for somebody.
+	if traffic_ahead or rules and rules.signs.stop_in(p.s + p.length * 0.5, 1, 0.0) < 45.0:
+		return
 	for h in hailers:
 		if absf(h.s - p.s) < 8.0 and p.kmh() < 1.5 and p.d < (-1.0 if Route.on_back(h.s) else -5.0) and aboard.size() < seats:
 			h.wait += dt
@@ -194,6 +197,8 @@ func _board(w: Dictionary, paid: int, p: Player) -> void:
 	boarded.emit(w.dest, paid)
 	sound.emit("coin")
 	message.emit("+ KSh %d fare" % paid, true)
+	for x in extras:
+		x.got_in(aboard.back())
 	var door := route.point(p.s - 0.6, p.d - 1.1, 0.1)
 	Vehicles.act(w.node, "run")
 	var tw := create_tween()

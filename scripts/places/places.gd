@@ -50,7 +50,11 @@ func step(dt: float) -> void:
 		f.step(dt)
 		if ask.is_empty():
 			ask = f.offer()
-	card.ask(ask)
+	# Offices and workshops are shut at night. By day the question moves aside for a passenger's card.
+	var t: Trip = main.trip
+	var taken: bool = t.riders != null and t.riders._panel != null and t.riders._panel.visible or t.extras.any(func(x: TripExtra) -> bool: return x.on_left())
+	card.aside(taken)
+	card.ask({} if main.night_shift else ask)
 
 
 func finish(r: Dictionary) -> void:

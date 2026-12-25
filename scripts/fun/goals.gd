@@ -8,8 +8,11 @@ static func nearest(c: Career) -> Dictionary:
 		return _money(c, "your driving licence", Career.LICENCE_COST)
 	if c.suspended > 0:
 		return {"text": "%d more shift%s and your licence is back" % [c.suspended, "" if c.suspended == 1 else "s"], "part": 0.0, "now": false}
+	# Any vehicle needs the SACCO's trust first; the dream decides what the money is for.
+	if c.dream != "" and (c.is_owner() or c.trust >= Career.TRUST_NEEDED or c.money < Dream.cost(c, c.dream) or c.dream.begins_with("home:")):
+		return _money(c, Dream.what(c), Dream.cost(c, c.dream))
 	if not c.is_owner():
-		var need := c.deposit(CarData.FIRST)
+		var need := c.deposit(CarData.FIRST) if c.dream == "" else Dream.cost(c, c.dream)
 		if c.money >= need and c.trust < Career.TRUST_NEEDED:
 			var n := Career.TRUST_NEEDED - c.trust
 			return {"text": "%d more good trip%s and your own matatu is yours" % [n, "" if n == 1 else "s"], "part": c.trust / float(Career.TRUST_NEEDED), "now": false}
