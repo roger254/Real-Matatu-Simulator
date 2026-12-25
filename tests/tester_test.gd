@@ -92,6 +92,8 @@ func _initialize() -> void:
 		if s.name == "A trip left waiting":
 			ok(not TripSave.peek(main.career).is_empty(), "the stopped trip is waiting")
 			kind = ""
+		if s.group == "Driving tests":
+			kind = "drive"
 		var there: bool = main.career_ui.visible or main.garage.visible if kind == "" else not (main.career_ui.visible and main.state == main.MENU)
 		ok(there and main.career.path == SLOT, "%s: %s" % [s.group, s.name])
 	print("%d scenes in %.0f s" % [scenes.size(), (Time.get_ticks_msec() - began) / 1000.0])

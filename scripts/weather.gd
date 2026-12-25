@@ -100,8 +100,8 @@ static func rolls_rain(trips: int, shifts: int) -> bool:
 
 
 ## Call after the car, the trip and the light are set up.
-func begin() -> void:
-	raining = rolls_rain(main.career.trips, main.career.shifts)
+func begin(dry := false) -> void:
+	raining = not dry and rolls_rain(main.career.trips, main.career.shifts)
 	damage = 0.0
 	bent = false
 	main.player.wet = raining

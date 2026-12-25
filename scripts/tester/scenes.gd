@@ -36,6 +36,9 @@ static func all() -> Array[Dictionary]:
 	out.append(scene("Road", "Animals by the park", "Langata Road beside the national park.", {"point": "owner", "kind": "drive", "route": "rongai", "after": func(m: Node) -> void: at(m, first("park") + 20.0, 12.0)}))
 	out.append(scene("Road", "Tea hills", "The climb to Limuru.", {"point": "fleet", "kind": "drive", "route": "limuru", "after": func(m: Node) -> void: at(m, first("tea") + 20.0, 13.0)}))
 	out.append(scene("Road", "Into the last stage", "A full matatu, 120 metres from the end of the trip.", {"kind": "drive", "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
+	out.append(scene("Road", "Driver's view", "From behind the wheel of your own matatu.", {"point": "owner", "kind": "drive", "after": func(m: Node) -> void:
+		at(m, Route.STAGE_S[1] + 60.0, 9.0)
+		m.cam_mode = 3}))
 	out.append(scene("Road", "Night shift", "Dark roads, tired eyes and night passengers.", {"kind": "night"}))
 	out.append(scene("Road", "Night shift, very tired", "The fourth night in a row. Tea helps.", {"kind": "night", "after": func(m: Node) -> void:
 		at(m, Route.STAGE_S[1] + 40.0, 10.0)
@@ -59,6 +62,9 @@ static func all() -> Array[Dictionary]:
 		out.append(scene("Passengers", "Left behind: %s" % LostFound.THINGS[id].what.to_lower(), "Keep it or take it back.", {"before": func(c: Career) -> void: c.lost.found = id}))
 	for id: String in Hustle.ALL:
 		out.append(scene("Side jobs", Hustle.ALL[id][0], Hustle.ALL[id][1], {"kind": "drive", "before": func(c: Career) -> void: c.hustle = id, "hustle": id}))
+
+	for i in SkillTests.TESTS.size():
+		out.append(scene("Driving tests", SkillTests.TESTS[i][0], SkillTests.TESTS[i][1], {"point": "owner", "after": func(m: Node) -> void: m.places.tests.start(i)}))
 
 	# ---- Story
 	for i in Chapters.ALL.size():
@@ -93,7 +99,24 @@ static func all() -> Array[Dictionary]:
 		at(m, Route.STAGE_S[-1] - 120.0, 0.0)
 		m.weather.damage = 9.0
 		finish(m)}))
-	out.append(scene("Trouble", "Broken down", "Your matatu won't start until it is repaired.", {"point": "owner", "before": func(c: Career) -> void: c.cars[0].wear = 97.0}))
+	for what: String in Breakdowns.WORDS:
+		out.append(scene("Trouble", Breakdowns.WORDS[what], "On the road, with passengers. Fix it yourself or pay a mechanic.", {"point": "owner", "kind": "drive", "after": func(m: Node) -> void:
+			at(m, Route.STAGE_S[2] + 80.0, 4.0)
+			m.places.breakdown.fail(what)}))
+	for what: Array in [["spare", "Help a crew: spare tyre"], ["tow", "Help a crew: tow them"], ["crew", "Help a crew: give them a lift"]]:
+		out.append(scene("Trouble", what[1], "Another matatu is stuck at the roadside just ahead. Stop beside it.", {"point": "owner", "kind": "drive", "after": func(m: Node) -> void:
+			var help: RoadHelp = m.places.help
+			for i in 20:
+				# Further on than where the road to take a back road is offered.
+				help._find_place()
+				if help._s > Route.turn_off(1) + 40.0:
+					break
+			at(m, help._s - 24.0, 3.0)
+			if help._car:
+				help._car.queue_free()
+			help._strand(what[0])
+			m.trip.aboard.resize(6)}))
+	out.append(scene("Trouble", "Too worn to drive", "Your matatu won't start until it is repaired.", {"point": "owner", "before": func(c: Career) -> void: c.cars[0].wear = 97.0}))
 	out.append(scene("Trouble", "Licence suspended", "Too many demerit points. Back to conductor's shifts.", {"point": "owner", "before": func(c: Career) -> void:
 		c.points = 11
 		c.served = 10

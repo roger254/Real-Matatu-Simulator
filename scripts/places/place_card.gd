@@ -18,6 +18,7 @@ func _init() -> void:
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
+	add_to_group("cards")
 	var st := CareerUi.box(Color(Hud.INK, 0.8), 6)
 	st.set_content_margin_all(12)
 	add_theme_stylebox_override("panel", st)
@@ -49,6 +50,7 @@ func ask(q: Dictionary) -> void:
 		return
 	_act = q.act
 	_words.text = q.text
+	_buttons[0].get_parent().visible = not q.buttons.is_empty()
 	for i in _buttons.size():
 		_buttons[i].visible = i < q.buttons.size()
 		if _buttons[i].visible:

@@ -48,6 +48,7 @@ var _comfort_fill: StyleBoxFlat
 var _target: Label
 var _msg: Label
 var _msg_time := 0.0
+var _sitting := false         # the driver's view
 var _strip: RouteStrip
 var _panel: PanelContainer
 var _panel_box: VBoxContainer
@@ -190,6 +191,7 @@ func _ready() -> void:
 		_offer_buttons.append(b)
 	_offer_button = _offer_buttons[0]
 	_offer.visible = false
+	_offer.add_to_group("cards")
 	_fade = ColorRect.new()
 	_fade.color = INK
 	_fade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -389,6 +391,11 @@ func refresh(dt: float, t: Trip, p: Player) -> void:
 	_speed.text = str(int(p.kmh()))
 	_speed.add_theme_color_override("font_color", Help.c("ff6a5e") if p.kmh() > limit + 1.0 else Color.WHITE)
 	_speed_unit.text = "km/h  (limit %d)" % limit
+	if _sitting:
+		_target.visible = false
+		_smooth.visible = false
+		_radio.visible = false
+		_left.size.y = 0.0
 	_strip.at = _frac(p.s)
 	_strip.next = t.next_stage
 	_strip.queue_redraw()
@@ -405,6 +412,40 @@ func show_radio(text: String, fits: bool) -> void:
 func left_bottom() -> float:
 	_left.size.y = 0.0
 	return _left.position.y + _left.get_combined_minimum_size().y
+
+
+## In the driver's seat the mirror hangs behind the money card and the wheel behind the speed, so both make room.
+func sit(on: bool) -> void:
+	if on == _sitting:
+		return
+	_sitting = on
+	_left.position.y += 92.0 if on else -92.0
+	_target.visible = not on
+	_radio.visible = not on
+	for l: Label in [_speed, _speed_unit]:
+		var by := -232.0 if on else 232.0
+		l.offset_left += by
+		l.offset_right += by
+
+
+## A place for a small card that may give way: under the money card or in the second column, clear of the other
+## cards and of the steering arrows. Vector2.INF when there is none.
+func free_spot(card: Control) -> Vector2:
+	var sz := card.get_combined_minimum_size()
+	var low := _root.size.y - 200.0
+	var taken: Array[Rect2] = []
+	for c: Control in get_tree().get_nodes_in_group("cards"):
+		if c != card and c.is_visible_in_tree():
+			taken.append(c.get_global_rect().grow(6.0))
+	for x: float in [_left.position.x, _left.position.x + 316.0]:
+		var spot := Rect2(Vector2(x, left_bottom() + 10.0), sz)
+		for i in 4:
+			for r in taken:
+				if r.intersects(spot):
+					spot.position.y = r.end.y + 4.0
+		if spot.end.y <= low and not taken.any(func(r: Rect2) -> bool: return r.intersects(spot)):
+			return spot.position
+	return Vector2.INF
 
 
 ## The stages have moved: another route, or a back road.
@@ -465,7 +506,7 @@ func fade(on: bool, text := "") -> void:
 func say(text: String, good: bool) -> void:
 	_msg.text = text
 	_msg.add_theme_color_override("font_color", Help.c("9df5b5") if good else Help.c("ffb3a8"))
-	_msg_time = 2.2
+	_msg_time = Help.reading(2.2)
 
 
 func show_game(on: bool) -> void:
