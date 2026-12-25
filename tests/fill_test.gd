@@ -30,7 +30,7 @@ func _initialize() -> void:
 	main.career.licensed = true
 	await _fill()
 	await _requests()
-	main.career_ui.work_pressed.emit("conduct")
+	main._on_work("conduct")
 	await frames(2)
 	ok(main.trip.extras.is_empty(), "a conductor shift stays as it was")
 	print("%d failed" % bad)
@@ -38,7 +38,7 @@ func _initialize() -> void:
 
 
 func _fill() -> void:
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	var t: Trip = main.trip
 	var f: FillOrGo = extra(FillOrGo)
 	await frames(60)
@@ -61,7 +61,7 @@ func _fill() -> void:
 
 
 func _requests() -> void:
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	var t: Trip = main.trip
 	var q: Requests = extra(Requests)
 	await frames(360)

@@ -55,7 +55,7 @@ func _initialize() -> void:
 	root.add_child(main)
 	await frames(5)
 	main.career.licensed = true
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await frames(70)
 	var walkers: Walkers = main.world.find_children("*", "Walkers", true, false)[0]
 	ok(walkers._people.size() > 60, "%d people walk along the road" % walkers._people.size())

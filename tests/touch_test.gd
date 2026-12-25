@@ -37,7 +37,7 @@ func _run() -> void:
 	main.career.licensed = true
 	var p: Player = main.player
 	ok(p.kmh() == 0.0, "matatu waits at the stage")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	p = main.player
 	await frames(400)
 	ok(main.trip.aboard.size() == 9, "nine passengers board while parked")
@@ -65,7 +65,7 @@ func _run() -> void:
 	var at := p.s
 	await frames(60)
 	ok(p.s == at, "nothing moves while paused")
-	main.hud._panel_box.get_child(-2).pressed.emit()      # the last one stops the trip
+	main.menu.carry_on()
 	ok(main.state == 1, "carries on after a pause")
 	print("%d failed" % bad)
 	quit(1 if bad else 0)

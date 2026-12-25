@@ -16,6 +16,9 @@ var breakdown := Breakdowns.new()
 var help := RoadHelp.new()
 var best := BestTrip.new()
 var tests := SkillTests.new()
+var guide := Guide.new()
+var repair := RepairShop.new()
+var yours := YourPlaces.new()
 var all: Array[Place] = []
 var props: Node3D            # what the features put on the current road
 var playing := false          # false during conductor shifts and for the test driver
@@ -26,7 +29,7 @@ func setup(m: Node) -> void:
 	career = m.career
 	card = PlaceCard.new()
 	main.hud._game.add_child(card)
-	for id: String in ["breakdown", "help", "panya", "mending", "fuel", "stages", "stickers", "inspection", "best", "tests"]:
+	for id: String in ["breakdown", "help", "best", "guide", "panya", "mending", "fuel", "repair", "stages", "stickers", "inspection", "tests", "yours"]:
 		var f: Place = get(id)
 		f.key = id
 		f.hub = self

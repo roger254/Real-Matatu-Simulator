@@ -79,7 +79,7 @@ func _initialize() -> void:
 	await snap("work")
 	for day: Array in [["lights", 0], ["flags", 1811851200 - 1798185600]]:
 		Story.test_now = 1798185600 + int(day[1])
-		main.career_ui.work_pressed.emit("drive")
+		main._on_work("drive")
 		await play(20)
 		main.player.s = Route.STAGE_S[1] - 38.0
 		main.player.d = Route.LANE_OUTER
@@ -92,7 +92,7 @@ func _initialize() -> void:
 		main.town.step(0.1)
 		await snap("street_" + day[0])
 		main._menu()
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await play(5)
 	c.story.told.assign([])
 	c.story.jobs.slots.assign([{"id": "eggs", "done": 1, "pay": 320}, {"id": "clean", "done": 2, "pay": 390}, {"id": "tips", "done": 149, "pay": 260}])

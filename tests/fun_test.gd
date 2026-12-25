@@ -77,6 +77,7 @@ func _offers() -> void:
 	main._menu()
 	main.career_ui._drive()
 	ok(main.state == 0 and main.career_ui._picking, "later trips ask first")
+	TripSave.drop(main.career)
 	HustleUi.go(main.career_ui, Hustle.offers(c)[0])
 	ok(main.state == 1 and main.trip.hustle.id == Hustle.offers(c)[0], "and then drive with the job")
 
@@ -84,6 +85,7 @@ func _offers() -> void:
 func _with(id: String) -> void:
 	main.career.trips = maxi(1, main.career.trips)
 	main._menu()
+	TripSave.drop(main.career)
 	HustleUi.go(main.career_ui, id)
 	await frames(2)
 
@@ -177,6 +179,7 @@ func _result() -> void:
 	ok(words.contains("Mama with ten chickens") and words.contains("x1.12") and words.contains("deposit"), "and the bill names them and the next goal")
 	main.hud.start_pressed.emit()
 	ok(main.state == 0 and main.career_ui._picking and c.hustle == "", "one more trip goes straight to new offers")
+	TripSave.drop(main.career)
 	HustleUi.go(main.career_ui, "")
 	main.trip._finish()
 	main.hud.home_pressed.emit()

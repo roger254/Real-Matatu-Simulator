@@ -87,7 +87,7 @@ func _initialize() -> void:
 	main.career_ui.open("work")
 	main.career_ui._scroll.scroll_vertical = 0
 	await snap("work")
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 	await play(20)
 	main.player.s = Route.STAGE_S[1] - 14.0
 	main.player.d = Route.LANE_OUTER
@@ -97,7 +97,7 @@ func _initialize() -> void:
 	await play(3)
 	await snap("bay")
 	main._menu()
-	main.career_ui.work_pressed.emit("convoy3")
+	main._on_work("convoy3")
 	await play(2)
 	var auto := AutoDriver.new()
 	auto.npc = true

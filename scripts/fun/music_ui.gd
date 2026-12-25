@@ -45,7 +45,7 @@ func setup(m: Node) -> void:
 
 
 func _process(_dt: float) -> void:
-	_open.visible = OwnFiles.can_pick() and not is_open() and not main.area.is_open() and not main.help_ui.is_open() and main.career_ui.visible
+	_open.visible = OwnFiles.can_pick() and not is_open() and not main.area.is_open() and not main.help_ui.is_open() and not main.menu.is_open() and main.career_ui.visible
 
 
 func is_open() -> bool:

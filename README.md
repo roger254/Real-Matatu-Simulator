@@ -16,6 +16,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/hud.gd` buttons and screens; `main.gd` ties it together
 - `scripts/career/career.gd` job, money, cars, loans, garages, crews, property, driving record and saving (tune prices here)
 - `scripts/career/career_ui.gd` the screen between trips; `conductor_game.gd` the fare and change game; `cabin.gd` the inside of the matatu, with seated passengers
+- `scripts/game_menu.gd` the menu behind the pause button, in every kind of drive. A new page gets a line in `_draw_page`; what is lost by leaving is said in `_loss`
 - `scripts/weather.gd` rain: how often, grip, puddles over `Route.POTHOLES`, and damage to the car (tune at the top). `shaders/rain.gdshader`, `splash.gdshader` and `puddle.gdshader` draw it; `street.gdshader` reads the global `wet`
 - `scripts/fun/` what makes a trip worth repeating: `hustle.gd` side jobs before a trip, `streak.gd` pay for smooth driving, `goals.gd` the nearest reward on the result screen, `radio.gd` music and the time of day, `opening.gd` the first minute of a new career, `dream.gd` the pinned goal, `help.gd` driving help and colours, `trip_save.gd` stop and carry on with a trip
 - `scripts/tester/` the tester menu: start anywhere in the career, set up a drive, or open a scene, in a career file of its own. `scenes.gd` lists the scenes. Public builds leave the folder out, so no other script may name its classes
@@ -47,6 +48,8 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --headless --fixed-fps 60 -s tests/story_test.gd` checks the phone and the story on chosen dates; `tests/story_shots.gd -- DIR` takes pictures of them
 - `tests/empire_test.gd` checks the long game's rules and both new cities, `tests/convoy_test.gd` drives a convoy, and `tests/empire_shots.gd -- DIR` takes pictures
 - `godot --headless --fixed-fps 60 -s tests/start_test.gd` checks the opening, the pinned dream, the driving help and a stopped trip; `tests/start_shots.gd` takes their pictures
+- `godot --headless --fixed-fps 60 -s tests/menu_test.gd` checks the pause menu in every kind of drive, with pictures like the map test
+- `godot --headless --fixed-fps 60 -s tests/steady_test.gd` damages trip files, calls at bad moments and presses anything in random scenes; `-- 400 7` presses through 400 scenes with seed 7
 - `godot --headless --fixed-fps 60 -s tests/tester_test.gd` opens every career point and scene of the tester menu; `tests/tester_shots.gd -- DIR [part of a scene's name ...]` takes pictures of the scenes named
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
 - `godot --headless --fixed-fps 60 -- --autodrive --trips=2 [--style=rude]` drives whole trips by itself

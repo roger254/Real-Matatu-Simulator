@@ -120,7 +120,7 @@ func _saving() -> void:
 
 func _start(main: Node, anyone: bool) -> void:
 	main.career.standing.anyone = anyone
-	main.career_ui.work_pressed.emit("drive")
+	main._on_work("drive")
 
 
 func _play() -> void:

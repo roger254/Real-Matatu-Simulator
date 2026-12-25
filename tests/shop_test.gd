@@ -283,6 +283,16 @@ func _game() -> void:
 	again.load_save()
 	ok(again.workshop.fit(again.car_by(car.uid)).graphic == "leso", "and is saved with the car")
 
+	# The menu behind the pause button leads to the shop too.
+	main._on_work("drive")
+	main._pause()
+	await frames()
+	main.menu._root.find_child("Shop", true, false).pressed.emit()
+	ok(s.is_open() and main.menu.is_open(), "the pause menu opens the shop over the drive")
+	main._back()
+	ok(not s.is_open() and main.menu.is_open(), "and back leads to the menu again")
+	main.stop_drive()
+
 	# Children.
 	Ads.answer(Time.get_date_dict_from_system().year - 10)
 	await frames()

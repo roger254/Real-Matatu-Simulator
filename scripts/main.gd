@@ -44,12 +44,15 @@ var quality := Quality.new()
 var take_turns := false       # the test driver takes every back road
 var _crews := 0              # vehicles following in a convoy, 0 on other drives
 var roam: Roam                # set while driving freely
+var next_page := "work"       # the page the menu opens on after this drive
 var _choice := -1
 var _turning := false
 var _shift_next := false      # as the conductor, while you may not drive
 var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
+var menu: GameMenu            # behind the pause button
+var _away := false            # the phone was put away while the road changed
 var music_ui: MusicUi
 var shop: ShopUi
 var _day_over := false       # the trip just driven ended a working day
@@ -147,7 +150,7 @@ func _ready() -> void:
 	career_ui = CareerUi.new()
 	add_child(career_ui)
 	career_ui.setup(career)
-	career_ui.work_pressed.connect(_on_work)
+	career_ui.work_pressed.connect(_wanted)
 	conductor = ConductorGame.new()
 	add_child(conductor)
 	conductor.setup()
@@ -158,7 +161,7 @@ func _ready() -> void:
 	add_child(otis)
 	MapData.roads()              # before the first trip: it borrows the numbers in Route
 	mini = MiniMap.new()
-	mini.tapped.connect(_open_map)
+	mini.tapped.connect(func() -> void: _open_map())
 	hud._game.add_child(mini)
 	area = AreaMap.new()
 	add_child(area)
@@ -171,6 +174,11 @@ func _ready() -> void:
 	add_child(places)
 	places.setup(self)
 	area.places = places
+	menu = GameMenu.new()
+	add_child(menu)
+	menu.setup(self)
+	conductor.menu_pressed.connect(_pause)
+	mini.guide = places.guide
 	help_ui = HelpUi.new()
 	add_child(help_ui)
 	help_ui.setup(self)
@@ -214,7 +222,9 @@ func _menu() -> void:
 	state = MENU
 	hud.show_game(false)
 	hud._panel.visible = false
-	career_ui.open()
+	menu.close()
+	career_ui.open(next_page)
+	next_page = "work"
 
 
 func _new_trip(conducting := false) -> void:
@@ -377,7 +387,7 @@ func _junction() -> void:
 	elif route.is_panya(from):
 		hud.offer("%s is %s ahead. You know a short cut here." % [Route.ALL[route.id].road, jams.report(from)], "Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	else:
-		hud.offer("%s is %s ahead. %s is longer and rough, but it may be quicker." % [Route.ALL[route.id].road, jams.report(from), back[0]],
+		hud.offer("%s is %s ahead. %s is longer and rough%s." % [Route.ALL[route.id].road, jams.report(from), back[0], "" if jams.report(from) == "moving well" else ", but it may be quicker"],
 			"Turning into %s" % back[0] if _turning else "Take %s" % back[0], _turning)
 	if _turning and player.s > Route.turn_off(from) - 2.0:
 		_take_back_road(from, back[0])
@@ -390,6 +400,8 @@ func _ways_on() -> bool:
 		_choice = -1
 		return false
 	var ways := Roam.ways(route)
+	if _choice < 0:
+		_choice = places.guide.pick(ways)
 	hud.choose("You are reaching %s. Where to?" % route.stage_name(Route.STAGE_S.size() - 1), ways.map(func(w: Dictionary) -> String: return w.text), _choice)
 	if _choice >= 0 and player.s > end + 20.0 or player.s > end + 60.0:
 		roam.take(ways[maxi(_choice, 0)])
@@ -419,8 +431,7 @@ func _next_road(label: String) -> void:
 	player.locked = false
 	player.speed = speed
 	await get_tree().process_frame
-	if state == TURNING:
-		state = DRIVING
+	_turned()
 	hud.fade(false)
 
 
@@ -455,8 +466,7 @@ func _take_back_road(from: int, label: String) -> void:
 	_cam_yaw = player.yaw
 	_camera(1.0)
 	await get_tree().process_frame
-	if state == TURNING:
-		state = DRIVING
+	_turned()
 	hud.fade(false)
 
 
@@ -506,15 +516,14 @@ func _second_pressed() -> void:
 	if state == RESULT:
 		_panel_pressed(true)
 	elif opening:
+		menu.close()
 		_wake_up()
 	elif roam:
+		menu.close()
 		_go_home()
 	else:
 		# The trip was written down when the game paused.
-		night_shift = false
-		career.hustle = ""
-		_new_trip()
-		_menu()
+		stop_drive()
 
 
 func _dream() -> void:
@@ -570,6 +579,7 @@ func _panel_pressed(home := false) -> void:
 		elif again:
 			career_ui.open_offers()
 	elif state == PAUSED:
+		menu.close()
 		state = _paused_from
 		hud.show_game(state == DRIVING)
 		conductor.visible = state == CONDUCTING
@@ -577,9 +587,45 @@ func _panel_pressed(home := false) -> void:
 		_on_start()
 
 
+## Work picked on the menu. Another trip would end the one that waits, so the player is asked first.
+func _wanted(kind: String) -> void:
+	var saved := TripSave.peek(career) if kind in ["drive", "night"] else {}
+	if not TripSave.keeps(career, saved):
+		_on_work(kind)
+		return
+	var fine := TripSave.fines(saved)
+	menu.ask("Your trip to %s is still waiting" % saved.to, "Starting another one ends it. Nobody pays for it%s." % (", and the fines of %s stay" % CareerUi.ksh(fine) if fine > 0 else ""),
+		"End that trip", _on_work.bind(kind), "Keep it", func() -> void:
+			menu.close()
+			career_ui.open())
+
+
+## Ends whatever is being driven and stands at the menu. A trip is kept, see TripSave.
+func stop_drive() -> void:
+	menu.close()
+	if opening:
+		opening = null
+	elif conductor.trip == trip and _paused_from == CONDUCTING:
+		conductor.stop()
+	elif roam:
+		_go_home()
+		_panel_pressed(true)
+		return
+	_crews = 0
+	night_shift = false
+	career.hustle = ""
+	_new_trip()
+	_menu()
+
+
 func _on_work(kind: String) -> void:
 	career_ui.close()
 	roam = Roam.new() if kind == "roam" else null
+	places.guide.look()
+	if roam and places.guide.way.has("legs"):
+		var leg: Dictionary = places.guide.way.legs[0]      # start on the road the map shows
+		roam.road = leg.road
+		roam.back = leg.to < leg.from
 	_crews = int(kind.trim_prefix("convoy")) if kind.begins_with("convoy") else 0
 	night_shift = kind == "night"
 	var saved := TripSave.peek(career) if kind == "resume" else {}
@@ -617,8 +663,19 @@ func _on_start() -> void:
 	hud.show_game(true)
 
 
+## The new road is there. If the phone was put away meanwhile, the game waits for its player.
+func _turned() -> void:
+	if state == TURNING:
+		state = DRIVING
+		if _away:
+			_pause()
+	_away = false
+
+
 func _pause() -> void:
 	if state == TURNING:
+		_save_trip()
+		_away = opening == null
 		return
 	if state == DRIVING or state == CONDUCTING:
 		_save_trip()
@@ -626,13 +683,19 @@ func _pause() -> void:
 		state = PAUSED
 		conductor.visible = false
 		sfx.engine(false)
-		hud.panel("Paused", ["Steer with the arrows on the left. The triangle drives, the square brakes, and holding the square when stopped reverses.",
-			"The arrow button turns you round. At the end of a road you choose where to go next." if roam else "Pull into the marked bay on the left at each stage to load passengers."], "Carry on", "Go home" if roam else ("Skip this" if opening else ("Stop for now" if _paused_from == DRIVING else "")))
+		hud.show_game(false)
+		hud._panel.visible = false
+		menu.open()
 
 
-func _open_map() -> void:
-	if state == DRIVING:
-		_paused_from = state
+## Opens the area map, on one of its pages if you name it. Also from the pause menu of a drive.
+func _open_map(tab := "") -> void:
+	if opening or places.tests.running >= 0:
+		return
+	if tab != "":
+		area.tab = tab
+	if state == DRIVING or state == PAUSED and _paused_from == DRIVING:
+		_paused_from = DRIVING
 		state = PAUSED
 		sfx.engine(false)
 		hud.show_game(false)
@@ -660,7 +723,7 @@ func _notification(what: int) -> void:
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED:
 			# Android may close the game any time after this.
-			if hud and state in [DRIVING, CONDUCTING]:
+			if hud and state in [DRIVING, CONDUCTING, TURNING]:
 				_pause()
 			elif hud and state == PAUSED and _paused_from == DRIVING:
 				_save_trip()
@@ -674,7 +737,9 @@ func _notification(what: int) -> void:
 
 ## The back button of the phone closes whatever is open, and leaves the game only from the menu.
 func _back() -> void:
-	if shop.is_open():
+	if tester and tester.is_open():
+		tester.close()
+	elif shop.is_open():
 		shop.close()
 	elif help_ui.is_open():
 		help_ui.close()
@@ -683,9 +748,13 @@ func _back() -> void:
 	elif state in [DRIVING, CONDUCTING]:
 		_pause()
 	elif state == PAUSED:
-		_panel_pressed()
+		# Without the panel something else is on top, such as a repair, and that has to be finished.
+		if menu.is_open():
+			_panel_pressed()
 	elif state == RESULT:
 		_panel_pressed(true)
+	elif state == MENU and menu.is_open():
+		menu.close()
 	elif state == MENU and garage.visible:
 		garage.close()
 	elif state == MENU:
