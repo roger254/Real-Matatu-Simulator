@@ -18,10 +18,12 @@ EMU=$!
 trap 'kill $EMU 2>/dev/null || true' EXIT
 timeout 300 "$ADB" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { echo "The emulator did not start"; tail -40 "$OUT/emulator.txt"; exit 1; }
 echo "The emulator is up"
+# Android is still settling its screen settings then, and Godot closes when they change under it.
+sleep 30
 "$ADB" install "$APK"
 "$ADB" logcat -c
 "$ADB" shell monkey -p $ID -c android.intent.category.LAUNCHER 1 > /dev/null
-PID=; TAPPED=
+PID=; TAPPED=; AGAIN=
 for i in $(seq 1 36); do
 	# Android's own question about notices, answered the way a player does.
 	if [ -z "$TAPPED" ] && "$ADB" logcat -d | grep -q "PHONE asking"; then
@@ -35,6 +37,10 @@ for i in $(seq 1 36); do
 	sleep 15
 	NOW=$("$ADB" shell pidof $ID || true)
 	echo "After $((i * 15)) seconds: process ${NOW:-gone}"
+	if [ -z "$NOW" ] && [ "$i" = 1 ] && [ -z "$AGAIN" ] && "$ADB" logcat -d | grep -q "Destroying GodotActivity" && ! "$ADB" logcat -d | grep -qE "FATAL EXCEPTION|F DEBUG"; then
+		echo "Android started the screen anew and Godot closed without an error. One more go."
+		AGAIN=1; "$ADB" shell monkey -p $ID -c android.intent.category.LAUNCHER 1 > /dev/null; continue
+	fi
 	[ -n "$NOW" ] && [ "${PID:-$NOW}" = "$NOW" ] || { "$ADB" logcat -d > "$OUT/log.txt"; grep -E "FATAL|F DEBUG|AndroidRuntime|godot" "$OUT/log.txt" | tail -60; echo "The game stopped"; exit 1; }
 	PID=$NOW
 done
