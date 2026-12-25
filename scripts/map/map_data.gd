@@ -5,8 +5,6 @@ extends RefCounted
 ## Optional in Route.ALL: "bearing", the compass direction of the far end in degrees. Without it the road takes the widest gap.
 
 const STEP := 20.0
-const PLOT := 34.0            # metres between houses along the road
-const CLEAR := 34.0           # houses keep this far from every road
 
 
 class Road:
@@ -145,14 +143,26 @@ static func along(line: PackedVector2Array, f: float) -> Vector2:
 
 ## Where a place on the trip being driven lies on the map, whichever way the trip goes and also on a back road.
 static func place(route: Route, s: float) -> Vector2:
-	var r := road(route.id)
-	var n := r.stage_s.size()
-	var back: Dictionary = {}
-	if route.detour >= 0:
-		back = r.backs.get(n - 2 - route.detour if route.reversed_trip else route.detour, {})
+	var back := _back_of(route)
 	if not back.is_empty() and Route.on_detour(s):
 		var t := (s - Route.BACK[0]) / (Route.BACK[1] - Route.BACK[0])
 		return along(back.line, (1.0 - t if route.reversed_trip else t) * (back.line.size() - 1))
+	return road(route.id).at(main_s(route, s))
+
+
+## The back road this trip has taken, or nothing.
+static func _back_of(route: Route) -> Dictionary:
+	if route.detour < 0:
+		return {}
+	var r := road(route.id)
+	return r.backs.get(r.stage_s.size() - 2 - route.detour if route.reversed_trip else route.detour, {})
+
+
+## The same place measured along the main road from its first stage. On a back road it is the point beside you.
+static func main_s(route: Route, s: float) -> float:
+	var r := road(route.id)
+	var n := r.stage_s.size()
+	var back := _back_of(route)
 	# Between two known places the map runs evenly.
 	var known: Array[Vector2] = []
 	for i in n:
@@ -163,47 +173,8 @@ static func place(route: Route, s: float) -> Vector2:
 	known.sort()
 	var way := -1.0 if route.reversed_trip else 1.0
 	if s <= known[0].x:
-		return r.at(known[0].y + (s - known[0].x) * way)
+		return known[0].y + (s - known[0].x) * way
 	for i in known.size() - 1:
 		if s < known[i + 1].x:
-			return r.at(remap(s, known[i].x, known[i + 1].x, known[i].y, known[i + 1].y))
-	return r.at(known[-1].y + (s - known[-1].x) * way)
-
-
-## Houses and trees beside the roads: [position, size, angle, kind]. The same every time.
-static func plots() -> Array:
-	var out := []
-	var used := {}
-	var rng := RandomNumberGenerator.new()
-	for r in roads():
-		rng.seed = hash(r.id)
-		var s := 0.0
-		while s < (r.line.size() - 1) * STEP:
-			var dir := (r.at(s + 10.0) - r.at(s - 10.0)).normalized()
-			var kind := r.land_at(s)
-			for side: float in [-1.0, 1.0]:
-				if side == -r.water_at(s):     # orthogonal() points left
-					continue
-				for row in 5:
-					var p := r.at(s) + dir.orthogonal() * side * (52.0 + row * 42.0) + dir * rng.randf_range(-5.0, 5.0)
-					var size := Vector2(rng.randf_range(20.0, 28.0), rng.randf_range(20.0, 32.0))
-					var skip := rng.randf() < (0.12 if kind == "city" else 0.3)
-					var cell := Vector2i((p / PLOT).round())
-					if skip or used.has(cell) or not _clear(p):
-						continue
-					used[cell] = true
-					out.append([p, size, dir.angle(), kind])
-			s += PLOT
-	return out
-
-
-static func _clear(p: Vector2) -> bool:
-	for r in roads():
-		var lines := [r.line]
-		for b: Dictionary in r.backs.values():
-			lines.append(b.line)
-		for line: PackedVector2Array in lines:
-			for q in line:
-				if q.distance_squared_to(p) < CLEAR * CLEAR:
-					return false
-	return true
+			return remap(s, known[i].x, known[i + 1].x, known[i].y, known[i + 1].y)
+	return known[-1].y + (s - known[-1].x) * way
