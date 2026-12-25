@@ -128,7 +128,13 @@ start() { # seconds, name of the log
 	if grep -E "SCRIPT ERROR|FATAL EXCEPTION" "$OUT/$2.txt"; then echo "The log has errors"; exit 1; fi
 }
 if grep -q "MatatuShop" "$OUT/log.txt" && ! grep -q "Ads are ready" "$OUT/log.txt"; then echo "Nothing about ads starts before the age is known."; else echo "Ads started without an age, or the shop is missing"; exit 1; fi
-"$ADB" root > /dev/null; sleep 5; timeout 60 "$ADB" wait-for-device
+# Going over to root cuts the line, and adb may call that an error, so ask who we are instead.
+for i in 1 2 3; do
+	"$ADB" root > /dev/null 2>&1 || true
+	sleep 5; timeout 60 "$ADB" wait-for-device
+	[ "$("$ADB" shell id -u || true)" = 0 ] && break
+	[ "$i" -lt 3 ] || { echo "The emulator gives no root, so the age can't be set"; exit 1; }
+done
 DIR=/data/data/$ID/files
 "$ADB" shell "printf '[ads]\n\nborn=1990\nseen=0\nlast=0\ndate=\"\"\n' > $DIR/ads.cfg; chown \$(stat -c %u:%g $DIR) $DIR/ads.cfg; chmod 600 $DIR/ads.cfg; restorecon $DIR/ads.cfg"
 start 75 with_internet
