@@ -5,8 +5,9 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 
 - `scripts/route.gd` road shape, stages, bumps, speed check
 - `scripts/world_builder.gd`, `vehicles.gd` scenery, vehicles, people; `mats.gd` all materials; `kit.gd` builds textured geometry
-- `assets/` textures and models the game loads. `people.glb` must go through `art_source/people_colours.py` after `humans.py`
-- `scripts/player.gd` driving feel; `traffic.gd` other vehicles
+- `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, their moves from `moves.py`, saved with `tools/moves.gd`
+- `scripts/player.gd` driving feel; `traffic.gd` other vehicles; `road_feel.gd` how those take bumps and potholes
+- `scripts/walkers.gd` people who walk along and across the road. `Vehicles.act(person, "walk")` sets what anyone does; `shaders/people.gdshader` moves them
 - `scripts/map/` the maps: `map_data.gd` lays out every road in `Route.ALL`, `mini_map.gd` is the small one while driving, `area_map.gd` the whole area
 - `scripts/trip.gd` passengers, fares, tips, comfort, target (tune the money here)
 - `scripts/hud.gd` buttons and screens; `main.gd` ties it together
@@ -23,6 +24,7 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --resolution 1280x720 -s tests/rain_shots.gd -- DIR` takes pictures of rain and times it; `--autodrive --rain` drives in it
 - `godot --resolution 1280x720 -s tests/cabin_shots.gd -- DIR` takes pictures of the conductor's view
 - `godot --headless --fixed-fps 60 -s tests/map_test.gd` checks both maps. With a screen and `-- DIR` it takes pictures too
+- `godot --fixed-fps 60 -s tests/street_test.gd -- DIR` checks walking people and traffic on bumps and holes, with pictures
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
