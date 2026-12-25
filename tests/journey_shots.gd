@@ -1,6 +1,6 @@
 extends SceneTree
 ## Plays the first days from the very first second, with a picture of everything Otis says:
-## godot --resolution 1280x720 --fixed-fps 30 -s tests/journey_shots.gd -- DIR [--upto=N]
+## godot --resolution 1280x720 --fixed-fps 30 -s tests/journey_shots.gd -- DIR
 
 var main: Node
 var dir := ""
@@ -17,10 +17,12 @@ func shot(what: String) -> void:
 	print("%02d %s" % [n, what])
 	if dir == "":
 		return
+	RenderingServer.render_loop_enabled = true
 	for i in 3:
 		await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_jpg("%s/%02d_%s.jpg" % [dir, n, what], 0.9)
+	RenderingServer.render_loop_enabled = false
 
 
 ## Lets a moment pass. Takes a picture of each lesson and then does what it asks for.
@@ -38,6 +40,14 @@ func tick() -> void:
 		"": c.understood()
 
 
+func home() -> void:
+	main._panel_pressed(true)
+	while main.state != 0:
+		await physics_frame
+	for i in 150:
+		await tick()
+
+
 func hold(pad: String, on: bool) -> void:
 	var e := InputEventScreenTouch.new()
 	e.index = {"gas": 0, "brake": 1, "left": 2, "right": 3}[pad]
@@ -49,6 +59,8 @@ func hold(pad: String, on: bool) -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	dir = args[0] if not args.is_empty() else ""
+	# Only the pictures are drawn, or a computer without a graphics card needs an hour.
+	RenderingServer.render_loop_enabled = dir == ""
 	Career.test_path = "user://journey_shots.json"
 	for f: String in [Career.test_path, Career.test_path.replace(".json", "_help.cfg"), Career.test_path.replace(".json", "_trip.dat"), Career.test_path.replace(".json", "_controls.cfg")]:
 		DirAccess.remove_absolute(f)
@@ -82,10 +94,10 @@ func _run() -> void:
 			hold("gas", true)
 			await physics_frame
 	hold("gas", false)
-	for i in 200:
+	while main.state != 0:
 		await tick()
-		if main.state == 0 and i > 100:
-			break
+	for i in 90:
+		await tick()
 	await shot("menu")
 	# Two shifts, played well.
 	for day in 2:
@@ -106,9 +118,7 @@ func _run() -> void:
 					g.add_note(g.queue[0].given - g.queue[0].fare)
 				g.give()
 		await shot("shift_%d_done" % (day + 1))
-		main._panel_pressed(true)
-		for i in 80:
-			await tick()
+		await home()
 		await shot("menu_after_shift_%d" % (day + 1))
 	main.career_ui.start_step("licence")
 	await shot("quiz")
@@ -127,6 +137,7 @@ func _run() -> void:
 		auto.main = main
 		main.add_child(auto)
 		main._auto = auto
+		auto.set_process(false)   # it would start the next trip by itself
 		for i in 60 * 400:
 			await tick()
 			if main.state == 3:
@@ -134,9 +145,7 @@ func _run() -> void:
 		main._auto = null
 		auto.queue_free()
 		await shot("trip_%d_done" % (day + 1))
-		main._panel_pressed(true)
-		for i in 90:
-			await tick()
+		await home()
 		await shot("menu_after_trip_%d" % (day + 1))
 	print("known: ", main.career.journey.known.keys())
 	quit()

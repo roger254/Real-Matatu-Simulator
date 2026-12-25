@@ -342,10 +342,11 @@ func _new_trip(conducting := false) -> void:
 		career.standing.fill(trip)
 		career.story.fill(trip)
 		career.empire.prepare(career, trip)
-		trip.riders = Riders.new()
-		trip.riders.hud = hud
-		trip.riders.anyone = career.standing.anyone
-		trip.extras = _trip_extras()
+		if not coach.calm():
+			trip.riders = Riders.new()
+			trip.riders.hud = hud
+			trip.riders.anyone = career.standing.anyone
+			trip.extras = _trip_extras()
 	var working := not conducting and not trip.free_drive
 	trip.hustle = Hustle.new(career.hustle, Hustle.unit_for(career)) if working and career.hustle != "" else null
 	if trip.hustle:
@@ -453,7 +454,7 @@ func _fill_road() -> void:
 
 ## Offers the back road between a stage and its turning, and takes it when asked.
 func _junction() -> void:
-	if _crews > 0 or places.tests.running >= 0:
+	if _crews > 0 or places.tests.running >= 0 or coach.calm():
 		return
 	if roam and _ways_on():
 		return

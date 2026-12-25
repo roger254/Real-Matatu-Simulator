@@ -4,7 +4,7 @@ extends CanvasLayer
 ## The buttons are read in _input like the driving buttons, so a thumb can stay on the pedal.
 
 const REST := 9.0             # seconds between two lessons on the road
-const A_DAY := 3              # lessons for one trip, after the first two trips
+const A_DAY := 2              # lessons for one trip, after the first one, besides those that can not wait
 const LONGEST := 14.0         # a lesson that needs nothing goes by itself
 const WIDE := 560.0
 
@@ -91,6 +91,12 @@ func patient() -> bool:
 	return not quiet() and main.career.shifts == 0 and main.conductor.asked < 3
 
 
+## The very first trip is only driving, stopping and carrying people. Requests, people for other roads and the back
+## road come with the second one.
+func calm() -> bool:
+	return not quiet() and main.career.trips == 0 and main.career.licensed
+
+
 ## Where we are, in the words of the lessons, or nothing when something else is on the screen.
 func _where() -> String:
 	if main.controls_ui.is_open() or main.help_ui.is_open() or main.area.is_open() or main.replay_ui.is_open() or main.replay.playing or main.music_ui.is_open() \
@@ -119,6 +125,8 @@ func _choices() -> void:
 
 func _process(dt: float) -> void:
 	_choices()
+	# Two things to read at the same place are one too many.
+	main.hud._msg.self_modulate.a = 0.0 if _root.visible else 1.0
 	var where := _where()
 	if main.state != _state:
 		if main.state in [main.DRIVING, main.CONDUCTING] and _state != main.PAUSED and _state != main.TURNING or main.state == main.MENU:
@@ -143,7 +151,7 @@ func _process(dt: float) -> void:
 		var l: Dictionary = Lessons.ALL[id]
 		if l.at != where or journey().known.has(id) or (_rest > 0.0 and not (l.get("soon", false) and _rest < REST - 1.5)):
 			continue
-		if where == "drive" and main.career.trips > 1 and _today >= A_DAY and not l.get("soon", false):
+		if where == "drive" and main.career.trips > 0 and _today >= A_DAY and not l.get("soon", false):
 			continue
 		if where == "menu" and _today >= 2:
 			continue
@@ -155,7 +163,8 @@ func _process(dt: float) -> void:
 func say(id: String) -> void:
 	lesson = id
 	_time = 0.0
-	_today += 1
+	if not Lessons.ALL[id].get("soon", false):
+		_today += 1
 	_told.clear()
 	var l: Dictionary = Lessons.ALL[id]
 	if _face.texture == null:
@@ -166,7 +175,7 @@ func say(id: String) -> void:
 	_more.visible = l.has("go") or id in ["gas", "home", "call"]
 	_more.text = "Show me" if l.has("go") else "No tips, I know this"
 	_words.get_parent().get_child(-1).visible = _sawa.visible or _more.visible
-	_box.custom_minimum_size.x = 420.0 if l.at == "menu" else WIDE
+	_box.custom_minimum_size.x = 420.0 if l.at == "menu" and not main.career_ui.lobby.on() else WIDE
 	Help.grow(_box)
 	_root.visible = true
 	if holding():
@@ -245,7 +254,7 @@ func spot(what: String) -> Rect2:
 		"money": return _of(h._target).merge(_of(h._money))
 		"next": return _of(h._next.get_parent())
 		"comfort": return _of(h._comfort_row)
-		"speed": return _of(h._speed).merge(_of(h._speed_unit))
+		"speed": return _of(h._speed).merge(_of(h._limit))
 		"offer": return _of(h._offer)
 		"map": return _of(main.mini)
 		"place": return _of(main.places.card)
@@ -284,9 +293,9 @@ func _put() -> void:
 	_box.reset_size()
 	var sz := _box.size
 	var target := spot(Lessons.ALL[lesson].spot)
-	var spots: Array[Vector2] = [Vector2((screen.x - sz.x) * 0.5, 196.0), Vector2((screen.x - sz.x) * 0.5, screen.y - sz.y - 130.0), Vector2(360.0, 300.0)]
+	var spots: Array[Vector2] = [Vector2((screen.x - sz.x) * 0.5, 196.0), Vector2((screen.x - sz.x) * 0.5, screen.y - sz.y - 130.0), Vector2((screen.x - sz.x) * 0.5, screen.y - sz.y - 20.0), Vector2(360.0, 300.0)]
 	if at == "menu":
-		spots = [Vector2(screen.x - sz.x - 40.0, 156.0), Vector2(24.0, screen.y - sz.y - 24.0)]
+		spots = [Vector2(screen.x - sz.x - 40.0, 226.0), Vector2(screen.x - sz.x - 250.0, 156.0), Vector2(24.0, screen.y - sz.y - 24.0)]
 	elif at == "shift":
 		spots = [Vector2(24.0, screen.y - sz.y - 24.0), Vector2(24.0, 90.0)]
 	var best := spots[0]
@@ -342,7 +351,7 @@ func _portrait() -> Texture2D:
 	we.environment = env
 	port.add_child(we)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-30, 30, 0)
+	sun.rotation_degrees = Vector3(-30, 150, 0)
 	sun.light_energy = 1.2
 	port.add_child(sun)
 	var who := MeshInstance3D.new()
@@ -354,7 +363,7 @@ func _portrait() -> Texture2D:
 	port.add_child(cam)
 	add_child(port)
 	cam.fov = 20.0
-	cam.look_at_from_position(Vector3(0.25, 1.62, 1.75), Vector3(0, 1.55, 0))
+	cam.look_at_from_position(Vector3(0.25, 1.62, -1.75), Vector3(0, 1.55, 0))
 	return port.get_texture()
 
 

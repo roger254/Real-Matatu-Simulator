@@ -149,6 +149,7 @@ func draw() -> void:
 	go.name = "Go"
 	Board.with_icon(go, "garage" if now.go == "Garage" else "play", 44, Board.INK)
 	_put(go, Vector2(1, 1), Vector2(-308, -NAV - 128), Vector2(308, 104))
+	go.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_note = CareerUi.text(_in, "", 30, Color.WHITE)
 	_note.add_theme_color_override("font_outline_color", Board.INK)
 	_note.add_theme_constant_override("outline_size", 9)

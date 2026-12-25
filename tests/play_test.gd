@@ -51,7 +51,7 @@ func _conduct() -> void:
 	main.hud._panel_box.get_child(-1).pressed.emit()
 	ok(main.career_ui.visible and main.state == 0, "back on the career screen")
 	main.career.money = 1600
-	main.career_ui._start_quiz()
+	main.career_ui.start_quiz()
 	for i in 5:
 		main.career_ui.answer(main.career_ui._quiz[0][1][0])
 	ok(main.career.licensed and main.career.money == 0, "passing the test gives the licence")

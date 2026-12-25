@@ -29,7 +29,7 @@ const ALL := {
 
 	# Driving.
 	"board": {"at": "drive", "say": "Stand still in the bay and they get in by themselves. Each one pays a fare.", "spot": "seats", "until": "boarded", "soon": true},
-	"target": {"at": "drive", "say": "This matatu is not yours. The owner wants KSh {target} from today's fares, and whatever is above that is your pay.", "spot": "money", "stop": true},
+	"target": {"at": "drive", "say": "This matatu is not yours. The owner wants KSh {target} from today's fares, and whatever is above that is your pay.", "spot": "money", "stop": true, "soon": true},
 	"start": {"at": "drive", "say": "Enough people? Then hold the green one and pull out.", "spot": "gas", "until": "rolling", "soon": true},
 	"next": {"at": "drive", "say": "Up here is the next stop and how far it is. Get there before the time runs out and you are paid extra.", "spot": "next", "stop": true},
 	"comfort": {"at": "drive", "say": "This bar is how your passengers feel. Hard braking and sharp turns lower it. A calm ride brings tips.", "spot": "comfort", "stop": true},
@@ -95,7 +95,7 @@ static func now(id: String, m: Node) -> bool:
 
 		"board": return t.at_stage == 0 and p.kmh() < 1.5 and not t.waiting[0].is_empty()
 		"target": return t.target > 0 and t.aboard.size() >= 5 and p.kmh() < 1.5
-		"start": return t.at_stage == 0 and p.kmh() < 1.5 and (t.waiting[0].is_empty() or t.aboard.size() >= t.seats)
+		"start": return c.trips == 0 and t.at_stage == 0 and p.kmh() < 1.5 and (t.waiting[0].is_empty() or t.aboard.size() >= t.seats)
 		"next": return t.at_stage < 0 and p.s > Route.STAGE_S[0] + 55.0 and _far(t, p) > 200.0
 		"comfort": return known.has("next") and t.at_stage < 0 and p.kmh() > 12.0 and _far(t, p) > 200.0
 		"limit": return p.kmh() > Route.limit_at(p.s) - 6.0
@@ -104,11 +104,11 @@ static func now(id: String, m: Node) -> bool:
 		"bump": return p.kmh() > 24.0 and Route.BUMPS.any(func(b: float) -> bool: return b - p.s > 32.0 and b - p.s < 75.0)
 		"light": return p.kmh() > 15.0 and m.world.signs.stop_in(p.s + p.length * 0.5, 1, p.speed) < 65.0 and m.world.signs.stop_in(p.s + p.length * 0.5, 1, p.speed) > 25.0
 		"missed": return t.aboard.any(func(a: Dictionary) -> bool: return a.late)
-		"jam": return m.hud._offer.visible
-		"more": return m.hud._pads["more"].visible
+		"jam": return m.hud._offer.visible and m.hud._offer.size.y < 400.0
+		"more": return c.trips > 0 and m.hud._pads["more"].visible
 		"wrong": return t.riders != null and t.riders._panel != null and t.riders._panel.is_visible_in_tree()
 		"ask": return t.extras.any(func(x: TripExtra) -> bool: return x is Requests and x.asking())
-		"wave": return known.has("served") and t.aboard.size() < t.seats and p.kmh() > 10.0 and t.hailers.any(func(h: Dictionary) -> bool: return h.s - p.s > 35.0 and h.s - p.s < 80.0)
+		"wave": return c.trips > 0 and known.has("served") and t.aboard.size() < t.seats and p.kmh() > 10.0 and t.hailers.any(func(h: Dictionary) -> bool: return h.s - p.s > 35.0 and h.s - p.s < 80.0)
 		"police": return m.police._ask.is_visible_in_tree()
 		"rain": return m.weather.raining and p.kmh() > 10.0 and t.at_stage < 0
 		"music": return c.trips > 0 and m.radio.station != "off" and m.radio.station != Radio.OWN and not m.radio.fits() and t.aboard.size() > 2 and t.at_stage < 0

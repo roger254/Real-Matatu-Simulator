@@ -679,7 +679,9 @@ func answer(a: String) -> void:
 	_quiz.pop_front()
 	if _quiz.is_empty():
 		if _quiz_right >= 4 and career.pay_for_licence():
-			_note = "You passed with %d of 5. Karibu, dereva! The owner's matatu is waiting." % _quiz_right
+			open("lobby")
+			lobby.say("You passed with %d of 5. Karibu, dereva!" % _quiz_right)
+			return
 		else:
 			_note = "%d of 5. Not this time. Read the answers and try again, it's free." % _quiz_right
 		tab = "work"
