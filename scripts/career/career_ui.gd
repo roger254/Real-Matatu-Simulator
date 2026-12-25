@@ -38,6 +38,7 @@ var _scroll: ScrollContainer
 var _list: VBoxContainer
 var _foot: HBoxContainer
 var _open_car := -1
+var _open_book := -1
 var _quiz: Array = []
 var _quiz_right := 0
 var _note := ""
@@ -363,6 +364,9 @@ func _garage() -> void:
 		var v := _card(c.title(car), _where(car), "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 		if car.loan > 0:
 			text(v, "Loan left: %s, %s a trip" % [ksh(car.loan), ksh(car.pay)], 21, SOFT)
+		if c.is_psv(car):
+			var n := c.fans.count(car.uid)
+			text(v, "%s fans. %s" % [Career.cash(n), Fans.LEVELS[Fans.level(n)][1]], 21, SOFT)
 		var r := _row(v)
 		button(r, "Workshop", func() -> void: workshop_pressed.emit(int(car.uid)), true)
 		button(r, "Close" if open_now else "Upgrades and name", func() -> void:
@@ -381,6 +385,12 @@ func _garage() -> void:
 			else:
 				_confirm = key
 				_draw_page()).disabled = c.money + gets < 0
+		var reading: bool = car.uid == _open_book
+		button(r, "Close logbook" if reading else "Logbook", func() -> void:
+			_open_book = -1 if reading else int(car.uid)
+			_draw_page())
+		if reading:
+			c.logbook.show(self, v, car)
 		if open_now:
 			_workshop(car, v)
 

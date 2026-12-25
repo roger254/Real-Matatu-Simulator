@@ -75,6 +75,8 @@ var money := 0
 var standing := Standing.new()     # reputation, level and the plan for the day
 var story := Story.new()             # jobs from the crew, home, savings group and the rest
 var workshop := Workshop.new()     # parts fitted to each car
+var fans := Fans.new()             # who follows each car
+var logbook := Logbook.new()       # the life of each car
 var fares := FareBoard.new()
 var comments := Comments.new()
 var last_shift := {}               # what the latest conductor shift did to it
@@ -197,6 +199,7 @@ func finish_roam(r: Roam) -> Dictionary:
 	var car := active_car()
 	var fuel := roam_fuel(r.metres)
 	car.wear = minf(100.0, car.wear + r.metres / 2300.0 * 2.0 + r.knocks * 2.0 + r.damage)
+	logbook.drive(car.uid, r.metres)
 	money = maxi(0, money - fuel - r.fines)
 	if not r.offences.is_empty():
 		_add_points(r.offences)
@@ -285,6 +288,11 @@ func finish_trip(r: Dictionary) -> Dictionary:
 		bill.append(["Loan repayment", -due])
 		net -= due
 	money = maxi(0, money + net)
+	fans.said = null
+	if not car.is_empty():
+		logbook.after_trip(car, r, route_now(), int(info(car).seats), harm)
+		if is_psv(car):
+			fans.after_trip(car.uid, workshop.fit(car), r)
 	_add_points(r.get("offences", []))
 	_round()
 	return {"bill": bill, "net": net, "standing": moved, "comment": said}
@@ -409,6 +417,7 @@ func _add_car(id: String, wear: float) -> Dictionary:
 	var car := {"uid": next_uid, "id": id, "up": {}, "wear": wear, "name": "", "paint": "original", "loan": 0, "pay": 0, "missed": 0}
 	next_uid += 1
 	cars.append(car)
+	logbook.start(car)
 	if active_car().is_empty() and is_psv(car):
 		active = car.uid
 	return car
@@ -424,7 +433,7 @@ func value(car: Dictionary) -> int:
 		for i in level(car, u):
 			v += UPGRADES[u][1] * (i + 1) * 0.4
 	v += workshop.worth(car)
-	return int(v * (1.0 - car.wear * 0.004) / 10.0) * 10
+	return int(v * (1.0 - car.wear * 0.004) * logbook.share(car.uid) / 10.0) * 10
 
 
 func sell_car(uid: int) -> bool:
@@ -434,6 +443,8 @@ func sell_car(uid: int) -> bool:
 	money += value(car) - int(car.loan)
 	cars.erase(car)
 	workshop.forget(uid)
+	fans.forget(uid)
+	logbook.forget(uid)
 	for p in staff:
 		if p.car == uid:
 			p.car = -1
@@ -791,7 +802,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save()}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "roadside": roadside, "fares": fares.save(), "comments": comments.save(), "workshop": workshop.save(), "fans": fans.save(), "logbook": logbook.save()}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	data.merge(story.save())
@@ -854,6 +865,8 @@ func load_save() -> void:
 			cars.append({"uid": int(c.uid), "id": c.id, "up": up, "wear": clampf(c.get("wear", 0.0), 0.0, 100.0), "name": str(c.get("name", "")).left(16),
 				"paint": c.get("paint") if Workshop.COLOURS.has(c.get("paint")) else "original", "loan": maxi(0, int(c.get("loan", 0))), "pay": int(c.get("pay", 0)), "missed": int(c.get("missed", 0))})
 	workshop.restore(data.get("workshop"), cars)
+	fans.restore(data.get("fans"), cars)
+	logbook.restore(data.get("logbook"), cars)
 	staff = _people(data.get("staff", []))
 	hopefuls = _people(data.get("hopefuls", []))
 	if hopefuls.is_empty():

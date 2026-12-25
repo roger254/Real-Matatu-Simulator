@@ -255,6 +255,13 @@ func _trip_extras() -> Array[TripExtra]:
 	fares.value = FareBoard.worth(rush, ask.raining)
 	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
 	var out: Array[TripExtra] = [fill, ask, fares]
+	var car := career.active_car()
+	if not car.is_empty():
+		trip.more_waiting += career.fans.waiting(car.uid)
+		var crowd := FanRun.new()
+		crowd.career = career
+		crowd.traffic = traffic
+		out.append(crowd)
 	for x in out:
 		x.hud = hud
 	return out
@@ -486,7 +493,12 @@ func _map_closed() -> void:
 
 
 func _horn() -> void:
-	sfx.play("horn")
+	var car := career.active_car() if state != CONDUCTING else {}
+	var tune: String = career.workshop.fit(car).horn if not car.is_empty() else "stock"
+	Horns.play(sfx, tune)
+	for x in trip.extras:
+		if x is FanRun and state == DRIVING:
+			x.hoot(tune != "stock")
 
 
 func _notification(what: int) -> void:
@@ -522,6 +534,8 @@ func _on_finished(r: Dictionary) -> void:
 	if done.standing.note != "":
 		lines.append(done.standing.note)
 	lines.append_array(career.story.summary())
+	if career.fans.said != null:
+		lines.append(career.fans.said)
 	if not done.comment.is_empty():
 		lines.append(Comments.line(done.comment))
 	lines.append(["Your savings", CareerUi.ksh(career.money)])
