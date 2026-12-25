@@ -148,7 +148,7 @@ static func _garage(out: Array[Dictionary]) -> void:
 	for id: String in Restoration.PARTS:
 		out.append(scene("Garage", "%s, found broken" % CarData.CARS[id].name, "In your garage with every part missing. The card says where to look.", {"point": "fleet", "before": func(c: Career) -> void: _wreck(c, id), "after": func(m: Node) -> void: turn_to(m, "garage", "It doesn't run yet")}))
 		var p: Array = Restoration.PARTS[id][0]
-		out.append(scene("Garage", "%s: the last part" % CarData.CARS[id].name, "The %s is just ahead. Stop beside it and the car runs again." % p[0].to_lower(), {"point": "fleet", "kind": "drive", "route": p[1], "back": p[3], "before": func(c: Career) -> void:
+		out.append(scene("Garage", "%s: the last part" % CarData.CARS[id].name, "The %s is just ahead. Stop beside it and the car runs again." % p[0].to_lower(), {"point": "fleet", "kind": "drive", "rain": 0, "route": p[1], "back": p[3], "before": func(c: Career) -> void:
 			_wreck(c, id)
 			c.restoring._missing[c.cars[-1].uid] = [p[0]], "after": func(m: Node) -> void:
 				if not m.parts.placed.is_empty():
@@ -156,12 +156,12 @@ static func _garage(out: Array[Dictionary]) -> void:
 	out.append(scene("Artisans", "Start a nganya", "Four artisans, each with a price for a simple, a proper and the best job.", {"point": "fleet", "after": func(m: Node) -> void: _artisans(m)}))
 	for i in NganyaBuild.ORDER.size():
 		var trade: String = NganyaBuild.ORDER[i]
-		out.append(scene("Artisans", "%s finishes today" % NganyaBuild.TRADES[trade][0], "End the trip and see the work.", {"point": "fleet", "kind": "drive", "before": func(c: Career) -> void:
+		out.append(scene("Artisans", "%s finishes today" % NganyaBuild.TRADES[trade][0], "End the trip and see the work.", {"point": "fleet", "kind": "drive", "rain": 0, "before": func(c: Career) -> void:
 			_built(c, i, 6)
 			c.nganya.of(c.active).job = {"trade": trade, "left": 1, "quality": 6}, "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
 	out.append(scene("Artisans", "Ready to launch", "All four are done. Pay for the launch in the garage.", {"point": "fleet", "before": func(c: Career) -> void: _built(c, 4, 6), "after": func(m: Node) -> void: _artisans(m)}))
 	for best: Array in [["Launch day", 6], ["Launch day, five stars", 10]]:
-		out.append(scene("Artisans", best[0], "Smoke, drums, dancers and paper at the first stage.", {"point": "fleet", "kind": "drive", "before": func(c: Career) -> void:
+		out.append(scene("Artisans", best[0], "Smoke, drums, dancers and paper at the first stage.", {"point": "fleet", "kind": "drive", "rain": 0, "before": func(c: Career) -> void:
 			_built(c, 4, best[1])
 			c.money = 100000
 			c.launch(c.active)}))
@@ -196,7 +196,7 @@ static func _long_game(out: Array[Dictionary]) -> void:
 			c.staff.clear()
 			c.empire.newcomer.state = "done"
 			Points.worker(c, x[2], c.cars[1].uid, {"done": 30, "skill": 4, "mood": x[3]}), "after": func(m: Node) -> void: crew(m, "people")}))
-	out.append(scene(g, "The last lesson", "End this trip: a conductor becomes a driver.", {"point": "fleet", "kind": "drive", "before": func(c: Career) -> void: Points.worker(c, "conductor", -1, {"done": 12, "lessons": 1}), "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
+	out.append(scene(g, "The last lesson", "End this trip: a conductor becomes a driver.", {"point": "fleet", "kind": "drive", "rain": 0, "before": func(c: Career) -> void: Points.worker(c, "conductor", -1, {"done": 12, "lessons": 1}), "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
 	out.append(scene(g, "Morning board", "Three rumours, five crews and four roads. Who do you believe?", {"point": "boss", "after": func(m: Node) -> void: crew(m, "board")}))
 	out.append(scene(g, "Morning board, the day after", "A perfect day yesterday, and what it paid.", {"point": "boss", "before": func(c: Career) -> void:
 		for car in FleetBoard.working(c):
@@ -204,13 +204,13 @@ static func _long_game(out: Array[Dictionary]) -> void:
 		c.standing.days += 1
 		c.empire.board.after_round(c), "after": func(m: Node) -> void: crew(m, "board")}))
 	out.append(scene(g, "Shares of every road", "Who carries whom on the four roads of Nairobi.", {"point": "boss", "after": func(m: Node) -> void: crew(m, "routes")}))
-	out.append(scene(g, "About to lead a road", "End this trip and the best bay is yours.", {"point": "fleet", "kind": "drive", "before": func(c: Career) -> void: c.empire.turf.share = {"kasarani": 30.8}, "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
-	out.append(scene(g, "About to win a road", "End this trip: 60% of Thika Road, and a prize from the SACCO.", {"point": "fleet", "kind": "drive", "before": func(c: Career) -> void: c.empire.turf.share = {"kasarani": 59.6}, "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
-	out.append(scene(g, "The leader's bay", "Coming into Pangani, where bay 1 has your name.", {"point": "boss", "kind": "drive", "before": func(c: Career) -> void: c.rename(c.cars[0].uid, "Malaika"), "after": func(m: Node) -> void: at(m, Route.STAGE_S[1] - 60.0, 9.0)}))
+	out.append(scene(g, "About to lead a road", "End this trip and the best bay is yours.", {"point": "fleet", "kind": "drive", "rain": 0, "before": func(c: Career) -> void: c.empire.turf.share = {"kasarani": 30.8}, "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
+	out.append(scene(g, "About to win a road", "End this trip: 60% of Thika Road, and a prize from the SACCO.", {"point": "fleet", "kind": "drive", "rain": 0, "before": func(c: Career) -> void: c.empire.turf.share = {"kasarani": 59.6}, "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
+	out.append(scene(g, "The leader's bay", "Coming into Pangani, where bay 1 has your name.", {"point": "boss", "kind": "drive", "rain": 0, "before": func(c: Career) -> void: c.rename(c.cars[0].uid, "Malaika"), "after": func(m: Node) -> void: at(m, Route.STAGE_S[1] - 60.0, 9.0)}))
 	for i in Convoy.EVENTS.size():
 		var e: Array = Convoy.EVENTS.values()[i]
-		out.append(scene(g, e[0], "Two crews follow you. Keep the line together.", {"point": "boss", "kind": "convoy2", "before": func(c: Career) -> void: c.empire.convoy.led = i}))
-	out.append(scene(g, "Convoy of four, arriving", "Three crews behind you, 120 metres from the wedding.", {"point": "boss", "kind": "convoy3", "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
+		out.append(scene(g, e[0], "Two crews follow you. Keep the line together.", {"point": "boss", "kind": "convoy2", "rain": 0, "before": func(c: Career) -> void: c.empire.convoy.led = i}))
+	out.append(scene(g, "Convoy of four, arriving", "Three crews behind you, 120 metres from the wedding.", {"point": "boss", "kind": "convoy3", "rain": 0, "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
 	out.append(scene(g, "An invitation", "The invitation as it comes on the Work page.", {"point": "boss"}))
 	out.append(scene(g, "Leave for another city", "Choose Mombasa or Kisumu, and the one skill you keep.", {"point": "boss", "after": func(m: Node) -> void:
 		EmpireUi.page = "routes"
@@ -227,7 +227,7 @@ static func _long_game(out: Array[Dictionary]) -> void:
 			c.empire.cities.behind = ["nairobi"]}))
 		for road: String in city[1]:
 			for back: bool in [false, true]:
-				out.append(scene(city[0], "%s, %s" % [city[1][road].name, "back in the evening" if back else "out by day"], city[1][road].about, {"city": id, "point": "fleet", "kind": "drive", "route": road, "back": back}))
+				out.append(scene(city[0], "%s, %s" % [city[1][road].name, "back in the evening" if back else "out by day"], city[1][road].about, {"city": id, "point": "fleet", "kind": "drive", "rain": 0, "route": road, "back": back}))
 		out.append(scene(city[0], "Parts of a hidden car", "Dhahabu, found broken. Its parts lie along these roads.", {"city": id, "point": "fleet", "before": func(c: Career) -> void: _wreck(c, "dhahabu"), "after": func(m: Node) -> void: turn_to(m, "garage", "It doesn't run yet")}))
 
 
