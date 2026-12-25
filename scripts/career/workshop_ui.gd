@@ -128,6 +128,9 @@ func _show_car() -> void:
 func shown(car: Dictionary) -> Dictionary:
 	var out := career.workshop.fit(car)
 	out["build"] = career.nganya.levels(car.uid)
+	# A hidden car stands in brown primer until all its parts are back, unless you paint it yourself.
+	if not career.restoring.whole(car.uid) and out.paint == "original" and out.graphic == "factory":
+		out.merge({"paint": "brown", "graphic": "plain", "finish": "matte"}, true)
 	if visible and car.uid == uid:
 		out.merge(trial, true)
 	return out
