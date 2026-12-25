@@ -5,7 +5,7 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 
 - `scripts/route.gd` road shape, stages, bumps, speed check
 - `scripts/world_builder.gd`, `vehicles.gd` scenery, vehicles, people; `mats.gd` all materials; `kit.gd` builds textured geometry
-- `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, their moves from `moves.py`, saved with `tools/moves.gd`
+- `assets/` textures and models the game loads. The people come from `art_source/people2.py` and `people_join.py`, then `bolder.py` gives them brighter outfits, hats, bags and livelier moves; the moves are saved with `tools/moves.gd`
 - `scripts/player.gd` driving feel; `traffic.gd` other vehicles; `road_feel.gd` how those take bumps and potholes
 - `assets/street/coast_a`, `sea_a` and `lake_a` are the coast town, the beach road and the lake road, shaped in `art_source/street/coast.py` through `street.py`, `bake.py` and `lm.py`. The coconut palm (`palm.glb`, `palm.png`) comes from `art_source/palm.py`
 - `scripts/herds.gd` animals beside the park and in dry country; their models come from `art_source/animals.py`. The loud matatus come from `art_source/nganya.py`
