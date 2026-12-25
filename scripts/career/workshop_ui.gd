@@ -106,6 +106,7 @@ func close() -> void:
 	trial.clear()
 	visible = false
 	main.traffic.visible = true
+	main.cam.v_offset = 0.0
 	_show_car()
 	main.career_ui.open("garage")
 
