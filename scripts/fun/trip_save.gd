@@ -1,7 +1,7 @@
 class_name TripSave
 ## Stop and carry on: a trip is written down at every stage and whenever the game is paused, so a phone call or a
 ## closed app costs nothing. There is one saved trip at most, in a file beside the career.
-## Conductor shifts and free roam are not saved: a shift is short, and a roam has nothing to lose.
+## Conductor shifts, convoys and free roam are not saved: a shift is short, and a roam has nothing to lose.
 
 const KEPT := ["fares", "tips", "carried", "comfort", "time", "knocks", "next_stage", "punctual", "stages_on_time", "music_tips", "due"]
 
@@ -111,6 +111,22 @@ static func fits(c: Career, data: Dictionary) -> bool:
 	return not data.is_empty() and data.stamp == _stamp(c) and c.can_drive()
 
 
+## Says whether the trip can still be driven, if need be after going back to the vehicle and road it was driven with.
+static func keeps(c: Career, data: Dictionary) -> bool:
+	if data.is_empty() or data.stamp[0] != c.trips or not c.can_drive():
+		return false
+	var uid: int = data.stamp[2]
+	if fits(c, data) or (uid == -1 and data.stamp[1] == Route.FIRST):
+		return true
+	return not c.car_by(uid).is_empty() and c.restoring.whole(uid) and c.route_open(data.stamp[1])
+
+
+static func go_back(c: Career, data: Dictionary) -> void:
+	if not fits(c, data):
+		c.route = data.stamp[1]
+		c.drive_car(data.stamp[2])
+
+
 static func drop(c: Career) -> void:
 	SafeFile.drop(path(c))
 
@@ -207,13 +223,16 @@ static func card(ui: CareerUi) -> void:
 	var data := peek(c)
 	if data.is_empty():
 		return
-	if not fits(c, data):
+	if not keeps(c, data):
 		give_up(c)
 		return
-	var v := ui._card("Your trip to %s" % data.to, "You stopped on the way to %s, with %d on board. Everything is as you left it." % [data.near, data.aboard.size()] if data.next_stage > 1 or data.carried > 0
-		else "You had only just begun.", CareerUi.ksh(data.fares + data.tips), CareerUi.GOOD)
+	var other: String = "" if data.stamp[2] == c.active else " It waits in %s." % ("the owner's matatu" if data.stamp[2] == -1 else c.title(c.car_by(data.stamp[2])))
+	var v := ui._card("Your trip to %s" % data.to, "You stopped on the way to %s, with %d on board. Everything is as you left it.%s" % [data.near, data.aboard.size(), other] if data.next_stage > 1 or data.carried > 0
+		else "You had only just begun." + other, CareerUi.ksh(data.fares + data.tips), CareerUi.GOOD)
 	var r := ui._row(v)
-	CareerUi.button(r, "Carry on", func() -> void: ui.work_pressed.emit("resume"), true)
+	CareerUi.button(r, "Carry on", func() -> void:
+		go_back(c, data)
+		ui.work_pressed.emit("resume"), true)
 	var fine := fines(data)
 	CareerUi.button(r, "Tap again: no pay%s" % (", and %s in fines" % CareerUi.ksh(fine) if fine > 0 else "") if ui._confirm == "leave" else "Leave this trip", func() -> void:
 		if ui._confirm == "leave":
@@ -227,7 +246,9 @@ static func card(ui: CareerUi) -> void:
 ## True when there is a trip to go on with, which takes the place of the button for a new one.
 static func footer(ui: CareerUi) -> bool:
 	var data := peek(ui.career)
-	if not fits(ui.career, data):
+	if not keeps(ui.career, data):
 		return false
-	CareerUi.button(ui._foot, "Carry on to %s" % data.to, func() -> void: ui.work_pressed.emit("resume"), true, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	CareerUi.button(ui._foot, "Carry on to %s" % data.to, func() -> void:
+		go_back(ui.career, data)
+		ui.work_pressed.emit("resume"), true, 26).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	return true

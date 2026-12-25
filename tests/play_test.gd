@@ -94,7 +94,7 @@ func _cabin() -> void:
 	main._pause()
 	await frames(2)
 	ok(g.inside() and not g.visible, "a pause keeps the inside view behind the menu")
-	main.hud._panel_box.get_child(-1).pressed.emit()
+	main.menu.carry_on()
 	await frames(2)
 	ok(g.inside(), "still inside after a pause")
 	main._end_shift()

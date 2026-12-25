@@ -117,7 +117,7 @@ func _calls() -> void:
 	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	ok(not TripSave.peek(main.career).is_empty(), "a call while the road changes saves the trip")
 	await create_timer(3.0).timeout
-	ok(main.state == main.PAUSED and main.hud._panel.visible and main.route.detour == 1, "and the game waits on the new road")
+	ok(main.state == main.PAUSED and main.menu.is_open() and main.route.detour == 1, "and the game waits on the new road")
 	main._panel_pressed()
 	main.places.breakdown.fail("tyre")
 	main.player.speed = 0.0
@@ -195,7 +195,7 @@ func _fingers(scenes: int, start: int) -> void:
 		for i in 30:
 			var what := rng.randf()
 			if what < 0.6:
-				var buttons := root.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled)
+				var buttons := root.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled and b.name != "Close the game")
 				var at := Vector2(rng.randf_range(0, 1280), rng.randf_range(0, 720))
 				if not buttons.is_empty() and rng.randf() < 0.8:
 					at = buttons[rng.randi() % buttons.size()].get_global_rect().get_center()

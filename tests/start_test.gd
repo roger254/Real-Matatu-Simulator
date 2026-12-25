@@ -213,7 +213,7 @@ func _carry_on() -> void:
 	var due: float = t.due[4]
 	var at := p.s
 	main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	ok(main.state == 2 and words(main.hud._panel_box).contains("Stop for now"), "a phone call pauses the game")
+	ok(main.state == 2 and words(main.menu._box).contains("Save and leave"), "a phone call pauses the game")
 	await again()
 	c = main.career
 	ok(main.state == 0 and words(main.career_ui).contains("Carry on"), "after closing the app the menu offers to carry on")
@@ -254,7 +254,7 @@ func _leave() -> void:
 	f.store_string("this is not a trip at all")
 	f.close()
 	ok(TripSave.peek(c).is_empty(), "a broken file is thrown away")
-	# Another vehicle means the old trip is over.
+	# Another vehicle does not end the trip: it waits in the one it was driven with.
 	main._on_work("drive")
 	main._pause()
 	main.hud.home_pressed.emit()
@@ -262,4 +262,9 @@ func _leave() -> void:
 	c.trust = 5
 	c.buy_car(CarData.FIRST, false)
 	await frames(3)
-	ok(not FileAccess.file_exists(TripSave.path(c)) and main.career_ui.visible, "a trip does not follow you into another vehicle")
+	ok(c.active != -1 and words(main.career_ui).contains("the owner's matatu"), "a trip waits in the vehicle it was driven with")
+	TripSave.go_back(c, TripSave.peek(c))
+	ok(TripSave.fits(c, TripSave.peek(c)), "and going back to that vehicle carries on with it")
+	main._wanted("drive")
+	ok(main.menu.is_open() and main.state == main.MENU and not TripSave.peek(c).is_empty(), "another trip asks before it ends the one that waits")
+	main.menu.close()

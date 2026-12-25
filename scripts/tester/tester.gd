@@ -88,7 +88,7 @@ func setup(m: Node) -> void:
 
 func _process(_dt: float) -> void:
 	_open.visible = not is_open() and not main.area.is_open() and not main.help_ui.is_open() and not main.garage.visible \
-		and (main.career_ui.visible or (main.state == main.PAUSED and main.hud._panel.visible))
+		and not main.menu.is_open() and main.career_ui.visible
 
 
 func is_open() -> bool:

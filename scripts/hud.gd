@@ -90,8 +90,11 @@ class Pad extends Control:
 				draw_line(c + Vector2(u * 0.75, -u * 0.1), c + Vector2(u * 0.75, u), w, u * 0.42)
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-u * 1.35, 0), c + Vector2(-u * 0.15, 0), c + Vector2(-u * 0.75, u)]), w)
 			"pause":
+				# The way to everything else, so it is the one button nobody should have to look for.
+				draw_circle(c, r, YELLOW.darkened(0.2) if down else YELLOW)
 				for g: float in [-1.0, 1.0]:
-					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 0.9), Vector2(u * 0.5, u * 1.8)), w)
+					draw_rect(Rect2(c + Vector2(g * u * 0.55 - u * 0.25, -u * 1.35), Vector2(u * 0.5, u * 1.5)), INK)
+				draw_string(get_theme_default_font(), Vector2(0.0, c.y + u * 1.35), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, INK)
 
 
 class RouteStrip extends Control:
@@ -126,9 +129,9 @@ func _ready() -> void:
 	_pad("gas", 168, Vector2(1, 1), Vector2(-204, -204))
 	_pad("brake", 140, Vector2(1, 1), Vector2(-372, -176))
 	_pad("horn", 96, Vector2(1, 1), Vector2(-132, -322))
-	_pad("camera", 76, Vector2(1, 0), Vector2(-190, 24))
-	_pad("pause", 76, Vector2(1, 0), Vector2(-100, 24))
-	_pad("radio", 76, Vector2(1, 0), Vector2(-280, 24))
+	_pad("camera", 76, Vector2(1, 0), Vector2(-200, 20))
+	_pad("pause", 92, Vector2(1, 0), Vector2(-108, 12))
+	_pad("radio", 76, Vector2(1, 0), Vector2(-288, 20))
 	_pad("more", 96, Vector2(1, 1), Vector2(-252, -322))
 	_pads["more"].visible = false
 	_pad("round", 96, Vector2(1, 1), Vector2(-252, -322))
