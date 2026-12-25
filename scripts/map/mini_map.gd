@@ -12,8 +12,10 @@ const BEHIND := 100.0
 const STEP := 8.0
 const ROAD := Color("8f97a3")
 const LAND := {"city": Color("3a3f48"), "town": Color("3d3f42"), "estate": Color("3f4238"), "park": Color("2c4a33"), "rongai": Color("4a4136"), "back": Color("453d33"), "tea": Color("2d5530"), "dry": Color("5a4b2e")}
-const LIGHTS := {"red": Color("ff5a4d"), "amber": Color("ffb03a"), "green": Color("4fdc83")}
-const JAM := [Color.WHITE, Color("f08a32"), Color("e8483c")]
+static var LIGHTS: Dictionary:
+	get: return {"red": Help.c("ff5a4d"), "amber": Help.c("ffb03a"), "green": Help.c("4fdc83")}
+static var JAM: Array:
+	get: return [Color.WHITE, Help.c("f08a32"), Help.c("e8483c")]
 
 var route: Route
 var player: Player

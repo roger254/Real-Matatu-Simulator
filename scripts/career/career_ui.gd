@@ -7,8 +7,10 @@ signal work_pressed(kind: String)   # "conduct" or "drive"
 const INK := Hud.INK
 const YELLOW := Hud.YELLOW
 const SOFT := Color("c3c7ce")
-const GOOD := Color("8fe0ae")
-const BAD := Color("ff9a8f")
+static var GOOD: Color:
+	get: return Help.c("8fe0ae")
+static var BAD: Color:
+	get: return Help.c("ff9a8f")
 
 const QUIZ := [
 	["Which side of the road do you drive on in Kenya?", ["The left", "The right", "Whichever is empty"]],
@@ -28,6 +30,8 @@ var _title: Label
 var _money: Label
 var _goal: Label
 var _picking := false         # choosing a side job before the trip
+var dreaming := false         # choosing what to save for
+var dreams := DreamUi.new()
 var _bar: ProgressBar
 var _tabs: HBoxContainer
 var _scroll: ScrollContainer
@@ -43,6 +47,7 @@ var _confirm := ""
 func setup(c: Career) -> void:
 	career = c
 	layer = 2
+	add_child(dreams)
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -139,8 +144,10 @@ static func button(parent: Node, words: String, action: Callable, main := false,
 func open(which := "work") -> void:
 	visible = true
 	_picking = false
+	dreaming = false
 	tab = which
 	_note = ""
+	_scroll.scroll_vertical = 0
 	_draw_page()
 
 
@@ -237,6 +244,16 @@ func _draw_page() -> void:
 		_goal.visible = false
 		HustleUi.page(self)
 		HustleUi.footer(self)
+		Help.grow(_list)
+		return
+	if dreaming:
+		_bar.visible = false
+		_tabs.visible = false
+		_title.text = "Pin your dream"
+		_goal.text = "Pick the one thing you are saving for."
+		dreams.page(self)
+		dreams.footer(self)
+		Help.grow(_list)
 		return
 	_bar.visible = true
 	for t: Array in _tab_list():
@@ -257,6 +274,7 @@ func _draw_page() -> void:
 		"record": _record()
 		_: _work()
 	_footer()
+	Help.grow(_list)
 	_scroll.set_deferred("scroll_vertical", at)
 
 
@@ -284,6 +302,7 @@ func _heading() -> void:
 
 func _work() -> void:
 	var c := career
+	TripSave.card(self)
 	for n: String in c.news:
 		text(_list, n, 21, Color("ffe2a0"), true)
 	if c.waiting_money != 0:
@@ -292,10 +311,11 @@ func _work() -> void:
 			c.news.clear()
 			c.collect(), true)
 	if c.shifts + c.trips > 0:
+		dreams.card(self)
 		StandingUi.summary(self)
 	if not c.licensed:
 		if c.shifts == 0:
-			_card("New in town", "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
+			_card("New in town", ("It was only a dream: Dhahabu, the highway, the cameras. " if c.opened else "") + "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
 		var v := _card("Conductor shift", "Call out the route, collect fares and give the right change. Pay is %s, and up to %s more for accurate change." % [ksh(Career.CONDUCTOR_PAY), ksh(100)], "%d done" % c.shifts)
 		button(_row(v), "Start shift", func() -> void: work_pressed.emit("conduct"), true)
 		v = _card("Driving lessons and licence", "Learn the road rules, pass a short test, and Otis's boss will let you drive.", ksh(Career.LICENCE_COST))
@@ -497,7 +517,7 @@ func _record() -> void:
 
 
 func _footer() -> void:
-	if not career.can_drive():
+	if not career.can_drive() or TripSave.footer(self):
 		return
 	var worn := career.broken(career.active_car())
 	var b := button(_foot, "Repair it before you drive" if worn else "Drive", _drive, true, 26)

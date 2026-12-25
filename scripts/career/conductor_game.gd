@@ -284,7 +284,7 @@ func step(dt: float) -> void:
 
 func _tell(words: String, good: bool) -> void:
 	_say.text = words
-	_say.add_theme_color_override("font_color", Color("9df5b5") if good else Color("ffb3a8"))
+	_say.add_theme_color_override("font_color", Help.c("9df5b5") if good else Help.c("ffb3a8"))
 	_say_time = 2.6
 	sound.emit("coin" if good else "door")
 

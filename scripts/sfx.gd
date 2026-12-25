@@ -45,7 +45,7 @@ func _ready() -> void:
 
 ## Shakes the phone. Does nothing on a computer.
 func buzz(ms: int, strength: float) -> void:
-	if OS.has_feature("mobile"):
+	if Help.shake and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms, clampf(strength, 0.1, 1.0))
 
 

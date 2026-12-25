@@ -82,6 +82,8 @@ var last_shift := {}               # what the latest conductor shift did to it
 var trips := 0
 var hustle := ""                  # the side job picked for the next trip
 var station := "gospel"           # the radio, as it was left
+var dream := ""                   # what the player saves for, see Dream
+var opened := false               # the opening has been played
 var route := Route.FIRST            # where your own car goes
 var rongai_trips := 0
 var far_trips := {}           # route -> trips, for the routes after Rongai
@@ -172,6 +174,23 @@ func pick_riders(anyone: bool) -> void:
 
 func trip_fuel(car: Dictionary) -> int:
 	return int(fuel_cost(car) * Route.ALL[route_now()].fuel / 10.0) * 10
+
+
+## The dream was pinned or changed.
+func pinned() -> void:
+	_done()
+
+
+## A trip was left halfway: no pay, but the fines, the points and the knocks stay.
+func leave_trip(offences: Array, fine: int, wear: float, uid: int) -> void:
+	money = maxi(0, money - fine)
+	var car := car_by(uid)
+	if not car.is_empty():
+		car.wear = minf(100.0, car.wear + wear)
+	if not offences.is_empty():
+		_add_points(offences)
+	news.append("You left a trip halfway, so nobody paid." + (" The fines came to KSh %s." % cash(fine) if fine > 0 else ""))
+	_done()
 
 
 ## Fuel for a free roam, by distance.
@@ -382,6 +401,7 @@ func buy_car(id: String, on_loan: bool) -> bool:
 	car.loan = cost - down
 	car.pay = ceili(car.loan / float(LOAN_TRIPS))
 	stage = "owner"
+	Dream.bought(self)
 	_done()
 	return true
 
@@ -573,6 +593,7 @@ func buy_home() -> bool:
 		return false
 	home += 1
 	_place_held()
+	Dream.bought(self)
 	_done()
 	return true
 
@@ -752,7 +773,7 @@ const NUMBERS := ["money", "trips", "rongai_trips", "best_comfort", "shifts", "t
 const LISTS := ["held", "found", "garages", "property", "news", "record"]
 
 func store() -> void:
-	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station}
+	var data := {"version": VERSION, "route": route, "stage": stage, "licensed": licensed, "cars": cars, "staff": staff, "hopefuls": hopefuls, "far_trips": far_trips, "standing": standing.save(), "station": station, "dream": dream, "opened": opened}
 	for k: String in NUMBERS + LISTS:
 		data[k] = get(k)
 	# Written beside the old file first, so a phone dying mid-save can't lose the career.
@@ -786,6 +807,8 @@ func load_save() -> void:
 			far_trips[id] = maxi(0, int(data.far_trips[id]))
 	standing.restore(data.get("standing"), trips, shifts, trust)
 	station = data.station if data.get("station") in Radio.ORDER else "gospel"
+	dream = data.dream if Dream.valid(data.get("dream")) else ""
+	opened = data.get("opened") == true
 	route = data.route if Route.ALL.has(data.get("route")) else Route.FIRST
 	home = mini(home, HOMES.size() - 1)
 	garages = garages.filter(func(g: Variant) -> bool: return GARAGES.has(g))
