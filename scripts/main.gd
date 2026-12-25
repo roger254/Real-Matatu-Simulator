@@ -239,6 +239,7 @@ func _build_world() -> void:
 	world.build(route)
 	Decorations.add(world, route, Story.today())
 	world.add_child(Walkers.new(route, player))
+	world.add_child(Herds.new(route))
 	hud.new_road()
 
 
