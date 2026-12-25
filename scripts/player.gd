@@ -48,7 +48,7 @@ var _hop := 0.0
 var _hop_v := 0.0
 var _last_s := 0.0
 var wet := false             # set by the weather
-var _dust: GPUParticles3D
+var _dust: CPUParticles3D
 
 
 ## Picks the car for the next setup(). mods are upgrade multipliers: top_speed, accel, brake, grip.
@@ -179,38 +179,32 @@ func _kick_dust(dirt: bool) -> void:
 	if _dust == null:
 		return
 	_dust.emitting = dirt and not wet and absf(speed) > 3.0
-	_dust.amount_ratio = clampf(absf(speed) / 14.0, 0.2, 1.0)
+	# The car drags its dust along for a moment, so it hangs behind it.
+	_dust.initial_velocity_min = absf(speed) * 0.45
+	_dust.initial_velocity_max = absf(speed) * 0.75
 
 
-func _make_dust() -> GPUParticles3D:
-	var out := GPUParticles3D.new()
-	out.amount = 26
-	out.lifetime = 1.5
+func _make_dust() -> CPUParticles3D:
+	var out := CPUParticles3D.new()
+	out.amount = 30
+	out.lifetime = 1.4
 	out.emitting = false
 	out.local_coords = false
-	out.position = Vector3(0, 0.25, length * 0.5)
-	out.visibility_aabb = AABB(Vector3(-15, -3, -5), Vector3(30, 12, 45))
-	var p := ParticleProcessMaterial.new()
-	p.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(width * 0.45, 0.05, 0.2)
-	p.direction = Vector3(0, 0.5, 1)
-	p.spread = 25.0
-	p.initial_velocity_min = 0.6
-	p.initial_velocity_max = 1.8
-	p.gravity = Vector3(0, 0.25, 0)
-	p.scale_min = 0.8
-	p.scale_max = 1.5
-	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0.35))
-	grow.add_point(Vector2(1, 1.0))
-	p.scale_curve = CurveTexture.new()
-	p.scale_curve.curve = grow
-	var fade := Gradient.new()
-	fade.offsets = [0.0, 0.15, 1.0]
-	fade.colors = [Color(1, 1, 1, 0), Color(1, 1, 1, 0.34), Color(1, 1, 1, 0)]
-	p.color_ramp = GradientTexture1D.new()
-	p.color_ramp.gradient = fade
-	out.process_material = p
+	out.position = Vector3(0, 0.3, length * 0.5)
+	out.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	out.emission_box_extents = Vector3(width * 0.5, 0.05, 0.2)
+	out.direction = Vector3(0, 0.12, -1)
+	out.spread = 9.0
+	out.gravity = Vector3(0, 0.3, 0)
+	out.scale_amount_min = 0.8
+	out.scale_amount_max = 1.5
+	out.scale_amount_curve = Curve.new()
+	out.scale_amount_curve.add_point(Vector2(0, 0.35))
+	out.scale_amount_curve.add_point(Vector2(1, 1.0))
+	out.color_ramp = Gradient.new()
+	out.color_ramp.offsets = [0.0, 0.12, 1.0]
+	out.color_ramp.colors = [Color(1, 1, 1, 0), Color(1, 1, 1, 0.42), Color(1, 1, 1, 0)]
+	out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var puff := GradientTexture2D.new()
 	puff.fill = GradientTexture2D.FILL_RADIAL
 	puff.fill_from = Vector2(0.5, 0.5)
@@ -219,7 +213,7 @@ func _make_dust() -> GPUParticles3D:
 	puff.gradient.colors = [Color(1, 1, 1, 1), Color(1, 1, 1, 0)]
 	var m := StandardMaterial3D.new()
 	m.albedo_texture = puff
-	m.albedo_color = Color(0.74, 0.58, 0.42)
+	m.albedo_color = Color(0.86, 0.62, 0.44)
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -227,7 +221,7 @@ func _make_dust() -> GPUParticles3D:
 	var q := QuadMesh.new()
 	q.size = Vector2(2.2, 2.2)
 	q.material = m
-	out.draw_pass_1 = q
+	out.mesh = q
 	return out
 
 

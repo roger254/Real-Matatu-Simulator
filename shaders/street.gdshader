@@ -16,6 +16,7 @@ uniform float glow = 0.0;
 uniform float gain = 1.0;
 uniform vec3 light_gain = vec3(1.75);
 global uniform float wet;
+uniform float soak = 1.0; // grass drinks the rain instead of shining
 varying vec3 wpos;
 varying float level;
 varying vec3 pane;
@@ -48,11 +49,12 @@ void fragment() {
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
 	NORMAL_MAP_DEPTH = normal_depth;
 	if (wet > 0.0) {
+		float soaked = level * soak;
 		// Rain darkens everything a little, and lies in the low parts of anything flat.
-		float film = wet * level * smoothstep(0.75, 0.3, g.r);
-		ALBEDO *= mix(1.0, 0.62, wet * (0.4 + 0.6 * level));
-		ROUGHNESS = mix(ROUGHNESS, mix(0.5, 0.2, film), wet * level);
-		SPECULAR *= mix(1.0, mix(0.35, 0.6, film), wet * level);
+		float film = wet * soaked * smoothstep(0.75, 0.3, g.r);
+		ALBEDO *= mix(1.0, 0.62, wet * (0.4 + 0.6 * soaked));
+		ROUGHNESS = mix(ROUGHNESS, mix(0.5, 0.2, film), wet * soaked);
+		SPECULAR *= mix(1.0, mix(0.35, 0.6, film), wet * soaked);
 		NORMAL_MAP_DEPTH *= 1.0 - 0.8 * film;
 		l *= mix(1.0, 0.8, wet);
 	}

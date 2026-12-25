@@ -64,6 +64,8 @@ func _material(n: String, tile: String) -> Material:
 	if look[1]:
 		s.set_shader_parameter("normal_tex", _tex(look[0] + "_n"))
 		s.set_shader_parameter("orm_tex", _tex(look[0] + "_orm"))
+	if n == "veld":
+		s.set_shader_parameter("soak", 0.12)
 	if n == "block":
 		s.set_shader_parameter("gain", 1.8)
 	s.set_shader_parameter("light_tex", _tex(tile + "_light"))
