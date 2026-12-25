@@ -208,6 +208,7 @@ func _carry_on() -> void:
 	t.streak.extra = 21
 	t.rules._offence("speed_6")
 	main.weather.damage = 4.0
+	t.extras[1].helped = 2
 	var left: int = t.waiting[2].size()
 	var due: float = t.due[4]
 	var at := p.s
@@ -223,6 +224,7 @@ func _carry_on() -> void:
 	ok(t.fares == 640 and t.tips == 35 and t.carried == 11 and is_equal_approx(t.comfort, 88.0) and t.time == 71.5 and t.next_stage == 2 and t.due[4] == due, "with the same money, comfort and clock")
 	ok(t.aboard.size() == 5 and t.aboard[4].wrong == "Karen" and t.aboard[0].late and t.riders.wrong == 1 and t.waiting[2].size() == left, "the same people")
 	ok(t.fines() == 50 and t.streak.extra == 21 and t.streak.steps == 3 and main.weather.damage == 4.0 and t.hustle.id == "chickens" and t.hustle.good(t), "the same fine, streak, damage and side job")
+	ok(t.extras[1].helped == 2, "and the passengers remember who was helped")
 	await frames(120)
 	ok(t.streak.steps == 3 and t.fines() == 50, "and nothing is counted twice")
 	t._drop(t.aboard[1], p)

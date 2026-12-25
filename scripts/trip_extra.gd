@@ -54,6 +54,11 @@ func result() -> Dictionary:
 	return {}
 
 
+## The names of what must survive when a trip is stopped and carried on with later.
+func kept() -> Array:
+	return ["arrived", "lost", "helped", "ignored", "argued", "tired", "teas", "sick", "pleased"].filter(func(k: String) -> bool: return k in self)
+
+
 func comfort(by: float) -> void:
 	trip.comfort = clampf(trip.comfort + by, 0.0, 100.0)
 
