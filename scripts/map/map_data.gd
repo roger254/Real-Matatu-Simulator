@@ -85,6 +85,19 @@ static func _lay_out(id: String) -> Road:
 	return out
 
 
+## Adds the short cuts the player has found. Worked out without Route.new(), so it is safe in the middle of a trip.
+static func add_short_cuts() -> void:
+	for r in roads():
+		for after: int in r.backs.keys():
+			if r.backs[after].has("panya"):
+				r.backs.erase(after)
+		for after: int in Route.PANYA.get(r.id, {}):
+			var way: Array = Route.PANYA[r.id][after]
+			var from := Route._tile_end(r.stage_s[after])
+			var to := Route._tile_end(r.stage_s[after + 1]) - Route.TILE
+			r.backs[after] = {"name": way[0], "from": from, "to": to, "line": _bow(r.at(from), r.at(to), way[1] * Route.TILE), "panya": true}
+
+
 static func _widest_gap(taken: Array[float]) -> float:
 	if taken.is_empty():
 		return -PI * 0.25
