@@ -104,7 +104,7 @@ const KISUMU := {
 		"layout": ["city_b", "town_a", "town_b~", "estate_a", "town_b", "lake_a~", "lake_a~", "estate_a~", "estate_b", "estate_a", "estate_b~", "estate_a~", "rongai_b", "rongai_a~"],
 		"past": "city_a", "back": {1: ["Riat Hills Road", 2]}, "bridges": [570.0],
 		# Level beside the lake, then up into the hills.
-		"height": [[1310.0, 0.0], [1540.0, 9.0], [1660.0, 14.0], [1800.0, 12.0], [2060.0, 24.0], [2200.0, 24.0]],
+		"height": [[1440.0, 0.0], [1660.0, 12.0], [1800.0, 10.0], [2060.0, 24.0], [2200.0, 24.0]],
 	},
 	"awasi": {"like": "rongai", "turned": true,
 		"name": "Awasi", "level": 4, "about": "Nairobi Road across the Kano plains. Flat rice country, long straights and market towns.",
