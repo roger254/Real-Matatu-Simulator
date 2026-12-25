@@ -235,6 +235,11 @@ static func _long_game(out: Array[Dictionary]) -> void:
 		out.append(scene(g, e[0], "Two crews follow you. Keep the line together.", {"point": "boss", "kind": "convoy2", "rain": 0, "before": func(c: Career) -> void: c.empire.convoy.led = i}))
 	out.append(scene(g, "Convoy of four, arriving", "Three crews behind you, 120 metres from the wedding.", {"point": "boss", "kind": "convoy3", "rain": 0, "after": func(m: Node) -> void: at(m, Route.STAGE_S[-1] - 120.0, 9.0)}))
 	out.append(scene(g, "An invitation", "The invitation as it comes on the Work page.", {"point": "boss"}))
+	out.append(scene(g, "Villa to buy", "The largest home, with a show yard for restored cars.", {"point": "boss", "before": func(c: Career) -> void:
+		c.home = 3
+		c.money = 900000, "after": func(m: Node) -> void: m.career_ui.open("property")}))
+	out.append(scene(g, "Everything large is yours", "Villa, petrol station and SACCO office, and what each brings in.", {"point": "all", "after": func(m: Node) -> void: m.career_ui.open("property")}))
+	out.append(scene(g, "Your own petrol station", "Fill up at half price, under your own sign.", {"point": "all", "kind": "roam", "rain": 0, "route": "rongai", "after": func(m: Node) -> void: at(m, Route.STAGE_S[3] - 40.0)}))
 	out.append(scene(g, "Leave for another city", "Choose Mombasa or Kisumu, and the one skill you keep.", {"point": "boss", "after": func(m: Node) -> void:
 		EmpireUi.page = "routes"
 		turn_to(m, "staff", "Another city")}))

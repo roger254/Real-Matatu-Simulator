@@ -39,6 +39,21 @@ static func station(id: String, stage: int, day: int) -> Dictionary:
 	return {"name": BRANDS[n % BRANDS.size()], "price": roundi(price(day) * (0.93 + 0.02 * (n / 7 % 6)))}
 
 
+## Whether the station at a stage belongs to the player.
+static func yours(c: Career, stage: String) -> bool:
+	return "station" in c.property and Guide._stage(Guide.PROPERTY.station) == stage
+
+
+## The station at a stage as the player finds it: their own has their name on it and sells to them at half price.
+func _here(id: String, stage: int) -> Dictionary:
+	var c := hub.career
+	var st := station(id, stage, c.standing.days)
+	if not st.is_empty() and yours(c, Route.ALL[id].names[stage]):
+		st.name = "YOUR STATION" if c.active_car().is_empty() or c.active_car().name == "" else "%s Fuel" % c.active_car().name
+		st.price = roundi(st.price * Estate.fuel(c))
+	return st
+
+
 ## Tells Career what a trip's fuel costs now.
 func work_out() -> void:
 	var c := hub.career
@@ -51,7 +66,7 @@ func begin(_fresh: bool) -> void:
 	var id: String = hub.main.route.id
 	var last := Route.STAGE_S.size() - 1
 	for i in last + 1:
-		var st := station(id, hub.turned(i, last), hub.career.standing.days)
+		var st := _here(id, hub.turned(i, last))
 		if not st.is_empty():
 			hub.board(Route.STAGE_S[i] - 21.0, -13.0, "%s\nKSh %d" % [st.name, st.price], Color("0f6b4a"))
 
@@ -61,7 +76,7 @@ func offer() -> Dictionary:
 	var t: Trip = hub.main.trip
 	if t.at_stage < 0 or hub.main.player.kmh() > 1.5 or c.active_car().is_empty() or litres > CARD - 1.0:
 		return {}
-	var st := station(hub.main.route.id, hub.turned(t.at_stage, Route.STAGE_S.size() - 1), c.standing.days)
+	var st := _here(hub.main.route.id, hub.turned(t.at_stage, Route.STAGE_S.size() - 1))
 	if st.is_empty():
 		return {}
 	var n := minf(FILL, CARD - litres)

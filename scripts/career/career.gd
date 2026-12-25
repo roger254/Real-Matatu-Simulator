@@ -43,6 +43,7 @@ const GARAGES := {
 	"lockup": ["Eastleigh lock-up", 8000, 2],
 	"yard": ["Ruaraka yard", 22000, 4],
 	"depot": ["Thika Road depot", 60000, 8],
+	"service": ["Service garage", 160000, 6],
 }
 # In order. [name, price, car places, tip bonus, about]
 const HOMES := [
@@ -50,13 +51,16 @@ const HOMES := [
 	["Bedsitter in Roysambu", 6000, 0, 0.1, "Your own door key. You drive rested: tips +10%."],
 	["Flat in Pangani", 28000, 1, 0.2, "Two bedrooms and a parking place. Tips +20%."],
 	["House in Kasarani", 90000, 3, 0.3, "A gate, a garden and parking for three cars. Tips +30%."],
+	["Villa with a show yard", 240000, 5, 0.4, "Parking for five. Tips +40%. People pay to see the hidden cars you have restored."],
 ]
-# id -> [name, price, income per trip, about]
+# id -> [name, price, income per trip, about]. Estate works out the income of the large ones.
 const PROPERTY := {
 	"kiosk": ["Stage kiosk", 9000, 110, "Sodas, airtime and mandazi for waiting passengers."],
 	"money_shop": ["Mobile money shop", 18000, 230, "A busy counter near the stage."],
 	"car_wash": ["Car wash", 32000, 380, "Also cuts your repair bills by 20%."],
 	"flats": ["Bedsitter block", 95000, 1250, "Ten rooms, ten tenants, one caretaker."],
+	"station": ["Petrol station", 280000, 0, "Your name on the sign, and half price fuel for you and your crews."],
+	"sacco": ["SACCO office", 450000, 0, "Your own SACCO: no fees for you and your crews, and your roads never slip back."],
 }
 
 const NAMES := ["Achieng", "Barasa", "Chebet", "Dennis", "Esther", "Farah", "Grace", "Hassan", "Irungu", "Jebet", "Kamau",
@@ -225,7 +229,7 @@ func fuel_need(car: Dictionary) -> float:
 
 
 func trip_fuel(car: Dictionary) -> int:
-	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price / 10.0) * 10
+	return int(maxf(0.0, fuel_need(car) - fuel_card) * fuel_price * Estate.fuel(self) / 10.0) * 10
 
 
 ## The dream was pinned or changed.
@@ -249,7 +253,7 @@ func leave_trip(offences: Array, fine: int, wear: float, uid: int) -> void:
 func roam_fuel(metres: float) -> int:
 	if active_car().is_empty():
 		return 0
-	return int(ceilf(fuel_cost(active_car()) * fuel_price * metres / 2300.0 / 10.0)) * 10
+	return int(ceilf(fuel_cost(active_car()) * fuel_price * Estate.fuel(self) * metres / 2300.0 / 10.0)) * 10
 
 
 ## Pays for a free roam. It does not move the day on or count as a trip.
@@ -333,9 +337,9 @@ func finish_trip(r: Dictionary) -> Dictionary:
 			bill.append(["More fuel for the heavy load", -more])
 		fuel += more
 		net -= fuel
-		if is_psv(car):
-			bill.append(["SACCO fee", -SACCO_FEE])
-			net -= SACCO_FEE
+		if is_psv(car) and Estate.fee(self) > 0:
+			bill.append(["SACCO fee", -Estate.fee(self)])
+			net -= Estate.fee(self)
 		car.wear = minf(100.0, car.wear + (3.0 + r.get("knocks", 0) * 2.0 + r.get("strain", 0.0) * HEAVY_WEAR) * empire.skills.wear())
 	if standing_fares > 0:
 		bill.append(["Standing passengers", standing_fares])
@@ -731,7 +735,7 @@ func fuel_cost(car: Dictionary, set_up := {}) -> int:
 
 
 func repair_cost(car: Dictionary) -> int:
-	var per := REPAIR_PER_POINT * (0.8 if "car_wash" in property else 1.0)
+	var per := REPAIR_PER_POINT * Estate.repairs(self)
 	if repairs == 0:
 		per *= FIRST_REPAIR
 	return int(ceilf(car.wear) * per)
@@ -912,11 +916,13 @@ func next_post(uid: int) -> void:
 func _crews_work() -> int:
 	var total := 0
 	for id: String in property:
-		total += PROPERTY[id][2]
+		total += Estate.income(self, id)
+	total += Estate.visitors(self)
 	for car in cars:
 		var d := crew(car.uid, "driver")
 		if d.is_empty() or car.uid == active:
 			continue
+		total -= Estate.service(self, car)
 		if broken(car):
 			news.append("%s is off the road until you repair it." % title(car))
 			continue
@@ -927,7 +933,7 @@ func _crews_work() -> int:
 		if not c.is_empty() and c.habit == "friendly":
 			fares *= 1.05
 		fares *= habit[2] * (0.8 + d.mood * 0.0025) * (1.0 + 0.04 * level(car, "sound")) * empire.fares(self, car, d)
-		var net := int(fares) - empire.fuel(self, car) - SACCO_FEE - int(d.wage) - (0 if c.is_empty() else int(c.wage))
+		var net := int(fares) - empire.fuel(self, car) - Estate.fee(self) - int(d.wage) - (0 if c.is_empty() else int(c.wage))
 		car.wear = minf(100.0, car.wear + 2.5 * habit[3])
 		if rng.randf() < habit[4]:
 			var o: Dictionary = Violations.staff_offence(rng)

@@ -183,7 +183,7 @@ static func _cities(ui: CareerUi) -> void:
 				moving = id
 				ui._draw_page(), true)
 			continue
-		CareerUi.text(v, "Your vehicles, money, homes, crew, level and roads here stay behind, and this can't be undone. Your people run it all and send %s after every trip. You arrive with a licence, %s, your phone and titles, and one skill mastered. Which one?" % [CareerUi.ksh(Cities.SENDS), CareerUi.ksh(Cities.POCKET)], 20, CareerUi.SOFT, true)
+		CareerUi.text(v, "Your vehicles, money, homes, crew, level and roads here stay behind, and this can't be undone. Your people run it all and send %s after every trip. You arrive with a licence, %s, your phone and titles, and one skill mastered. Which one?" % [CareerUi.ksh(Cities.SENDS + Cities.ESTATE * Estate.owned(c)), CareerUi.ksh(Cities.POCKET)], 20, CareerUi.SOFT, true)
 		var row := ui._row(v)
 		for s: String in DriverSkills.ALL:
 			if s in c.empire.skills.kept:
