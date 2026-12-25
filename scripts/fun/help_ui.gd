@@ -53,7 +53,12 @@ func _draw_page() -> void:
 	for n in _list.get_children():
 		_list.remove_child(n)
 		n.queue_free()
-	CareerUi.text(_list, "Settings", 40, Color.WHITE)
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	_list.add_child(top)
+	CareerUi.text(top, "Settings", 40, Color.WHITE).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for id: String in Words.NAMES:
+		CareerUi.button(top, Words.NAMES[id], func() -> void: _pick("language", id), Words.language == id).custom_minimum_size.x = 150.0
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 10)
 	_list.add_child(tabs)
@@ -164,6 +169,7 @@ func _pick(what: String, value: Variant) -> void:
 		"fares": Help.fares = value
 		"calls": Help.calls = value
 		"notice": _want_notice(value)
+		"language": Words.pick(value)
 		"picture": main.quality.pick(value)
 		"rate":
 			Quality.show_rate = value

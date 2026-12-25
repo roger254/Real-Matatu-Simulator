@@ -620,6 +620,7 @@ class MapCanvas extends Control:
 
 	## Writes a name on whichever side is free. A name with no room is left out until you zoom in.
 	func _label(words: String, p: Vector2, font_size: int, colour: Color, gap: float) -> void:
+		words = tr(words)
 		var font := get_theme_default_font()
 		font_size = Help.size(font_size)
 		var box := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)

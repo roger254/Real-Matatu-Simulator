@@ -76,7 +76,7 @@ class Pad extends Control:
 			draw_style_box(Board.box(YELLOW.darkened(0.2) if down else YELLOW, int(r * 0.22)), Rect2(Vector2.ZERO, size).grow(-r * 0.08))
 			for g: float in [-1.0, 1.0]:
 				draw_rect(Rect2(c + Vector2(g * r * 0.19 - r * 0.085, -r * 0.5), Vector2(r * 0.17, r * 0.55)), INK)
-			draw_string(Board.HEAD, Vector2(0.0, c.y + r * 0.56), "Menu", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.5), INK)
+			draw_string(Board.HEAD, Vector2(0.0, c.y + r * 0.56), tr("Menu"), HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(r * 0.5), INK)
 			return
 		var w := {"gas": Help.c("8fe0ae"), "brake": Help.c("ff8f84")}.get(kind, Color.WHITE) as Color
 		if kind in ["camera", "radio"]:

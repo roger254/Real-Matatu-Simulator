@@ -52,6 +52,9 @@ static func load_all() -> void:
 	calls = _flag(f, "calls", true)
 	notice = _flag(f, "notice", false)
 	music = _flag(f, "music", true)
+	s = f.get_value("help", "language", "")
+	Words.asked = Words.NAMES.has(s) or Words.usual() == "sw" or (Career.test_path != "" and not Words.in_tests)
+	Words.use(s if Words.NAMES.has(s) else Words.usual())
 
 
 static func _flag(f: ConfigFile, key: String, other: bool) -> bool:
@@ -63,6 +66,8 @@ static func store() -> void:
 	var f := ConfigFile.new()
 	for k: String in ["steering", "brakes", "big", "safe", "shake", "wait", "fares", "calls", "notice", "music"]:
 		f.set_value("help", k, {"steering": steering, "brakes": brakes, "big": big, "safe": safe, "shake": shake, "wait": wait, "fares": fares, "calls": calls, "notice": notice, "music": music}[k])
+	if Words.asked:
+		f.set_value("help", "language", Words.language)
 	f.save(_path())
 
 

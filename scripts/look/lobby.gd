@@ -255,6 +255,7 @@ func _board(now: Dictionary) -> void:
 	var to := CareerUi.text(row, now.title, 44, Board.INK)
 	to.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	to.clip_text = true
+	Board.fit(to)
 	CareerUi.text(v, now.about, 20, Board.INK, true)
 	var goal := {"text": now.count, "part": now.part, "now": false} if now.has("part") else Goals.nearest(ui.career)
 	if not goal.is_empty():

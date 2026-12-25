@@ -34,4 +34,6 @@ Hidden cars: the model side supplies the look (`Vehicles`), the career side supp
 
 New feature, new scene: add a line to `scripts/tester/scenes.gd`, so testers can go straight to it. What a line may say is at the top of that file, and `tools/test.sh tester` opens them all.
 
+New text: write it in English, and add its Swahili in `scripts/words/`. `tools/test.sh words` lists what is missing, and fails when it is more than a few.
+
 Handing over: push your feature branch and tell whoever merges. Pictures and new models are easier to judge when you say which test or script shows them.
