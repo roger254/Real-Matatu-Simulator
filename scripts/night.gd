@@ -70,6 +70,7 @@ func _dress() -> void:
 	_route = main.route
 	for street: Node in main.world.get_children():
 		if street is StreetSet:
+			street.dark_water()
 			for mi: Node in street.find_children("*", "MeshInstance3D", true, false):
 				mi.layers = STREET_LAYER
 	var i := 0

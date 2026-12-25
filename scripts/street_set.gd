@@ -17,6 +17,7 @@ const LOOK := {
 	"shut": ["shutter", true, 0.6, 0.45, 0.35, 0.0, 0.0], "metal": ["", false, 0.35, 0.4, 0.2, 0.0, 0.0],
 	"glass": ["", false, 0.0, 0.06, 0.0, 0.05, 0.0], "sign": ["signs", false, 0.1, 0.4, 0.0, 0.0, 0.0],
 	"shop": ["shops", false, 0.0, 0.9, 0.0, 0.0, 0.55], "prop": ["props", false, 0.3, 0.6, 0.0, 0.0, 0.0],
+	"water": ["", false, 0.25, 0.42, 0.0, 0.0, 0.0],
 	"lamp": ["", false, 0.0, 0.6, 0.0, 0.0, 0.6], "cloth": ["", false, 0.2, 0.95, 0.0, 0.0, 0.0],
 }
 
@@ -32,7 +33,18 @@ static func stretch(_r: Route, s: float) -> String:
 	return Route.LAYOUT[i]
 
 
-## "city", "town", "estate", "park" or "rongai".
+## The side of the road the sea or the lake is on: -1 left, 1 right, 0 where there is none.
+static func water_side(route: Route, s: float) -> float:
+	return water_of(stretch(route, s))
+
+
+static func water_of(tile: String) -> float:
+	if not tile.get_slice("_", 0) in ["sea", "lake"]:
+		return 0.0
+	return -1.0 if tile.ends_with("~") else 1.0
+
+
+## The first word of a stretch, such as "city", "park" or "sea".
 static func kind(route: Route, s: float) -> String:
 	return stretch(route, s).split("_")[0]
 
@@ -77,6 +89,13 @@ func _material(n: String, tile: String) -> Material:
 	for i in 5:
 		s.set_shader_parameter(["grime", "rough", "metal", "glass", "glow"][i], look[i + 2])
 	return s
+
+
+## At night the sea and the lake no longer throw the sky back.
+func dark_water() -> void:
+	for key: String in _materials:
+		if key.begins_with("water"):
+			_materials[key].set_shader_parameter("rough", 1.0)
 
 
 ## Swaps every street surface to the simple version for weak phones, or back.
@@ -167,6 +186,7 @@ func dress(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
 	if where == "dry":
 		_dress_dry(world, rng, s0)
 		return
+	var water := water_side(_route, s0 + 1.0)
 	for side: float in [-1.0, 1.0]:
 		var s := s0 + rng.randf_range(6.0, 16.0)
 		while s < s0 + Route.TILE - 4.0:
@@ -174,12 +194,18 @@ func dress(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
 				if where == "park":
 					# The game fence stands at 17.6 m: thorn trees grow behind it.
 					_place("acacia", "", s, side * rng.randf_range(20.5, 27.0), rng.randf() * TAU, rng.randf_range(0.75, 1.25))
-				elif where in ["estate", "rongai", "tea"]:
+				elif where == "sea":
+					_palm(s, side * (rng.randf_range(19.5, 23.5) if side == water else rng.randf_range(14.5, 18.0) if rng.randf() < 0.5 else rng.randf_range(24.0, 32.0)), rng)
+				elif where == "lake" and side == water:
+					pass     # Reeds, not trees.
+				elif where == "coast" or (Route.city == "mombasa" and rng.randf() < 0.5):
+					_palm(s, side * (rng.randf_range(14.8, 16.2) if where != "town" and where != "city" else 13.65), rng)
+				elif where in ["estate", "rongai", "tea", "lake"]:
 					_place("tree3d", "", s, side * rng.randf_range(14.2, 17.0), rng.randf() * TAU, rng.randf_range(0.32, 0.5))
 				else:
 					_place("tree3d", "", s, side * 13.65, rng.randf() * TAU, rng.randf_range(0.33, 0.42))
-			s += {"estate": rng.randf_range(20.0, 40.0), "park": rng.randf_range(16.0, 34.0), "rongai": rng.randf_range(45.0, 90.0), "tea": rng.randf_range(30.0, 60.0)}.get(where, rng.randf_range(30.0, 48.0))
-		for i in {"park": 0, "tea": 1, "rongai": rng.randi_range(7, 10)}.get(where, rng.randi_range(2, 4)):
+			s += {"estate": rng.randf_range(20.0, 40.0), "park": rng.randf_range(16.0, 34.0), "rongai": rng.randf_range(45.0, 90.0), "tea": rng.randf_range(30.0, 60.0), "sea": rng.randf_range(12.0, 24.0)}.get(where, rng.randf_range(30.0, 48.0))
+		for i in {"park": 0, "tea": 1, "rongai": rng.randi_range(7, 10), "sea": 0 if side == water else 1, "lake": 0 if side == water else 2}.get(where, rng.randi_range(2, 4)):
 			s = rng.randf_range(s0 + 5.0, s0 + Route.TILE - 5.0)
 			if _free(s, side, 5.0):
 				_stall(s, side * rng.randf_range(14.9, 15.6), side, rng)
@@ -192,7 +218,7 @@ func dress(world: WorldBuilder, rng: RandomNumberGenerator, s0: float) -> void:
 				else:
 					_vehicle("suv" if rng.randf() < 0.4 else "car", s, side * 11.15, 0.0, rng)
 			s += rng.randf_range(6.5, 40.0) if where in ["city", "rongai"] else rng.randf_range(14.0, 60.0)
-		for i in {"city": 17, "town": 14, "estate": 8, "park": 1, "tea": 4, "rongai": 19}[where]:
+		for i in {"city": 17, "town": 14, "estate": 8, "park": 1, "tea": 4, "rongai": 19, "coast": 15, "sea": 7, "lake": 7}[where]:
 			world._passer_by(rng.randf_range(s0, s0 + Route.TILE), side * rng.randf_range(13.8, 17.2 if where == "city" else 15.2))
 
 
@@ -255,11 +281,15 @@ func _vehicle(what: String, s: float, d: float, turn: float, rng: RandomNumberGe
 	add_child(v)
 
 
+func _palm(s: float, d: float, rng: RandomNumberGenerator) -> void:
+	_place("palm", "", s, d, rng.randf() * TAU, rng.randf_range(0.8, 1.2))
+
+
 func _place(file: String, part: String, s: float, d: float, yaw: float, size: float) -> void:
-	for p: String in (["trunk", "leaves"] if file in ["tree3d", "acacia"] else [part]):
+	for p: String in (["trunk", "leaves"] if file in ["tree3d", "acacia", "palm"] else [part]):
 		var mi := MeshInstance3D.new()
 		mi.mesh = Vehicles.mesh(file, p)
-		mi.material_override = Mats.leaves() if p == "leaves" else Mats.bark() if p == "trunk" else Mats.stall()
+		mi.material_override = Mats.palm() if p == "leaves" and file == "palm" else Mats.leaves() if p == "leaves" else Mats.bark() if p == "trunk" else Mats.stall()
 		mi.position = _route.point(s, d, ground(_route, s))
 		mi.rotation.y = _route.yaw_at(s) + yaw
 		mi.scale = Vector3.ONE * size

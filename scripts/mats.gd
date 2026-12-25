@@ -156,6 +156,16 @@ static func leaves() -> StandardMaterial3D:
 	return m
 
 
+## Palm fronds are cut out of their own picture.
+static func palm() -> StandardMaterial3D:
+	if _cache.has("palm"):
+		return _cache["palm"]
+	var m: StandardMaterial3D = leaves().duplicate()
+	_cache["palm"] = m
+	m.albedo_texture = tex("palm")
+	return m
+
+
 static func bark() -> StandardMaterial3D:
 	if _cache.has("bark"):
 		return _cache["bark"]

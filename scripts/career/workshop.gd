@@ -3,7 +3,7 @@ extends RefCounted
 ## Parts for every car a player owns: what exists, what is fitted, what it costs and what it does.
 ## Rules only, no drawing. CarLook draws the parts and WorkshopUi sells them. All names are invented.
 
-## Colours for paint, graphics and rims. A third value names the story chapter that earns the colour, which is then free.
+## Colours for paint, graphics and rims. New ones go at the end: livery codes count them. A third value names the story chapter that earns the colour, which is then free.
 const COLOURS := {
 	"white": ["White", Color("e9e9e4")], "cream": ["Cream", Color("e6e0cf")], "silver": ["Silver", Color("a9adb1")], "grey": ["Grey", Color("5d6267")],
 	"night": ["Night", Color("16181b")], "red": ["Red", Color("a3100f")], "maroon": ["Maroon", Color("521018")], "orange": ["Orange", Color("d9590c")],
@@ -17,8 +17,9 @@ const GLOWS := {
 	"none": ["None", 0, ""], "white": ["White", 2500, ""], "blue": ["Blue", 2500, ""], "green": ["Green", 2500, ""],
 	"red": ["Red", 2500, ""], "purple": ["Purple", 2500, ""], "amber": ["Amber", 2500, ""],
 }
-const GROUPS := [["paint", "Paint"], ["graphics", "Graphics"], ["wheels", "Wheels"], ["body", "Body"], ["lights", "Lights"], ["inside", "Inside"], ["engine", "Engine"], ["chassis", "Chassis"]]
+const GROUPS := [["paint", "Paint"], ["graphics", "Graphics"], ["wheels", "Wheels"], ["body", "Body"], ["lights", "Lights"], ["horn", "Horn"], ["inside", "Inside"], ["engine", "Engine"], ["chassis", "Chassis"], ["share", "Share"]]
 
+## New options go at the end of their list: livery codes count them.
 ## slot -> [group, name, camera view, options]. An option is [name, price, about, effects, cars it does not fit].
 ## Effects are shares: accel 0.1 is ten percent more. holes: damage from potholes. ride: metres higher. The first option is how the car came.
 const SLOTS := {
@@ -32,12 +33,17 @@ const SLOTS := {
 		"sweep": ["Wave", 1800, "Rises towards the back"], "twotone": ["Two-tone", 1500, "One colour above, another below"],
 		"flames": ["Flames", 3000, "Hot from the front wheels back"], "zebra": ["Zebra", 3000, "Straight from the park"],
 		"beads": ["Beadwork", 3500, "Rows of bright diamonds"], "checks": ["Falling checks", 2500, "Squares that scatter towards the front"],
-		"bolt": ["Lightning", 2200, "A sharp bolt along each side"], "splash": ["Paint splash", 2800, "As if a bucket flew off the roof"]}],
+		"bolt": ["Lightning", 2200, "A sharp bolt along each side"], "splash": ["Paint splash", 2800, "As if a bucket flew off the roof"],
+		"skyline": ["City at dusk", 0, "Painted for this matatu alone"], "rays": ["Rising sun", 0, "Painted for this matatu alone"], "tiger": ["Leopard run", 0, "Painted for this matatu alone"]}],
 	"slogan": ["graphics", "Words on the glass", "back", {
 		"none": ["None", 0, ""], "pole": ["Pole pole", 600, "Slowly, slowly"], "hakuna": ["Hakuna haraka", 600, "There is no hurry"], "baraka": ["Baraka tupu", 600, "Nothing but blessings"],
 		"nyumbani": ["Twende nyumbani", 600, "Let's go home"], "mama": ["Mama's pride", 600, ""], "kazi": ["Kazi ni kazi", 600, "Work is work"], "mdogo": ["Mdogo mdogo", 600, "Little by little"],
 		"hustler": ["Born on route 125", 600, ""], "late": ["Not late, just early for tomorrow", 600, ""], "wivu": ["Wivu ni wako", 600, "The envy is yours"], "asante": ["Asante for following", 600, ""],
 		"chai": ["Powered by chai", 600, ""], "stage": ["King of the stage", 600, ""], "pothole": ["I brake for potholes", 600, ""]}],
+	"horn": ["horn", "Horn", "front", {
+		"stock": ["As it came", 0, "Beep beep"], "twotone": ["Two trumpets", 1500, "Everybody looks"], "rise": ["Good morning", 2200, "Four notes up"], "fall": ["Down the hill", 2200, "Five notes down"],
+		"gallop": ["Gallop", 3000, "Like a horse with somewhere to be"], "benga": ["Guitar run", 3500, "You will hum it all day"], "sunday": ["Sunday best", 2600, "Polite but proud"], "cheeky": ["Cheeky", 2800, "Your mother would not approve"],
+		"train": ["The train", 4500, "Is there a railway here?"]}],
 	"covers": ["inside", "Seat covers", "inside", {
 		"stock": ["As it came", 0, ""], "quilt": ["Stitched leather", 6000, "", {"comfort": 0.06}], "velvet": ["Purple velvet", 5000, "", {"comfort": 0.06}], "leopard": ["Leopard", 3500, "", {"comfort": 0.03}],
 		"tartan": ["Shuka check", 2500, "", {"comfort": 0.03}], "beads": ["Beaded", 3000, "", {"comfort": 0.02}], "fur": ["White fur", 4500, "", {"comfort": 0.05}]}],
@@ -105,6 +111,7 @@ const COLOUR_SLOTS := {
 const EFFECTS := {"top": "top speed", "accel": "pull", "brake": "braking", "grip": "grip", "dirt": "grip on dirt", "wet": "grip in rain", "comfort": "comfort", "fuel": "fuel use", "holes": "pothole damage"}
 const FEWER_IS_BETTER := ["fuel", "holes"]
 
+var art := Callable()          # says whether the painter has made a design for a car
 var earned := Callable()       # says whether a chapter has given its colour
 var _cars := {}      # car uid -> {"fit": {slot: option}, "own": ["slot:option"]}
 
@@ -155,6 +162,11 @@ func owned(car: Dictionary, slot: String, id: String) -> bool:
 	if COLOUR_SLOTS.has(slot):
 		return COLOURS.has(id) and COLOURS[id].size() > 2 and open_colour(id)
 	return id == first(slot) or (_cars.has(car.uid) and "%s:%s" % [slot, id] in _cars[car.uid].own)
+
+
+## Art from the painter is only for the matatu it was made for.
+func may_use(uid: int, slot: String, id: String) -> bool:
+	return (slot != "graphic" or not NganyaBuild.ART.has(id) or (art.is_valid() and art.call(uid, id))) and (not COLOUR_SLOTS.has(slot) or open_colour(id))
 
 
 ## What it costs to put this on now. Parts already bought go back on for nothing.

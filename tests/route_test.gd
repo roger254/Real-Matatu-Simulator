@@ -18,13 +18,16 @@ func frames(n: int) -> void:
 
 
 func _initialize() -> void:
-	for id: String in Route.ALL:
-		for back in [false, true]:
-			for turn in range(-1, 4):
-				Route.use(id, back)
-				if turn >= 0 and Route.new(back, id).back_road(turn).is_empty():
-					continue
-				_shape(Route.new(back, id, turn), "%s%s, back road %d" % [id, " to town" if back else "", turn])
+	for city: String in ["mombasa", "kisumu", "nairobi"]:
+		Route.move_to(city)
+		ok(Route.ALL.size() >= 3 and Route.ALL.has(Route.FIRST) and Standing.level_needed(Route.FIRST) == 1, city + " has roads and a place to start")
+		for id: String in Route.ALL:
+			for back in [false, true]:
+				for turn in range(-1, 4):
+					Route.use(id, back)
+					if turn >= 0 and Route.new(back, id).back_road(turn).is_empty():
+						continue
+					_shape(Route.new(back, id, turn), "%s%s, back road %d" % [id, " to town" if back else "", turn])
 	await _play()
 	print("%d failed" % bad)
 	quit(1 if bad else 0)

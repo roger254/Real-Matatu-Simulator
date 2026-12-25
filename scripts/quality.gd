@@ -6,13 +6,13 @@ extends Node
 
 const LEVELS := ["low", "medium", "high", "ultra"]
 const NAMES := {"auto": "Automatic", "low": "Low", "medium": "Medium", "high": "High", "ultra": "Ultra"}
-# lines: most lines of the 3D picture; words and buttons are always drawn sharp. blur: smooth edges. shadow: [size, metres, splits, softness].
+# lines: most lines of the 3D picture; words and buttons are always drawn sharp. blur: smooth edges. shadow: [size, metres, splits, softness, bias: more where each dot of shadow is larger, or the road gets a pattern].
 # lod: larger draws distant models simpler. far: how far people, trees and parked cars are drawn, times the usual. plain: the simple street surface.
 const LOOK := {
 	"low": {"lines": 540, "msaa": 0, "shadow": [], "lod": 6.0, "far": 0.6, "sharp": 0, "plain": true, "rain": 1, "lamps": 2, "close": 25.0, "map": 4},
-	"medium": {"lines": 720, "msaa": 1, "shadow": [1024, 50.0, 1, 1], "lod": 3.5, "far": 0.85, "sharp": 1, "plain": false, "rain": 2, "lamps": 4, "close": 40.0, "map": 3},
-	"high": {"lines": 1080, "msaa": 1, "shadow": [2048, 95.0, 2, 2], "lod": 2.5, "far": 1.0, "sharp": 2, "plain": false, "rain": 2, "lamps": 4, "close": 45.0, "map": 2},
-	"ultra": {"lines": 1440, "msaa": 2, "shadow": [4096, 120.0, 2, 3], "lod": 1.5, "far": 1.4, "sharp": 4, "plain": false, "rain": 2, "lamps": 4, "close": 60.0, "map": 2},
+	"medium": {"lines": 720, "msaa": 1, "shadow": [1024, 50.0, 1, 1, 0.3], "lod": 3.5, "far": 0.85, "sharp": 1, "plain": false, "rain": 2, "lamps": 4, "close": 40.0, "map": 3},
+	"high": {"lines": 1080, "msaa": 1, "shadow": [2048, 95.0, 2, 2, 0.3], "lod": 2.5, "far": 1.0, "sharp": 2, "plain": false, "rain": 2, "lamps": 4, "close": 45.0, "map": 2},
+	"ultra": {"lines": 1440, "msaa": 2, "shadow": [4096, 120.0, 2, 3, 0.2], "lod": 1.5, "far": 1.4, "sharp": 4, "plain": false, "rain": 2, "lamps": 4, "close": 60.0, "map": 2},
 }
 # What automatic chooses from, weakest first: [level, share of the lines, most pictures a second].
 # The game moves 60 times a second, so more pictures than that would only cost battery and heat.
@@ -37,6 +37,7 @@ var _time := 0.0
 var _frames := 0
 var _settle := SETTLE
 var _calm := 0
+var _stuck := 0               # long waits in a row
 var _failed := false          # it stuttered since the last trip began
 var _label: Label
 var _rate := [0.0, 0]
@@ -68,8 +69,10 @@ func setup(m: Node) -> void:
 	layer.layer = 90
 	add_child(layer)
 	_label = Label.new()
-	_label.position = Vector2(500, 4)
-	_label.add_theme_font_size_override("font_size", 20)
+	_label.add_theme_font_size_override("font_size", 17)
+	_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_label.offset_left = 24.0
+	_label.offset_top = -26.0
 	_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_label.add_theme_constant_override("outline_size", 6)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -152,6 +155,7 @@ func apply() -> void:
 	if shadows():
 		RenderingServer.directional_shadow_atlas_set_size(look.shadow[0], true)
 		RenderingServer.directional_soft_shadow_filter_set_quality(look.shadow[3])
+		main.sun.shadow_bias = look.shadow[4]
 		main.sun.directional_shadow_max_distance = look.shadow[1]
 		main.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if look.shadow[2] == 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	dress()
@@ -248,7 +252,13 @@ func _process(dt: float) -> void:
 func judge(dt: float) -> void:
 	if dt > HITCH:
 		_restart()
+		# One is a pause, but a row of them is a phone that cannot keep up at all.
+		_stuck += 1
+		if _stuck >= 6:
+			_stuck = 0
+			_down()
 		return
+	_stuck = 0
 	if _settle > 0.0:
 		_settle -= dt
 		return
@@ -261,12 +271,18 @@ func judge(dt: float) -> void:
 	_frames = 0
 	if each <= (SLOW if Engine.max_fps > 30 else 1.0 / 27.0):
 		_good += WINDOW
-	elif step > 0 and Engine.max_fps > 30:
-		step -= 1
-		limit = step
-		_failed = true
-		_good = 0.0
-		_calm = 0
-		_settle = SETTLE
-		apply()
-		store()
+	else:
+		_down()
+
+
+func _down() -> void:
+	if step == 0:
+		return
+	step -= 1
+	limit = step
+	_failed = true
+	_good = 0.0
+	_calm = 0
+	_settle = SETTLE
+	apply()
+	store()

@@ -134,6 +134,9 @@ func _garages() -> void:
 	ok(c.buy_garage("lockup") and c.held.is_empty() and c.cars.size() == 2, "a garage makes room for it")
 	ok(not c.buy_garage("lockup"), "a garage is bought once")
 	ok(not c.buy_car("mzee", false), "hidden cars are not for sale")
+	ok(not c.drive_car(c.cars[1].uid), "a found car needs its parts first")
+	for part: String in c.restoring.missing(c.cars[1].uid).duplicate():
+		c.part_found(c.cars[1].uid, part)
 	ok(c.drive_car(c.cars[1].uid) and c.active_car().id == "mzee", "you can drive a found car")
 	var homes := 0
 	while c.buy_home():

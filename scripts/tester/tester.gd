@@ -9,7 +9,7 @@ const Restart := preload("restart.gd")
 const SLOT := "user://tester.json"
 
 # The Drive page: what is chosen, kept while you jump about.
-static var drive := {"kind": "drive", "point": "driver", "car": "", "route": Route.FIRST, "back": false, "stage": 0, "rain": -1, "roads": -1}
+static var drive := {"kind": "drive", "point": "driver", "car": "", "city": "nairobi", "route": "kasarani", "back": false, "stage": 0, "rain": -1, "roads": -1}
 static var page := "Career"
 
 var main: Node
@@ -76,7 +76,7 @@ func setup(m: Node) -> void:
 	_scroll.add_child(_list)
 	_go = CareerUi.button(v, "Go", func() -> void:
 		var plan := drive.duplicate()
-		plan.name = Route.ALL[plan.route].road
+		plan.name = Route.CITIES[plan.city][1][plan.route].road
 		go(plan), true, 28)
 	_root.visible = false
 	if testing():
@@ -118,6 +118,10 @@ func go(plan: Dictionary) -> void:
 			DirAccess.remove_absolute(f)
 	Weather.force = plan.get("rain", -1)
 	Story.test_now = plan.get("date", 0)
+	# A plan without a city plays in Nairobi. The old game stands still from here: its road may be gone.
+	main.process_mode = Node.PROCESS_MODE_DISABLED
+	if Route.move_to(plan.get("city", "nairobi")):
+		MapData.forget()
 	var c := Career.new(SLOT)
 	Points.make(c, plan.get("point", "driver"))
 	if plan.get("car", "") != "":
@@ -283,9 +287,13 @@ func _pick(what: String, key: String, options: Array) -> void:
 
 func _drive() -> void:
 	_pick("What", "kind", [["Passengers", "drive"], ["Night shift", "night"], ["Free roam", "roam"]])
-	_pick("Route", "route", Route.ALL.keys().map(func(id: String) -> Array: return [Route.ALL[id].name, id]))
+	_pick("City", "city", Route.CITIES.keys().map(func(id: String) -> Array: return [Route.CITIES[id][0], id]))
+	var roads: Dictionary = Route.CITIES[drive.city][1]
+	if not roads.has(drive.route):
+		drive.route = Route.CITIES[drive.city][2]
+	_pick("Route", "route", roads.keys().map(func(id: String) -> Array: return [roads[id].name, id]))
 	_pick("Way and time of day", "back", [["Out, by day", false], ["Back, in the evening", true]])
-	var names: Array = Route.ALL[drive.route].names.duplicate()
+	var names: Array = roads[drive.route].names.duplicate()
 	if drive.back:
 		names.reverse()
 	_pick("Start at", "stage", range(4).map(func(i: int) -> Array: return [names[i], i]))

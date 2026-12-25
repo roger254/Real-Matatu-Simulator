@@ -122,7 +122,7 @@ func _guess(p: Vector3) -> float:
 func _survey(world: Node) -> void:
 	for mi: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		var r := 0.0
-		if mi.mesh == Vehicles.mesh("tree3d", "trunk"):
+		if mi.mesh in [Vehicles.mesh("tree3d", "trunk"), Vehicles.mesh("palm", "trunk")]:
 			r = 0.3
 		elif mi.mesh == Vehicles.mesh("stalls", "stall_fruit") or mi.mesh == Vehicles.mesh("stalls", "stall_small"):
 			r = 1.45                                               # with the seller behind it

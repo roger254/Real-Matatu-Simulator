@@ -2,7 +2,6 @@ class_name SkillTests
 extends Place
 ## Short driving tests at an empty stage, three stars each. main runs them as a free drive with no traffic.
 
-const ROAD := Route.FIRST
 const STAGE := 3
 const GOAL := Color("7dffb0")
 const PRIZE := 150           # for every new star
@@ -50,7 +49,7 @@ func start(i: int) -> void:
 	running = i
 	m.career_ui.close()
 	m.roam = Roam.new()
-	m.roam.road = ROAD
+	m.roam.road = Route.FIRST
 	m._new_trip()
 	m.trip.rules = null
 	for c in m.traffic.cars:

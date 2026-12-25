@@ -42,6 +42,8 @@ var _scroll: ScrollContainer
 var _list: VBoxContainer
 var _foot: HBoxContainer
 var _open_car := -1
+var _open_book := -1
+var _open_build := -1
 var _quiz: Array = []
 var _quiz_right := 0
 var _note := ""
@@ -304,9 +306,12 @@ func _heading() -> void:
 		_goal.text = "Goal: your own matatu. Save %s and earn %d good trips (you have %d)" % [ksh(need), Career.TRUST_NEEDED, mini(c.trust, Career.TRUST_NEEDED)]
 		_bar.value = minf(c.money / float(need), 1.0) * 0.5 + minf(c.trust / float(Career.TRUST_NEEDED), 1.0) * 0.5
 	else:
-		var psv := c.cars.filter(func(x: Dictionary) -> bool: return c.is_psv(x)).size()
+		var psv := c.cars.filter(func(x: Dictionary) -> bool: return c.can_work(x)).size()
 		_title.text = "Transport boss" if psv >= 5 else ("Fleet owner" if psv >= 2 else "Matatu owner")
-		_goal.text = "Goal: run five matatus (you have %d)" % psv if psv < 5 else "You did it: a fleet of %d. The city is yours." % psv
+		if psv >= 5:
+			EmpireUi.goal(self)
+			return
+		_goal.text = "Goal: run five matatus (you have %d)" % psv
 		_bar.value = psv / 5.0
 
 
@@ -325,6 +330,7 @@ func _work() -> void:
 	if c.shifts + c.trips > 0:
 		dreams.card(self)
 		StandingUi.summary(self)
+		EmpireUi.hints(self)
 	if not c.licensed:
 		if c.shifts == 0:
 			_card("New in town", ("It was only a dream: Dhahabu, the highway, the cameras. " if c.opened else "") + "You came to Nairobi with one bag and a phone number. Your friend Otis lets you sleep on his couch and has found you work as a conductor on the matatu to Kasarani.")
@@ -336,6 +342,7 @@ func _work() -> void:
 		return
 	if c.suspended == 0:
 		var car := c.active_car()
+		EmpireUi.convoy(self)
 		StandingUi.day(self)
 		if car.is_empty():
 			_card("The owner's matatu", "Bring home the target of %s. What is left is yours, and so are the fines." % ksh(Trip.TARGET), "Good trips: %d" % c.trust)
@@ -352,7 +359,7 @@ func _work() -> void:
 			button(_row(free), "Drive freely", func() -> void: work_pressed.emit("roam")).disabled = c.broken(car)
 		if c.is_owner():
 			for other in c.cars:
-				if other.uid != c.active:
+				if other.uid != c.active and c.restoring.whole(other.uid):
 					var v2 := _card(c.title(other), _where(other))
 					button(_row(v2), "Drive this one", func() -> void: c.drive_car(other.uid))
 			if not car.is_empty():
@@ -364,6 +371,8 @@ func _work() -> void:
 
 func _where(car: Dictionary) -> String:
 	var d := career.crew(car.uid, "driver")
+	if not career.restoring.whole(car.uid):
+		return "Found by the road, and waiting for its parts."
 	if not career.is_psv(car):
 		return "Parked. " + str(career.info(car).get("about", ""))
 	if car.uid == career.active:
@@ -385,6 +394,9 @@ func _garage() -> void:
 		var v := _card(c.title(car), _where(car), "Wear %d%%" % car.wear, BAD if car.wear > 60.0 else SOFT)
 		if car.loan > 0:
 			text(v, "Loan left: %s, %s a trip" % [ksh(car.loan), ksh(car.pay)], 21, SOFT)
+		if c.is_psv(car):
+			var n := c.fans.count(car.uid)
+			text(v, "%s fans. %s" % [Career.cash(n), Fans.LEVELS[Fans.level(n)][1]], 21, SOFT)
 		var r := _row(v)
 		button(r, "Workshop", func() -> void: workshop_pressed.emit(int(car.uid)), true)
 		button(r, "Close" if open_now else "Upgrades and name", func() -> void:
@@ -403,6 +415,25 @@ func _garage() -> void:
 			else:
 				_confirm = key
 				_draw_page()).disabled = c.money + gets < 0
+		var reading: bool = car.uid == _open_book
+		button(r, "Close logbook" if reading else "Logbook", func() -> void:
+			_open_book = -1 if reading else int(car.uid)
+			_draw_page())
+		if reading:
+			c.logbook.show(self, v, car)
+		if not c.restoring.whole(car.uid):
+			c.restoring.show(self, v, car)
+		if c.yard.fault(car.uid) != "":
+			var bad := c.yard.fault(car.uid)
+			text(v, UsedYard.FAULTS[bad][0], 21, BAD)
+			button(r, "Put it right, %s" % ksh(UsedYard.fix_cost(car.id, bad)), func() -> void: c.fix_fault(car.uid)).disabled = c.money < UsedYard.fix_cost(car.id, bad)
+		if c.can_work(car):
+			var building: bool = car.uid == _open_build
+			button(r, "Close build" if building else "Launch it!" if c.nganya.can_launch(car.uid) else "Build a nganya", func() -> void:
+				_open_build = -1 if building else int(car.uid)
+				_draw_page(), c.nganya.can_launch(car.uid))
+			if building:
+				NganyaUi.show(self, v, car)
 		if open_now:
 			_workshop(car, v)
 
@@ -457,6 +488,7 @@ func _buy() -> void:
 				_note = "Hongera! Paid in full. The keys are yours.").disabled = c.why_not_buy(id, false) != ""
 		if why != "":
 			text(v, why, 20, BAD, true)
+	YardUi.show(self)
 	text(_list, "Some cars are never for sale. Keep your eyes on the roadside.", 20, SOFT, true)
 	text(_list, "Garages", 26, YELLOW)
 	for id: String in Career.GARAGES:
@@ -486,17 +518,21 @@ func _property() -> void:
 
 func _staff() -> void:
 	var c := career
+	if not EmpireUi.crew_pages(self):
+		return
+	EmpireUi.newcomer(self)
 	text(_list, "A hired driver earns on a matatu you are not driving. A conductor fills more seats. Pay them fairly or they leave.", 20, SOFT, true)
 	for p in c.staff:
 		var car := c.car_by(p.car)
 		var habit: Array = Career.HABITS[p.habit]
 		var mood := "Happy" if p.mood > 65.0 else ("Fine" if p.mood > 40.0 else "Unhappy")
-		var v := _card("%s, %s" % [p.name, p.role], "Skill %d of 5. %s: %s. %s" % [p.skill, habit[0], habit[1].to_lower(), "Works on %s." % c.title(car) if not car.is_empty() else "Has no vehicle."], mood, GOOD if p.mood > 40.0 else BAD)
+		var v := _card("%s, %s" % [p.name, p.role], "Skill %d of 5. %s: %s. %s" % [p.skill, habit[0], habit[1].to_lower(), "Works on %s." % c.title(car) if not car.is_empty() else ("Runs the whole fleet." if p.role == "manager" else ("At the driving school." if p.lessons > 0 else "Has no vehicle."))], mood, GOOD if p.mood > 40.0 else BAD)
 		var r := _row(v)
 		button(r, "-20", func() -> void: c.set_wage(p.uid, p.wage - 20))
 		text(r, "%s a trip\n(asks %s)" % [ksh(p.wage), Career.cash(p.ask)], 20, Color.WHITE)
 		button(r, "+20", func() -> void: c.set_wage(p.uid, p.wage + 20))
-		button(r, "Move", func() -> void: c.next_post(p.uid))
+		if p.role != "manager" and p.lessons == 0:
+			button(r, "Move", func() -> void: c.next_post(p.uid))
 		var key := "go%d" % p.uid
 		button(r, "Tap again" if _confirm == key else "Let go", func() -> void:
 			if _confirm == key:
@@ -505,8 +541,9 @@ func _staff() -> void:
 			else:
 				_confirm = key
 				_draw_page())
+		EmpireUi.training(self, p, v)
 	text(_list, "Looking for work", 26, YELLOW)
-	var full: bool = c.staff.size() >= c.cars.size() * 2
+	var full: bool = c.full_crew()
 	if full:
 		text(_list, "You have a full crew for every vehicle.", 20, SOFT)
 	for p in c.hopefuls:
@@ -517,6 +554,7 @@ func _staff() -> void:
 
 func _record() -> void:
 	var c := career
+	EmpireUi.skills(self)
 	StandingUi.about(self)
 	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Ten clean trips in a row wipe your points." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
 	_card("Trips driven: %d" % c.trips, "Best comfort %d%%. Hidden cars found: %d of %d." % [c.best_comfort, c.found.size(), CarData.CARS.values().filter(func(x: Dictionary) -> bool: return x.hidden).size()])

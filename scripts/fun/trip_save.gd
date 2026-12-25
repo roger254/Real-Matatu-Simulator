@@ -18,7 +18,7 @@ static func _stamp(c: Career) -> Array:
 static func put(main: Node) -> void:
 	var t: Trip = main.trip
 	var p: Player = main.player
-	if t.done or main.roam != null or main.opening != null:
+	if t.done or main.roam != null or main._crews > 0 or main.opening != null:
 		return
 	var data := {"stamp": _stamp(main.career), "detour": t.route.detour, "s": p.s, "d": p.d, "damage": main.weather.damage, "bent": main.weather.bent,
 		"streak": [t.streak.steps, t.streak.best, t.streak.extra], "to": t.route.stage_name(t.last_stage), "near": t.route.stage_name(mini(t.next_stage, t.last_stage)),

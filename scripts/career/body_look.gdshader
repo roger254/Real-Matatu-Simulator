@@ -97,6 +97,41 @@ vec2 laid(vec3 p, vec3 n) {
 		float w = cloud(p.zy * 2.6 + 20.0 + p.x) * 0.6 + cloud(p.zy * 7.0 + 9.0) * 0.4 + 0.4 * (z + y) - 0.95;
 		return vec2(edge(v), edge(w));
 	}
+	if (design == 12) {
+		// Towers against a round sun, low along the side.
+		float col = floor(p.z / 0.17);
+		float tall = 0.16 + 0.20 * rnd(vec2(col, 1.0)) + 0.08 * step(0.8, rnd(vec2(col, 4.0)));
+		float town = edge(tall - y) * beside;
+		vec2 w = fract(vec2(p.z / 0.17, p.y / 0.075) * vec2(3.0, 1.0));
+		float lit = step(0.35, w.x) * step(0.45, w.y) * step(0.55, rnd(floor(vec2(p.z / 0.17 * 3.0, p.y / 0.075)))) * step(y, tall - 0.02);
+		vec2 c = vec2(p.z - span.z * 0.66, p.y - span.y * 0.36);
+		float r = length(c);
+		float sun = edge(0.42 - r) * step(0.35, fract(p.y * 13.0) + smoothstep(0.0, 0.4, c.y)) * beside * (1.0 - town);
+		return vec2(sun, town * (1.0 - lit * 0.9));
+	}
+	if (design == 13) {
+		vec2 c = vec2(p.z - span.z * 0.5, p.y - span.y * 0.12);
+		float ray = abs(fract(atan(c.y, c.x) * 4.7746) - 0.5) * 2.0;
+		return vec2(edge(ray - 0.5) * step(0.5, length(c)), edge(0.44 - length(c)) + edge(0.03 - abs(length(c) - 0.52))) * mix(0.0, 1.0, beside);
+	}
+	if (design == 14) {
+		vec2 g = p.zy * 4.2 + vec2(0.0, p.x * 2.0);
+		float near = 9.0;
+		float who = 0.0;
+		for (int i = -1; i < 2; i++) {
+			for (int j = -1; j < 2; j++) {
+				vec2 cell = floor(g) + vec2(float(i), float(j));
+				float d = length((g - cell - 0.2 - 0.6 * vec2(rnd(cell), rnd(cell + 7.0))) * vec2(0.8, 1.0));
+				if (d < near) {
+					near = d;
+					who = rnd(cell + 3.0);
+				}
+			}
+		}
+		float fade = smoothstep(0.02, 0.45, z);
+		near += 0.07 * sin(g.x * 6.0 + who * 20.0) * sin(g.y * 5.0);
+		return vec2(edge(0.24 * fade - near), edge(0.40 * fade - near) * (1.0 - edge(0.26 * fade - near)) * step(0.25, fract(atan(g.y - floor(g.y) - 0.5, g.x - floor(g.x) - 0.5) * 0.48 + who)));
+	}
 	return vec2(0.0);
 }
 

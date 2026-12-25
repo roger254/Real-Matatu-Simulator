@@ -10,7 +10,8 @@ const STATIONS := {
 	"hiphop": ["Hip-hop", 12.0, 18.0],
 	"benga": ["Benga", 18.0, 24.0],
 }
-const ORDER := ["gospel", "rnb", "hiphop", "benga", "off"]
+const OWN := "own"             # the player's own songs, see OwnMusic
+const ORDER := ["gospel", "rnb", "hiphop", "benga", OWN, "off"]
 const OUT := [6.5, 11.0]      # the clock on the way out of town
 const HOME := [15.5, 20.0]    # and on the way back
 const TIP := 5                # more from each passenger who likes the music
@@ -34,6 +35,8 @@ var _said := ""
 var _queue: Array = []        # files still to play before the station starts over
 var _last := ""
 var volume := 1               # which of VOLUMES
+var _loading: Thread          # opens a song of the player's own, so a long one doesn't stop the game
+var _broken := 0              # songs in a row that would not play
 
 
 func _ready() -> void:
@@ -85,15 +88,19 @@ func fits() -> bool:
 
 
 func label() -> String:
-	return "%s, %s" % [clock_text(hour), "radio off" if station == "off" else STATIONS[station][0]]
+	return "%s, %s" % [clock_text(hour), "radio off" if station == "off" else "your music" if station == OWN else STATIONS[station][0]]
 
 
 func next() -> void:
 	station = ORDER[(ORDER.find(station) + 1) % ORDER.size()]
+	if station == OWN and OwnMusic.songs().is_empty():
+		station = "off"
 	_said = best_at(hour)
 	_tune()
 	if station == "off":
 		message.emit("Radio off", true)
+	elif station == OWN:
+		message.emit("Your music", true)
 	else:
 		message.emit("%s. %s" % [STATIONS[station][0], "The passengers love it" if fits() else "Not at this hour..."], fits())
 
@@ -103,7 +110,7 @@ func step(h: float, riders: int) -> void:
 	hour = h
 	var best := best_at(h)
 	if best != _said and riders > 0:
-		if _said != "" and station != best and station != "off":
+		if _said != "" and station != best and not station in [OWN, "off"]:
 			message.emit("Dereva, now is the time for %s!" % STATIONS[best][0], true)
 		_said = best
 
@@ -118,11 +125,15 @@ func on_air(on: bool) -> void:
 func _tune() -> void:
 	if _player == null:
 		return
+	if station == OWN and OwnMusic.songs().is_empty():
+		station = "off"
 	var want := best_at(hour) if auto else station
 	if want != _playing:
 		_playing = want
 		_player.stop()
+		_player.stream = null
 		_queue.clear()
+		_broken = 0
 		_next_track()
 	if _player.stream:
 		if _on and not _player.playing:
@@ -132,7 +143,7 @@ func _tune() -> void:
 
 func _next_track() -> void:
 	if _queue.is_empty() and _playing != "off":
-		_queue = tracks(_playing)
+		_queue = OwnMusic.songs().map(func(s: Dictionary) -> String: return s.file) if _playing == OWN else tracks(_playing)
 		_queue.shuffle()
 		if _queue.size() > 1 and _queue[0] == _last:
 			_queue.push_back(_queue.pop_front())
@@ -140,6 +151,60 @@ func _next_track() -> void:
 		_player.stream = null
 		return
 	_last = _queue.pop_front()
+	if _playing == OWN:
+		_player.stream = null
+		_fetch()
+		return
 	_player.stream = load(FOLDER + _playing + "/" + _last)
 	if _on:
 		_player.play()
+
+
+# ---- The player's own songs
+
+func _fetch() -> void:
+	if _loading == null:
+		_loading = Thread.new()
+		_loading.start(_read_song.bind(_last))
+
+
+static func _read_song(file: String) -> Array:
+	return [file, OwnMusic.open(file)]
+
+
+func _process(_dt: float) -> void:
+	if _loading == null or _loading.is_alive():
+		return
+	var got: Array = _loading.wait_to_finish()
+	_loading = null
+	if _playing != OWN:
+		return
+	if got[0] != _last:
+		_fetch()
+	elif got[1] == null:
+		_broken += 1
+		if _broken < maxi(1, OwnMusic.songs().size()):
+			_next_track()
+	else:
+		_broken = 0
+		_player.stream = got[1]
+		if _on:
+			_player.play()
+
+
+## Songs were added or taken out.
+func songs_changed() -> void:
+	if station == OWN and OwnMusic.songs().is_empty():
+		station = "off"
+		_tune()
+	if _playing == OWN and (_player.stream == null or not OwnMusic.songs().any(func(s: Dictionary) -> bool: return s.file == _last)):
+		_player.stop()
+		_queue.clear()
+		_broken = 0
+		_next_track()
+
+
+func _exit_tree() -> void:
+	if _loading:
+		_loading.wait_to_finish()
+		_loading = null

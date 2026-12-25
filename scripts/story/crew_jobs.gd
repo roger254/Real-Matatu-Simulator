@@ -15,7 +15,7 @@ const JOBS := {
 	"tips": ["Kevo", "Smile and drive soft. Bring in KSh 150 of tips.", "tips", 150, 200, "drive"],
 	"home": ["Shiro", "Bring the evening crowd home twice. They are tired.", "evening", 2, 200, "drive"],
 	"spanner": ["Shiro", "My spanners need a rest. One trip without a single knock, please.", "spotless", 1, 250, "drive"],
-	"explore": ["Otis", "Thika Road is not the whole country. Take a trip on another route.", "far", 1, 350, "owner"],
+	"explore": ["Otis", "One road is not the whole country. Take a trip on another route.", "far", 1, 350, "owner"],
 }
 
 var slots: Array[Dictionary] = []   # {id, done, pay}

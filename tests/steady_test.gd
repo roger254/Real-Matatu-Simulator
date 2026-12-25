@@ -39,6 +39,7 @@ func _initialize() -> void:
 	if args.is_empty():
 		await _trip_files()
 		await _calls()
+		await _once_broken()
 	await _fingers(int(args[0]) if args.size() > 0 else 25, int(args[1]) if args.size() > 1 else 3)
 	print("%d failed" % bad)
 	quit(1 if bad else 0)
@@ -128,6 +129,34 @@ func _calls() -> void:
 	ok(main.state == main.DRIVING, "after the repair the trip goes on")
 	main._pause()
 	main._second_pressed()
+
+
+## Two things that careless fingers once broke.
+func _once_broken() -> void:
+	ok(main.career.active_car().is_empty(), "a hired driver has no car")
+	main.places.tests.start(0)
+	await frames(5)
+	ok(main.career.roam_fuel(500.0) == 0 and main.places.tests.running == 0, "and can still take a driving test")
+	main._pause()
+	main._go_home()
+	main._panel_pressed()
+	main.career.finish_roam(Roam.new())
+	var h := HiddenCars.new()
+	root.add_child(h)
+	var r := Route.new(false, Route.FIRST)
+	h.setup(r, 99, [])
+	h.setup(r, 99, [])      # the road is often built twice in one frame
+	var id: String = h.placed.keys()[0]
+	var got := []
+	h.car_found.connect(func(x: String) -> void: got.append(x))
+	main.player.s = h.placed[id]
+	main.player.d = -6.0
+	main.player.speed = 0.0
+	h.step(1.0, main.player)
+	ok(got == [id], "a hidden car can be claimed after the road was built again")
+	h.free()
+	main._new_trip()
+	main._menu()
 
 
 func _tap(at: Vector2) -> void:

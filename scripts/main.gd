@@ -13,6 +13,7 @@ var career_ui: CareerUi
 var conductor: ConductorGame
 var rules: Violations
 var hidden: HiddenCars
+var parts: PartHunt
 var otis: AutoDriver
 var route: Route
 var world: WorldBuilder
@@ -41,6 +42,7 @@ var _auto: AutoDriver
 var _paused_from := MENU
 var quality := Quality.new()
 var take_turns := false       # the test driver takes every back road
+var _crews := 0              # vehicles following in a convoy, 0 on other drives
 var roam: Roam                # set while driving freely
 var _choice := -1
 var _turning := false
@@ -49,6 +51,7 @@ var _again := false           # the result screen offers one more trip
 var opening: Opening          # set during the first minute of a new career
 var help_ui: HelpUi
 var _away := false            # the phone was put away while the road changed
+var music_ui: MusicUi
 var tester: CanvasLayer       # the tester menu, null in the public version
 var _saved_stage := 0         # the trip was last written down on reaching this one
 
@@ -133,6 +136,11 @@ func _ready() -> void:
 	hidden.car_found.connect(func(id: String) -> void:
 		sfx.play("win")
 		hud.say(career.car_found(id), true))
+	parts = PartHunt.new()
+	add_child(parts)
+	parts.picked.connect(func(uid: int, part: String) -> void:
+		sfx.play("win")
+		hud.say(career.part_found(uid, part), true))
 	career_ui = CareerUi.new()
 	add_child(career_ui)
 	career_ui.setup(career)
@@ -164,8 +172,12 @@ func _ready() -> void:
 	add_child(help_ui)
 	help_ui.setup(self)
 	help_ui.changed.connect(_helped)
+	music_ui = MusicUi.new()
+	add_child(music_ui)
+	music_ui.setup(self)
 	hud.helped()
 	career.changed.connect(_dress)
+	career.empire.cities.moved.connect(_new_city)
 	weather.setup(self)
 	night.setup(self)
 	quality.watch = not "--autodrive" in args
@@ -201,6 +213,10 @@ func _menu() -> void:
 func _new_trip(conducting := false) -> void:
 	var road := Route.FIRST if conducting else career.route_now()
 	route = Route.new(roam.back, roam.road, roam.side) if roam else Route.new(career.way_back(road), road)
+	var convoy := career.empire.convoy
+	convoy.on = false
+	if _crews > 0:
+		route = Route.new(false, convoy.road)
 	if opening:
 		route = Opening.road()
 	_saved_stage = 0
@@ -228,12 +244,13 @@ func _new_trip(conducting := false) -> void:
 		trip.seats = int(info.seats)
 		trip.more_waiting = career.level(car, "sound")
 		trip.comfort_factor = career.comfort_factor(car)
-		trip.free_drive = roam != null or not career.is_psv(car)
+		trip.free_drive = roam != null or _crews > 0 or not career.is_psv(car)
 		if roam:
 			trip.last_stage = 99
 	if not conducting and not trip.free_drive:
 		career.standing.fill(trip)
 		career.story.fill(trip)
+		career.empire.prepare(career, trip)
 		trip.riders = Riders.new()
 		trip.riders.hud = hud
 		trip.riders.anyone = career.standing.anyone
@@ -262,7 +279,7 @@ func _new_trip(conducting := false) -> void:
 		rules.reroute(route, world.signs, roam.at)
 	_dress()
 	jams.route = route
-	jams.plan(conducting or night_shift or career.trips < 2, route.reversed_trip)
+	jams.plan(conducting or night_shift or _crews > 0 or career.trips < 2, route.reversed_trip)
 	_fill_road()
 	_cam_yaw = player.yaw
 	_light(is_evening())
@@ -288,6 +305,18 @@ func _trip_extras() -> Array[TripExtra]:
 	fares.value = FareBoard.worth(rush, ask.raining)
 	trip.more_waiting += (FareBoard.RUSH_CROWD if rush else 0) + (1 if career.fares.factor() < 1.0 else 0)
 	var out: Array[TripExtra] = [fill, ask, fares]
+	var car := career.active_car()
+	if not car.is_empty():
+		trip.more_waiting += career.fans.waiting(car.uid) + career.nganya.crowd(car.uid)
+		var crowd := FanRun.new()
+		crowd.career = career
+		crowd.traffic = traffic
+		crowd.late = night_shift
+		out.append(crowd)
+		if career.nganya.party(car.uid):
+			var party := LaunchParty.new()
+			party.colour = CarLook.colour(car.paint, party.colour)
+			out.append(party)
 	if night_shift:
 		var dark := NightRun.new()
 		dark.tired = career.night.tired(career.standing.days, career.home)
@@ -304,22 +333,27 @@ func _build_world() -> void:
 	add_child(world)
 	world.build(route)
 	Decorations.add(world, route, Story.today())
+	if career.empire.turf.leads(route.id):
+		Turf.add_bays(world, route, career.cars[0].name if not career.cars.is_empty() and career.cars[0].name != "" else "Reserved")
 	world.add_child(Walkers.new(route, player))
 	world.add_child(Herds.new(route))
 	quality.dress()
 	hud.new_road()
 
 
+## Convoys start again behind the player, so the road can be filled anew at any time.
 func _fill_road() -> void:
 	traffic.setup(route, player.s)
 	traffic.signs = world.signs
 	jams.place(route, traffic)
 	_hide_cars()
+	if _crews > 0:
+		career.empire.convoy.begin(career, traffic, player, _crews, garage.shown)
 
 
 ## Offers the back road between a stage and its turning, and takes it when asked.
 func _junction() -> void:
-	if places.tests.running >= 0:
+	if _crews > 0 or places.tests.running >= 0:
 		return
 	if roam and _ways_on():
 		return
@@ -455,6 +489,7 @@ func _hide_cars() -> void:
 		if not ResourceLoader.exists("res://assets/models/%s.glb" % CarData.CARS[id].model) or not (ResourceLoader.exists("res://assets/tex/%s.jpg" % CarData.CARS[id].paint) or ResourceLoader.exists("res://assets/tex/%s.png" % CarData.CARS[id].paint)):
 			skip.append(id)
 	hidden.setup(route, career.trips, skip)
+	parts.setup(route, career.restoring.on_road(career, route.id, route.reversed_trip), hidden.placed.values())
 
 
 ## The lower button of the panel: home after a trip, and out of a drive that is paused.
@@ -533,6 +568,7 @@ func _panel_pressed(home := false) -> void:
 func _on_work(kind: String) -> void:
 	career_ui.close()
 	roam = Roam.new() if kind == "roam" else null
+	_crews = int(kind.trim_prefix("convoy")) if kind.begins_with("convoy") else 0
 	night_shift = kind == "night"
 	var saved := TripSave.peek(career) if kind == "resume" else {}
 	if night_shift:
@@ -557,6 +593,8 @@ func _on_work(kind: String) -> void:
 	else:
 		state = MENU
 		_on_start()
+		if _crews > 0:
+			hud.say(Convoy.EVENTS[career.empire.convoy.kind()][3], true)
 
 
 func _on_start() -> void:
@@ -609,7 +647,12 @@ func _map_closed() -> void:
 
 
 func _horn() -> void:
-	sfx.play("horn")
+	var car := career.active_car() if state != CONDUCTING else {}
+	var tune: String = career.workshop.fit(car).horn if not car.is_empty() else "stock"
+	Horns.play(sfx, tune)
+	for x in trip.extras:
+		if x is FanRun and state == DRIVING:
+			x.hoot(tune != "stock")
 
 
 func _notification(what: int) -> void:
@@ -664,6 +707,9 @@ func _on_finished(r: Dictionary) -> void:
 	for x in trip.extras:
 		r.merge(x.result())
 	r["damage"] = weather.damage
+	if _crews > 0:
+		_convoy_over(r)
+		return
 	places.finish(r)
 	TripSave.drop(career)
 	var done := career.finish_trip(r)
@@ -676,6 +722,8 @@ func _on_finished(r: Dictionary) -> void:
 	if done.standing.note != "":
 		lines.append(done.standing.note)
 	lines.append_array(career.story.summary())
+	if career.fans.said != null:
+		lines.append(career.fans.said)
 	if not done.comment.is_empty():
 		lines.append(Comments.line(done.comment))
 	if not done.lost.is_empty():
@@ -688,6 +736,23 @@ func _on_finished(r: Dictionary) -> void:
 	elif r.target > 0 and r.fares < r.target:
 		lines.append("The target was not met. Fill more seats and drive gently for tips.")
 	_result("Umefika! You made it", lines)
+
+
+## Another city means other roads, another map and an empty garage, so the whole game is set up afresh.
+func _new_city() -> void:
+	state = TURNING
+	await hud.fade(true, "Karibu %s" % Route.CITIES[career.city][0])
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene()
+
+
+## Leading the crews to a wedding or a final has its own pay, and leaves the working day as it was.
+func _convoy_over(r: Dictionary) -> void:
+	var done := career.empire.convoy.finish(career, r)
+	_crews = 0
+	_again = false
+	hud.panel(done.title, [["Time spent together", "%d%%" % done.share], ["Paid by the hosts", "KSh " + Career.cash(done.pay)], ["Fuel for everyone", "- KSh " + Career.cash(done.fuel)],
+		["Fines", "- KSh " + Career.cash(done.fines)], ["You keep" if done.net >= 0 else "You lose", "KSh " + Career.cash(absi(done.net)), true], ["Your savings", CareerUi.ksh(career.money)]], "Carry on")
 
 
 ## The bill, the nearest reward, and one more trip a tap away.
@@ -730,6 +795,7 @@ func _physics_process(dt: float) -> void:
 		jams.step(player)
 		traffic.step(dt, player)
 		hidden.step(dt, player)
+		parts.step(dt, player)
 		_music(trip.aboard.size())
 		trip.step(dt, player)
 		if state == DRIVING:
@@ -746,6 +812,11 @@ func _physics_process(dt: float) -> void:
 			else:
 				if places.playing and _auto == null:
 					places.step(dt)
+				if _crews > 0:
+					var shout := career.empire.convoy.step(dt, player, traffic)
+					if shout != "":
+						hud.say(shout, not shout.begins_with("The line"))
+					hud.refresh_convoy(career.empire.convoy.line(player), career.empire.convoy.together(player), Convoy.full_pay(_crews))
 				_junction()
 				town.step(dt)
 			if trip.next_stage != _saved_stage and trip.at_stage >= 0:
