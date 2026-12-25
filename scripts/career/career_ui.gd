@@ -565,7 +565,7 @@ func _record() -> void:
 	var c := career
 	EmpireUi.skills(self)
 	StandingUi.about(self)
-	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Ten clean trips in a row wipe your points." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
+	_card("Demerit points: %d" % c.points, "10 points suspend your licence for six months, 14 for a year and 20 for two. Here that means %d, %d or %d conductor shifts. Every clean trip takes one point off, and ten in a row wipe them all." % [Career.SUSPENSIONS[2][1], Career.SUSPENSIONS[1][1], Career.SUSPENSIONS[0][1]], "%d clean" % c.clean_trips, GOOD)
 	_card("Trips driven: %d" % c.trips, "Best comfort %d%%. Hidden cars found: %d of %d." % [c.best_comfort, c.found.size(), CarData.CARS.values().filter(func(x: Dictionary) -> bool: return x.hidden).size()])
 	if c.record.is_empty():
 		_card("No offences", "Safi. Keep it that way.")

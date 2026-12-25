@@ -114,13 +114,20 @@ func _record() -> void:
 		c.finish_shift(1.0, 0)
 	ok(c.can_drive() and c.points == 12, "three shifts bring it back, the points stay")
 	c.finish_trip(trip())
-	ok(c.can_drive(), "the same step is not served twice")
+	ok(c.can_drive() and c.points == 11, "the same step is not served twice, and a clean trip takes a point off")
 	c.finish_trip(trip(1700, [red]))
 	ok(c.suspended == 6, "fourteen points suspend for longer")
 	c.suspended = 0
 	for i in 10:
 		c.finish_trip(trip())
-	ok(c.points == 0, "ten clean trips wipe the points")
+	ok(c.points == 0 and c.served == 0, "ten clean trips wipe the points")
+	var rough := fresh(5000)
+	rough.licensed = true
+	for i in Career.KNOWN_AFTER - 1:
+		rough.finish_trip(trip(900))
+	ok(rough.why_no_car() != "", "poor trips earn no trust at first")
+	rough.finish_trip(trip(900))
+	ok(rough.why_no_car() == "", "after %d trips the SACCO knows you anyway" % Career.KNOWN_AFTER)
 
 
 func _garages() -> void:
