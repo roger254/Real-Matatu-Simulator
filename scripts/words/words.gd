@@ -246,12 +246,16 @@ func _fill(text: String, strong: bool, deep: int) -> String:
 			var fits := true
 			for i in range(1, m.get_group_count() + 1):
 				var part := m.get_string(i)
+				var were := _left.size()
 				var inner := _find(part, deep + 1) if part != "" else ""
 				pieces[str(i)] = part if inner == "" else inner
 				if inner == "" and part != "":
 					# "%s of %s" fits many a sentence, so what is left in English there must at least look like a name.
 					fits = fits and (strong or part.length() < 3 or part.left(1) == part.left(1).to_upper())
 					_left.append(part)
+				# English sentences left in it mean that the pattern has run on into the next one.
+				if _left.size() > were and _sentence.search(part) != null:
+					fits = false
 			if fits:
 				return String(rule[1]).format(pieces)
 			_left.resize(before)

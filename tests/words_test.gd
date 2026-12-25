@@ -89,6 +89,8 @@ func _initialize() -> void:
 		["", ""],
 		["Garage\nBuy", "Gereji\nNunua"],
 		["Drive on. Nothing to pay", "Endelea. Hakuna cha kulipa"],
+		["The fines came to KSh 500. The fuel cost KSh 1,200.", "Faini zilifika KSh 500. Mafuta yaligharimu KSh 1,200."],
+		["The free roam ends here. The fuel comes to KSh 300 and the fines to KSh 500.", "Safari huru inaishia hapa. Mafuta yanafika KSh 300 na faini KSh 500."],
 	]:
 		var got := String(w._get_message(pair[0], &""))
 		ok(got == pair[1], "\"%s\" becomes \"%s\"%s" % [pair[0].c_escape(), pair[1].c_escape(), "" if got == pair[1] else ", not \"%s\"" % got])
