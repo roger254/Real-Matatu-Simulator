@@ -187,6 +187,8 @@ func arrive(plan: Dictionary) -> void:
 	elif kind != "":
 		main.career.hustle = plan.get("hustle", "")
 		main._on_work(kind)
+	elif plan.has("about") and not plan.has("after") and not plan.has("city"):
+		main.career_ui.open("work")          # what a scene shows on the menu is there, not in the lobby
 	if plan.get("roads", -1) >= 0 and kind != "":
 		main.jams.levels.fill(plan.roads)
 		main.jams.back_level = mini(plan.roads, 1)

@@ -34,7 +34,7 @@ func _initialize() -> void:
 	main._new_trip()
 	c.money = 1700
 	main._menu()
-	ui._start_quiz()
+	ui.start_quiz()
 	await snap("04_test")
 	ui._quiz.clear()
 	c.licensed = true

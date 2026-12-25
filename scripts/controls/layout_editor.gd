@@ -43,8 +43,7 @@ func setup(hud: Hud) -> void:
 	_board.resized.connect(_lay_out)
 	add_child(_board)
 	_tools = PanelContainer.new()
-	var st := CareerUi.box(Color(CareerUi.INK, 0.95), 10)
-	st.set_content_margin_all(16)
+	var st := Board.page(16.0)
 	_tools.add_theme_stylebox_override("panel", st)
 	_tools.anchor_left = 0.5
 	_tools.anchor_right = 0.5

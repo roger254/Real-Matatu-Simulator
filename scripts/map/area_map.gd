@@ -42,14 +42,14 @@ func setup(c: Career, menu: CareerUi) -> void:
 	_panel.anchor_right = 1.0
 	_panel.anchor_bottom = 1.0
 	_panel.offset_left = -SIDE
-	var st := CareerUi.box(Color("16181d"), 0)
-	st.set_content_margin_all(20)
+	var st := Board.page(18.0)
+	st.set_corner_radius_all(0)
 	_panel.add_theme_stylebox_override("panel", st)
 	_root.add_child(_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	_panel.add_child(v)
-	CareerUi.text(v, "Area map", 30, Color.WHITE)
+	CareerUi.text(v, "Map", 36, Color.WHITE)
 	_tabs = HBoxContainer.new()
 	_tabs.add_theme_constant_override("separation", 6)
 	v.add_child(_tabs)
