@@ -18,6 +18,11 @@ var heard: Array[String] = []   # the radio's latest lines, not saved
 var told: Array[String] = []  # what the latest trip or shift did, for the result screen
 
 
+## What the latest work did, in one line of the result screen.
+func summary() -> Array:
+	return [] if told.is_empty() else [". ".join(told) + "."]
+
+
 ## Real time in seconds.
 static func now() -> int:
 	return test_now if test_now > 0 else int(Time.get_unix_time_from_system())

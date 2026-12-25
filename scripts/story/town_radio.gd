@@ -71,7 +71,7 @@ func begin() -> void:
 
 
 func on() -> bool:
-	return main.career.story.radio_on
+	return main.career.story.radio_on and main.radio.station != "off"
 
 
 func step(dt: float) -> void:
@@ -148,6 +148,8 @@ func _pick(lines: Array) -> String:
 func _say(text: String) -> void:
 	_words.text = text
 	_box.size = Vector2(300, 0)
+	# Under the money card, whatever that shows today.
+	_box.position.y = main.hud._money.get_parent().get_parent().get_rect().end.y + 10.0
 	_show = SHOWN
 	_next = GAP
 	_box.visible = true

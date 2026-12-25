@@ -27,6 +27,7 @@ var _root: Control
 var _title: Label
 var _money: Label
 var _goal: Label
+var _picking := false         # choosing a side job before the trip
 var _bar: ProgressBar
 var _tabs: HBoxContainer
 var _scroll: ScrollContainer
@@ -137,9 +138,27 @@ static func button(parent: Node, words: String, action: Callable, main := false,
 
 func open(which := "work") -> void:
 	visible = true
+	_picking = false
 	tab = which
 	_note = ""
 	_draw_page()
+
+
+## Straight to the choice of side jobs, for one more trip.
+func open_offers() -> void:
+	open()
+	if career.can_drive() and not career.broken(career.active_car()):
+		_drive()
+
+
+func _drive() -> void:
+	career.hustle = ""
+	if Hustle.ready(career):
+		_picking = true
+		_scroll.scroll_vertical = 0
+		_draw_page()
+	else:
+		work_pressed.emit("drive")
 
 
 func close() -> void:
@@ -207,10 +226,19 @@ func _draw_page() -> void:
 	_clear(_list)
 	_clear(_foot)
 	_money.text = ksh(career.money)
+	_goal.visible = true
 	_heading()
 	if not _quiz.is_empty():
 		_bar.visible = false
 		_quiz_page()
+		return
+	if _picking:
+		_bar.visible = false
+		_tabs.visible = false
+		_title.text = "Pick your hustle"
+		_goal.visible = false
+		HustleUi.page(self)
+		HustleUi.footer(self)
 		return
 	_bar.visible = true
 	for t: Array in _tab_list():
@@ -478,7 +506,7 @@ func _footer() -> void:
 	if not career.can_drive():
 		return
 	var worn := career.broken(career.active_car())
-	var b := button(_foot, "Repair it before you drive" if worn else "Drive", func() -> void: work_pressed.emit("drive"), true, 26)
+	var b := button(_foot, "Repair it before you drive" if worn else "Drive", _drive, true, 26)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.disabled = worn
 

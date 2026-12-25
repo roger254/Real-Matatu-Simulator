@@ -1,7 +1,7 @@
 class_name PhoneUi
 ## The player's phone, on its own page of the career screen: a row of apps, and the open one below.
 
-const APPS := [["jobs", "Crew chat"], ["story", "Story"], ["home", "Mum"], ["chama", "Chama"], ["week", "This week"], ["titles", "Titles"], ["radio", "Radio"]]
+const APPS := [["jobs", "Jobs"], ["story", "Story"], ["home", "Mum"], ["chama", "Chama"], ["week", "Week"], ["titles", "Titles"], ["radio", "Radio"]]
 
 static var app := "jobs"
 

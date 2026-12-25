@@ -87,9 +87,19 @@ func _initialize() -> void:
 		main.player.yaw = main.route.yaw_at(main.player.s)
 		main._cam_yaw = main.player.yaw
 		await play(2)
-		main.radio._next = 0.0
+		main.town._next = 0.0
 		main.trip.at_stage = -1
-		main.radio.step(0.1)
+		main.town.step(0.1)
 		await snap("street_" + day[0])
 		main._menu()
+	main.career_ui.work_pressed.emit("drive")
+	await play(5)
+	c.story.told.assign([])
+	c.story.jobs.slots.assign([{"id": "eggs", "done": 1, "pay": 320}, {"id": "clean", "done": 2, "pay": 390}, {"id": "tips", "done": 149, "pay": 260}])
+	c.story.comeback.job = 900
+	main.trip.carried = 28
+	main.trip.fares = 1900
+	main.trip.tips = 280
+	main.trip._finish()
+	await snap("result")
 	quit()

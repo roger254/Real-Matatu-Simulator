@@ -320,7 +320,7 @@ func _screens() -> void:
 	await process_frame
 	ok(main.world.get_children().any(func(n: Node) -> bool: return n is Decorations), "flags are up on Madaraka Day")
 	ok(main.trip.more_waiting == 2 + main.career.standing.tier()[3], "and more people wait")
-	var r: TownRadio = main.radio
+	var r: TownRadio = main.town
 	Story.test_now = at(2027, 2, 10)
 	c.story.comeback.job = 0
 	main.trip.at_stage = -1

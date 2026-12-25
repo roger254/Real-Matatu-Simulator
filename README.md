@@ -14,7 +14,11 @@ Road, soil, grass, concrete, tree and sky pictures come from Poly Haven, and the
 - `scripts/career/career.gd` job, money, cars, loans, garages, crews, property, driving record and saving (tune prices here)
 - `scripts/career/career_ui.gd` the screen between trips; `conductor_game.gd` the fare and change game; `cabin.gd` the inside of the matatu, with seated passengers
 - `scripts/weather.gd` rain: how often, grip, puddles over `Route.POTHOLES`, and damage to the car (tune at the top). `shaders/rain.gdshader`, `splash.gdshader` and `puddle.gdshader` draw it; `street.gdshader` reads the global `wet`
+- `scripts/fun/` what makes a trip worth repeating: `hustle.gd` side jobs before a trip, `streak.gd` pay for smooth driving, `goals.gd` the nearest reward on the result screen, `radio.gd` music and the time of day
+- `assets/music/` radio tracks, one folder for each time of day. Its README says how to add one and which licences are allowed
+- A trip's result may hold `extra`, a list of `[label, amount]` lines that `Career.finish_trip` adds to the bill
 - On-time pay: `PACE`, `STOP_TIME` and `ON_TIME_PAY` in `trip.gd`. The timetable is worked out once, from the stages as they stand when the trip starts
+- `scripts/story/` the player's phone and reasons to come back. `story.gd` holds the parts and is told about every trip and shift: crew jobs, family, chama, weekly challenge, welcome back, titles, monthly chapters, town radio, and `kenya_calendar.gd` with its street decorations. Add new chapters in `chapters.gd` and new years of Idd in `kenya_calendar.gd`
 - `scripts/career/violations.gd` traffic offences. Fines are a tenth of the published Kenyan schedule; overloading, "more than 20 over" and the points per offence are our own values
 
 Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/test.sh map drive`.
@@ -27,6 +31,8 @@ Tests: `GODOT=path tools/test.sh` runs every check below, or name some: `tools/t
 - `godot --fixed-fps 60 -s tests/street_test.gd -- DIR` checks walking people and traffic on bumps and holes, with pictures
 - `godot --headless --fixed-fps 60 -s tests/touch_test.gd` checks the on-screen buttons
 - `godot --headless --fixed-fps 60 -s tests/standing_test.gd` checks reputation, levels, the plan for the day and wrong passengers
+- `godot --headless --fixed-fps 60 -s tests/fun_test.gd` checks side jobs, the streak, goals and the radio; `tests/fun_shots.gd` takes their pictures
+- `godot --headless --fixed-fps 60 -s tests/story_test.gd` checks the phone and the story on chosen dates; `tests/story_shots.gd -- DIR` takes pictures of them
 - `godot --resolution 1280x720 -s tests/standing_shots.gd -- DIR` takes pictures of those screens
 - `godot --headless --fixed-fps 60 -- --autodrive --trips=2 [--style=rude]` drives whole trips by itself
 
